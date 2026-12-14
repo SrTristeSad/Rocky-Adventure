@@ -1,0 +1,1 @@
+Original editable SVGs for the snow biome. Tiles: 5 columns, 8 rows; background: 512x398; ruins: 5 cells; decor: 3 cells; mobs: 4x2; guardian: 4x4. Existing collisions and behavior preserved. Visual playtest pending.
