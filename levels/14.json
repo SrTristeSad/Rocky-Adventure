@@ -1,7 +1,7 @@
 {
   "name": "Descida da Geada",
   "theme": "snow",
-  "hint": "Desça com cuidado: gelo, velocidade e armadilhas.",
+  "hint": "Desça com cuidado. Observe os avisos dos pingentes de gelo.",
   "width": 90,
   "height": 26,
   "spawn": [3, 10],
@@ -17,5 +17,6 @@
   "pulse": [[10, 9, 3, 1, 3.2, 0], [78, 20, 3, 1, 3.4, 1]],
   "region": 3,
   "stage": 4,
-  "objective": "Alcance a saída"
+  "objective": "Alcance a saída",
+  "falling_traps": [[30, 13, 6, "ice"], [50, 13, 6, "ice"], [80, 21, 6, "ice"]]
 }

@@ -106,6 +106,11 @@ func _draw() -> void:
 		var value: String = str(w.data["hint"])
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		text_at(value,Vector2(maxf(6.0,(480.0-tw)*0.5),262),10,Color("d4e3de"))
+	var event_message: String = w.stage_events.hint()
+	if game.state == "play" and not event_message.is_empty():
+		var ew: float = ThemeDB.fallback_font.get_string_size(event_message,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
+		draw_rect(Rect2(7,224,ew+12,18),Color(0.16,0.10,0.12,0.93))
+		text_at(event_message,Vector2(13,237),11,Color("ffd18c"))
 	var bonus_message: String = w.bonus_hint()
 	if game.state == "play" and not bonus_message.is_empty():
 		var bw: float = ThemeDB.fallback_font.get_string_size(bonus_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x

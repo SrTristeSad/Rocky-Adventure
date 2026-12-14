@@ -234,7 +234,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.9.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.10.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -344,3 +344,44 @@ assert sum(best.values())-spent == 1
 best[0] = max(best[0],26)
 assert sum(best.values())-spent == 7
 print('PASS: workshop catalog and integration, legacy balance migration structure, best-run accounting reference, purchase/rollback guards, module persistence and smoke-test structure (runtime pending).')
+
+
+# Set-piece geometry and timing checks (not a physics simulation).
+chase_levels = [(i,d,d['chase']) for i,d in enumerate(levels,1) if d.get('chase')]
+assert [i for i,_,_ in chase_levels] == [9,24]
+for i,d,c in chase_levels:
+    assert d['spawn'][0] < c['start'] < c['end'] < d['goal'][0]
+    assert d.get('time_limit') and not d.get('bonus') and not d.get('boss') and not d.get('gate')
+    assert all(c['start'] < x < c['end'] for x,y in d['checkpoints'])
+    # Even the strongest opposing wind must allow a running bot to outrun the front.
+    opposing_wind = sum(abs(a[4])*1.4 for a in d.get('wind',[]) if a[4]<0)
+    speed = 115-opposing_wind
+    assert 0 < c['speed'] < speed, (i,'chase faster than running bot')
+    assert c['kind'] in ('sand','alarm') and c['warning']
+    assert (d['goal'][0]-d['spawn'][0])*16/speed < d['time_limit']
+    # Reference state model: a stationary bot is caught after grace + lead/speed.
+    assert 1.8+144/c['speed'] < d['time_limit']
+    assert c['start']*16+32 >= 144
+fall_levels = [(i,d,d['falling_traps']) for i,d in enumerate(levels,1) if d.get('falling_traps')]
+assert [i for i,_,_ in fall_levels] == [14,26]
+assert sum(len(a) for _,_,a in fall_levels)==7
+for i,d,traps in fall_levels:
+    assert not d.get('bonus') and not d.get('boss')
+    for x,y,height,kind in traps:
+        assert 0<x<d['width'] and 0<height<y<d['height']
+        assert kind == ('ice' if d['theme']=='snow' else 'fire')
+        assert support([x,y],d['ground']), (i,x,y,'no landing support')
+        # 18-pixel hazard body falls through a clear vertical column.
+        assert not any(g[0]<x+9/16 and g[0]+g[2]>x-9/16 and g[1]<y and g[1]+g[3]>y-height-1 for g in d['ground']), (i,x,y,'falling path intersects ground')
+        assert all(abs(x-p[0])>=3 for p in [d['spawn'],d['goal']]+d.get('checkpoints',[])), (i,x,y,'trap too close to safe point')
+        assert all(not (h[0]<=x<h[0]+h[2] and h[1]<y<=h[1]+h[3]) for h in d.get('hazards',[]))
+assert png_size(ROOT/'assets/rocky/Enemies/tornado_sand.png')==(384,48)
+assert png_size(ROOT/'assets/rocky/Enemies/icicle.png')==(288,48)
+assert png_size(ROOT/'assets/rocky/Enemies/fireball.png')==(64,16)
+events = (ROOT/'scripts/stage_events.gd').read_text(encoding='utf-8')
+assert 'stage_events.setup(self)' in world_src and 'stage_events.reset()' in world_src and 'stage_events.update(delta)' in world_src and 'stage_events.draw(camera_pos)' in world_src
+assert 'if world.in_bonus:' in events and 'if x >= finish:' in events and 'front += float(chase["speed"])*delta' in events
+assert 'var hit: Rect2' in events and 'trap["state"] = "spent"' in events
+assert 'func test_stage_events(' in smoke and 'test_stage_events(w)' in smoke
+assert 'stage_events.hint()' in hud_src
+print('PASS: two chase sections, seven warned falling traps, clear columns, initial escape margin, speed/time reference and checkpoint integration; motor test pending.')

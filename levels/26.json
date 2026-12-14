@@ -1,7 +1,7 @@
 {
   "name": "Rios de Lava",
   "theme": "lava",
-  "hint": "Atravesse os rios de lava; anéis (C/Y) levam ao caminho alto.",
+  "hint": "Desvie das brasas que caem; anéis (C/Y) levam ao caminho alto.",
   "width": 84,
   "height": 24,
   "spawn": [3, 15],
@@ -18,5 +18,6 @@
   "region": 6,
   "stage": 1,
   "objective": "Alcance a saída",
-  "anchors": [[17, 7], [36, 7], [55, 8], [73, 7]]
+  "anchors": [[17, 7], [36, 7], [55, 8], [73, 7]],
+  "falling_traps": [[9, 15, 5, "fire"], [26, 15, 5, "fire"], [45, 14, 5, "fire"], [64, 15, 5, "fire"]]
 }

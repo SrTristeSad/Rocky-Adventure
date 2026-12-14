@@ -7,6 +7,8 @@ const Hero = preload("res://scripts/hero.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
 const Platform = preload("res://scripts/terrain.gd")
+const StageEvents = preload("res://scripts/stage_events.gd")
+var stage_events = StageEvents.new()
 const T: float = 16.0
 var data: Dictionary
 var hero
@@ -105,6 +107,7 @@ func _ready() -> void:
 	for a in data.get("anchors",[]):
 		anchors.append(point(a))
 	setup_bonus()
+	stage_events.setup(self)
 	checkpoint = point(data["spawn"])
 	hero = Hero.new()
 	hero.world = self
@@ -429,6 +432,7 @@ func restore_checkpoint() -> void:
 	boss_node = null
 	spawn_enemies()
 	shots.clear()
+	stage_events.reset()
 	particles.clear()
 	fx_events.clear()
 	for platform in platforms:
@@ -460,6 +464,8 @@ func _physics_process(delta: float) -> void:
 		return
 	update_bonus()
 	var p: Vector2 = hero.position
+	if stage_events.update(delta):
+		return
 	if data.has("time_limit"):
 		time_left = maxf(0.0,time_left-delta)
 		if time_left <= 0.0:
@@ -819,4 +825,5 @@ func _draw() -> void:
 			for j in range(3):
 				var orbit: float = angle+j*TAU/3.0
 				draw_circle(center+Vector2(cos(orbit),sin(orbit))*16.0,2.0,Color("ffe184"))
+	stage_events.draw(camera_pos)
 	draw_atmosphere(theme,camera_pos)

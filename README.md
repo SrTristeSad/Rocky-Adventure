@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.9
+# Rocky Adventure — protótipo 0.10
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -140,3 +140,12 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - A compra é gravada antes de aplicar o efeito; se salvar falhar, não há cobrança. A morte restaura o checkpoint sem restituir o módulo ou a moeda gasta, e elimina efeitos temporários. Entrar/sair de esconderijos mantém o efeito restante. Pausar não consome duração. O custo e a seleção são persistidos em `workshop` no mesmo arquivo de progresso; saves antigos continuam válidos.
 - HUD sinaliza o módulo equipado, o saldo insuficiente, o uso e a duração restante. O mapa exibe o acesso à oficina e saldo; a tela de conclusão exibe a diferença de moedas creditada. Nenhum mapa, arte, guardião, cristal, medalha ou esconderijo foi substituído.
 - Validação estática e smoke test de oficina incluídos; o teste do motor precisa ser executado em uma instalação Godot 4.3+.
+
+
+## Mudanças 0.10 — acontecimentos durante as fases
+
+- Fase 2-4: a tempestade de areia avança da esquerda para a direita depois de um aviso de 1,8 segundo. Fase 5-4: a barreira de segurança avança pelo túnel. Ambas permanecem com seus limites de tempo e checkpoints. Atingir a zona segura antes da saída encerra a perseguição; ser alcançado custa uma tentativa, assim como cair na lava. Ao reiniciar de um checkpoint, a ameaça recebe nova distância de segurança e novo aviso.
+- Fase 3-4: três pingentes de gelo caem após um aviso de 0,95 segundo. Fase 6-1: quatro brasas em queda, também telegrafadas. As armadilhas são de uso único por tentativa e são rearmadas após uma morte. Um contato causa dano normal, sujeito ao escudo e à invulnerabilidade; os tesouros e objetivos não mudam.
+- HUD mostra o aviso e a distância da perseguição. A arte usa os sprites originais de tornado, pingentes de gelo, bola de fogo e exclamação.
+- Dados editáveis: `chase` usa `start` e `end` em tiles, `speed` em pixels/segundo, `kind` (`sand` ou `alarm`) e `warning`. `falling_traps` usa `[x,y,altura_da_queda,tipo]` em tiles, com `ice` ou `fire`. `scripts/stage_events.gd` centraliza as máquinas de estado. Os eventos são suspensos em salas secretas; não alteram as moedas, a campanha ou os dados de salvamento.
+- Quatro mapas receberam eventos; os 26 demais continuam inalterados. Validação estática de geometria, velocidades e integração; smoke test adicional para os estados e reset. O teste de motor e o balanceamento em jogo ainda estão pendentes.

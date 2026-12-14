@@ -151,6 +151,48 @@ func test_workshop(game) -> void:
 	game.save_path = valid_path
 	game.show_menu()
 
+func test_stage_events(w) -> void:
+	var event = w.stage_events
+	if not event.chase.is_empty():
+		var start: float = float(event.chase["start"])*16.0
+		var finish: float = float(event.chase["end"])*16.0
+		expect(not event.update_chase(0.0,start-1.0) and event.chase_state=="idle","Chase started before trigger")
+		expect(not event.update_chase(0.0,start) and event.chase_state=="warning","Missing chase countdown")
+		expect(start-event.front>=128.0,"Chase spawned too close")
+		var initial_front: float = event.front
+		expect(not event.update_chase(1.0,start) and event.front==initial_front,"Chase moved during warning")
+		event.update_chase(1.0,start)
+		expect(event.chase_state=="running","Chase failed to begin")
+		expect(event.update_chase(4.0,start),"Waiting bot escaped advancing wall")
+		event.reset()
+		expect(event.chase_state=="idle" and event.front==0.0,"Chase reset failed")
+		var checkpoint_x: float = w.point(w.data["checkpoints"][0]).x
+		event.update_chase(0.0,checkpoint_x)
+		expect(event.chase_state=="warning" and checkpoint_x-event.front>=128.0,"Checkpoint chase restart unsafe")
+		expect(not event.update_chase(0.0,finish) and event.chase_state=="done","Safe zone did not end chase")
+		w.restore_checkpoint()
+		expect(event.chase_state=="idle","Checkpoint did not reset chase")
+	elif not event.traps.is_empty():
+		var trap: Dictionary = event.traps[0]
+		var landing: Vector2 = trap["landing"]
+		w.hero.reset_at(landing+Vector2(0,8))
+		w.hero.invulnerable = 0.0
+		event.update(0.0)
+		expect(trap["state"]=="warning" and w.hero.hp==3,"Falling trap missing harmless warning")
+		event.update(0.4)
+		expect(trap["state"]=="warning" and w.hero.hp==3,"Falling trap warning too short")
+		event.update(0.6)
+		expect(trap["state"]=="fall","Falling trap did not release")
+		for tick in range(90):
+			if trap["state"]=="spent":
+				break
+			event.update(1.0/60.0)
+		expect(trap["state"]=="spent" and w.hero.hp==2,"Falling trap hit/one-shot state failed")
+		event.update(2.0)
+		expect(w.hero.hp==2,"Spent trap hit again")
+		w.restore_checkpoint()
+		expect(event.traps[0]["state"]=="idle" and w.hero.hp==3,"Checkpoint did not reset trap")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -190,6 +232,7 @@ func run() -> void:
 			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
+		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)
 		if i%5 == 4:
