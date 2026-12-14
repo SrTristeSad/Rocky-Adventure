@@ -1,18 +1,17 @@
 extends Node2D
 
 const World = preload("res://scripts/world.gd")
+const Overworld = preload("res://scripts/overworld.gd")
+const HUD = preload("res://scripts/hud.gd")
+const REQUIREMENTS: Array = [[],[0],[0],[1],[2],[3,4]]
 const SAVE: String = "user://rocky_progress.cfg"
 const LEVELS: int = 6
 var world
 var current: int = 0
-var unlocked: int = 0
 var records: Dictionary = {}
 var layer: CanvasLayer
 var root: Control
-var hud: Label
-var hint: Label
-var toast: Label
-var chain_indicator: ColorRect
+var hud: Control
 var overlay: Control
 var state: String = "menu"
 
@@ -57,12 +56,10 @@ func install_input() -> void:
 func load_progress() -> void:
 	var config := ConfigFile.new()
 	if config.load(SAVE) == OK:
-		unlocked = clampi(int(config.get_value("progress","unlocked",0)),0,LEVELS-1)
 		records = config.get_value("progress","records",{})
 
 func save_progress() -> void:
 	var config := ConfigFile.new()
-	config.set_value("progress","unlocked",unlocked)
 	config.set_value("progress","records",records)
 	config.save(SAVE)
 
@@ -79,9 +76,6 @@ func clear_ui() -> void:
 		child.queue_free()
 	overlay = null
 	hud = null
-	hint = null
-	toast = null
-	chain_indicator = null
 
 func clear_world() -> void:
 	if is_instance_valid(world):
@@ -134,25 +128,35 @@ func button(parent: Control, title: String, callback: Callable, disabled: bool =
 	parent.add_child(b)
 	return b
 
+func map_available(index: int) -> bool:
+	if index < 0 or index >= LEVELS:
+		return false
+	if records.has(str(index)):
+		return true
+	for required in REQUIREMENTS[index]:
+		if not records.has(str(required)):
+			return false
+	return true
+
+func map_requirement(index: int) -> String:
+	match index:
+		1, 2: return "Conclua o Bosque."
+		3: return "Conclua o Deserto."
+		4: return "Conclua os Picos de Vidro."
+		5: return "Conclua as Ruínas e a Mina."
+	return ""
+
 func show_menu() -> void:
 	state = "menu"
 	clear_world()
 	clear_ui()
-	var box: VBoxContainer = panel("ROCKY ADVENTURE","Seis desafios, seis maneiras de jogar")
-	for i in range(LEVELS):
-		var d: Dictionary = level_data(i)
-		var locked: bool = i > unlocked
-		var text: String = "%02d  %s" % [i+1,str(d.get("name","Fase"))]
-		if locked:
-			text += "  [bloqueada]"
-		elif records.has(str(i)):
-			text += "  %d/3 cristais" % int(records[str(i)]["gems"])
-		button(box,text,start_level.bind(i),locked)
-	label(box,"A/D: mover  |  Espaço: pular  |  X/J: atacar",10,Color("a7bfcb"))
-	label(box,"W/S: nadar  |  R: reiniciar  |  Esc: pausa",10,Color("a7bfcb"))
+	var map := Overworld.new()
+	map.setup(self,current)
+	root.add_child(map)
+	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func start_level(index: int) -> void:
-	if index < 0 or index >= LEVELS:
+	if not map_available(index):
 		return
 	current = index
 	clear_world()
@@ -165,52 +169,16 @@ func start_level(index: int) -> void:
 	world = World.new()
 	world.data = d
 	world.finished.connect(on_finish)
+	world.failed.connect(on_failed)
 	add_child(world)
 	make_hud()
 
 func make_hud() -> void:
-	var top := ColorRect.new()
-	top.color = Color(0.05,0.08,0.14,0.79)
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_bottom = 22
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
-	hud = label(top,"",11)
-	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hud.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	chain_indicator = ColorRect.new()
-	chain_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chain_indicator.position = Vector2(0,22)
-	chain_indicator.size = Vector2(480,2)
-	top.add_child(chain_indicator)
-	var bottom := ColorRect.new()
-	bottom.color = Color(0.05,0.08,0.14,0.80)
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -24
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bottom)
-	hint = label(bottom,str(world.data["hint"]),10,Color("d2e1ec"))
-	hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	toast = label(root,"",13,Color("f9df8d"))
-	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	toast.offset_top = 27
-	toast.offset_bottom = 45
-
-func _process(_delta: float) -> void:
-	if state != "play" or not is_instance_valid(world) or not is_instance_valid(hud):
-		return
-	var hp: String = "%d/3" % int(world.hero.hp)
-	var extra: String = ""
-	if world.data["theme"] == "water":
-		extra = "  Ar:%02d" % ceili(world.hero.air)
-	elif world.data.has("switches"):
-		extra = "  Botões:%d/3" % world.switch_states.count(true)
-	elif world.data.has("boss") and not world.boss_beaten and is_instance_valid(world.boss_node):
-		extra = "  Guardião:%d/4" % world.boss_node.hp
-	hud.text = "%02d | Vida:%s   Moedas:%d   Cristais:%d/3   Quedas:%d%s" % [current+1,hp,world.coins,world.gems,world.deaths,extra]
-	toast.text = world.status if world.status_time > 0.0 else ""
-	chain_indicator.color = Color("81f0b7") if world.hero.chain_ready() else Color("d88e55")
+	var view := HUD.new()
+	view.setup(self)
+	root.add_child(view)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud = view
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
@@ -218,7 +186,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			pause_game()
 		elif state == "pause":
 			resume_game()
-		elif state == "win":
+		elif state == "win" or state == "failed":
 			show_menu()
 		get_viewport().set_input_as_handled()
 	elif state == "play" and event.is_action_pressed("restart"):
@@ -252,11 +220,14 @@ func on_finish() -> void:
 	var key: String = str(current)
 	var old: Dictionary = records.get(key,{"gems":0,"coins":0,"time":999999.0})
 	records[key] = {"gems":maxi(int(old["gems"]),world.gems),"coins":maxi(int(old["coins"]),world.coins),"time":minf(float(old["time"]),world.elapsed)}
-	unlocked = maxi(unlocked,mini(current+1,LEVELS-1))
 	save_progress()
 	var text: String = "Cristais: %d/3  |  Moedas: %d\nTempo: %.1f s  |  Quedas: %d" % [world.gems,world.coins,world.elapsed,world.deaths]
 	var box: VBoxContainer = panel("AVENTURA CONCLUÍDA!" if current == LEVELS-1 else "FASE CONCLUÍDA!",text)
-	if current < LEVELS-1:
-		button(box,"Próxima fase",start_level.bind(current+1))
 	button(box,"Jogar novamente",start_level.bind(current))
+	button(box,"Voltar ao mapa",show_menu)
+
+func on_failed() -> void:
+	state = "failed"
+	var box: VBoxContainer = panel("FIM DAS TENTATIVAS","A fase não foi concluída. O progresso das outras fases permanece.")
+	button(box,"Tentar novamente",start_level.bind(current))
 	button(box,"Voltar ao mapa",show_menu)

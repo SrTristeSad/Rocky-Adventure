@@ -62,8 +62,7 @@ func _draw() -> void:
 	var tiles: Texture2D = Art.tex("rocky/Tilesets/tileset_" + theme + ".png")
 	var count: int = int(bounds.x / 16.0)
 	for i in range(count):
-		var col: int = 8 if i == 0 else (10 if i == count - 1 else 9)
-		var src := Rect2(col * 16,48,16,16)
+		var src: Rect2 = Art.terrain_region(theme,i,0,count,1)
 		draw_texture_rect_region(tiles, Rect2(i*16,0,16,16), src)
 	if fragile:
 		var color := Color(0.78,0.95,1.0,0.7)
@@ -72,3 +71,13 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([Vector2(bounds.x/2,0),Vector2(bounds.x/2-3,6),Vector2(bounds.x/2+3,10),Vector2(bounds.x/2,15)]),Color("26324b"),1.0)
 	else:
 		draw_rect(Rect2(0,1,bounds.x,2),Color("f3c76a"))
+
+func reset_platform() -> void:
+	age = 0.0
+	position = origin
+	broken = false
+	crack = 0.0
+	down = 0.0
+	visible = true
+	collider.set_deferred("disabled",false)
+	queue_redraw()

@@ -1,7 +1,7 @@
 {
   "name": "Forja do Guardião",
   "theme": "lava",
-  "hint": "Atravesse a forja. Ataque o guardião quando ele se recuperar da investida!",
+  "hint": "Evite a lava. O guardião só recebe dano quando descansa após a investida.",
   "width": 83,
   "height": 22,
   "spawn": [
@@ -124,6 +124,18 @@
       14,
       2,
       1
+    ],
+    [
+      7,
+      14,
+      1,
+      1
+    ],
+    [
+      50,
+      14,
+      1,
+      1
     ]
   ],
   "coins": [
@@ -200,25 +212,35 @@
   ],
   "enemies": [
     [
+      7,
+      15,
+      5,
+      9,
+      "slime_red"
+    ],
+    [
       24,
       15,
       23,
       25,
-      "slime_red"
+      "snake"
     ],
     [
       39,
       15,
       38,
       40,
-      "slime_red"
+      "slime_blue"
+    ],
+    [
+      44,
+      9,
+      42,
+      47,
+      "bat"
     ]
   ],
   "checkpoints": [
-    [
-      17,
-      15
-    ],
     [
       48,
       15
@@ -236,7 +258,33 @@
     1,
     14
   ],
-  "decor": [],
+  "decor": [
+    [
+      2,
+      15,
+      "rock"
+    ],
+    [
+      18,
+      15,
+      "rock"
+    ],
+    [
+      33,
+      15,
+      "rock"
+    ],
+    [
+      49,
+      15,
+      "rock"
+    ],
+    [
+      78,
+      15,
+      "rock"
+    ]
+  ],
   "crates": [
     [
       6,

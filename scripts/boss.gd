@@ -3,7 +3,8 @@ extends Node2D
 const Art = preload("res://scripts/art.gd")
 var world
 var sprite: AnimatedSprite2D
-var hp: int = 4
+const MAX_HP: int = 6
+var hp: int = MAX_HP
 var phase: String = "idle"
 var timer: float = 0.0
 var direction: float = 1.0
@@ -69,11 +70,13 @@ func _physics_process(delta: float) -> void:
 		direction = 1.0 if p.position.x >= position.x else -1.0
 		position.x = clampf(position.x+direction*52.0*delta,left,right)
 		if timer <= 0.0:
-			set_phase("charge",1.05,"charge")
+			set_phase("charge",0.72,"charge")
 	elif phase == "charge" and timer <= 0.0:
 		set_phase("attack",0.72,"attack")
-	elif phase == "attack" and timer <= 0.0:
-		set_phase("recover",2.15,"idle")
+	elif phase == "attack":
+		position.x = clampf(position.x + direction * (125.0 if hp > 3 else 175.0) * delta,left,right)
+		if timer <= 0.0:
+			set_phase("recover",1.55,"idle")
 	elif phase == "recover" and timer <= 0.0:
 		set_phase("pursue",1.15,"run")
 	sprite.flip_h = direction < 0.0
@@ -110,7 +113,7 @@ func _draw() -> void:
 		draw_line(Vector2(0,-2),Vector2(direction*56,-2),Color(1,0.58,0.28,0.85),2.0)
 	elif phase == "attack":
 		draw_rect(Rect2(minf(0,direction*56),-20,56,19),Color(1,0.3,0.15,0.15))
-	for i in range(4):
-		draw_rect(Rect2(-15+i*8,-42,6,3),Color("ef6c5b") if i < hp else Color("4a3744"))
+	for i in range(MAX_HP):
+		draw_rect(Rect2(-23+i*8,-42,6,3),Color("ef6c5b") if i < hp else Color("4a3744"))
 	if phase == "recover":
 		draw_circle(Vector2(0,-35),3,Color("7de6bc"))

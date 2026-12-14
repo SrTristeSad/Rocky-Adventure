@@ -1,4 +1,4 @@
-OK data inspected: level 1: Bosque dos Saltos (11 terrain rectangles)
+OK data inspected: level 1: Bosque dos Saltos (25 terrain rectangles)
 OK data inspected: level 2: Deserto dos Ventos (14 terrain rectangles)
 OK data inspected: level 3: Picos de Vidro (12 terrain rectangles)
 OK data inspected: level 4: Ruínas Submersas (10 terrain rectangles)
@@ -6,3 +6,4 @@ OK data inspected: level 5: Mina dos Interruptores (13 terrain rectangles)
 OK data inspected: level 6: Forja do Guardião (13 terrain rectangles)
 PASS: six level manifests, static resource references, supported checkpoints and approximate land routes.
 NOT TESTED: Godot parser, rendering, runtime input, collisions, boss timing, export.
+PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, overworld prerequisites, checkpoint restore structure.

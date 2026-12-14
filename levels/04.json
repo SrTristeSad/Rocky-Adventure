@@ -1,7 +1,7 @@
 {
   "name": "Ruínas Submersas",
   "theme": "water",
-  "hint": "Nade com as setas ou WASD. A chave está no fundo. Volte à superfície para respirar.",
+  "hint": "A chave está no fundo. Desvie dos tubarões e volte à superfície para respirar.",
   "width": 86,
   "height": 24,
   "spawn": [
@@ -170,11 +170,25 @@
   ],
   "enemies": [
     [
+      15,
+      17,
+      12,
+      17,
+      "fish"
+    ],
+    [
       25,
       16,
       23,
       29,
       "fish"
+    ],
+    [
+      36,
+      19,
+      35,
+      41,
+      "shark"
     ],
     [
       50,
@@ -184,10 +198,24 @@
       "fish"
     ],
     [
-      64,
-      16,
+      60,
+      14,
+      57,
+      66,
+      "shark"
+    ],
+    [
+      65,
+      18,
       63,
       68,
+      "fish"
+    ],
+    [
+      74,
+      17,
+      73,
+      75,
       "fish"
     ]
   ],
@@ -199,10 +227,6 @@
     [
       55,
       9
-    ],
-    [
-      77,
-      11
     ]
   ],
   "decor": [
@@ -217,5 +241,30 @@
       "bush"
     ]
   ],
-  "hazards": []
+  "hazards": [
+    [
+      22,
+      20,
+      2,
+      1
+    ],
+    [
+      39,
+      20,
+      1,
+      1
+    ],
+    [
+      49,
+      20,
+      2,
+      1
+    ],
+    [
+      66,
+      20,
+      2,
+      1
+    ]
+  ]
 }

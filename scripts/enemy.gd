@@ -1,8 +1,25 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+# Rectangles are measured on the original sheets, not inferred from file size.
+# Each entry: cell width, height, source faces right, locomotion row/count,
+# speed, health, behavior. Cactus and cannon never walk.
+const PROFILES: Dictionary = {
+	"slime_red": [16,16,false,0,5,35.0,1,"hop"],
+	"slime_blue": [16,16,false,0,5,48.0,1,"hop"],
+	"snake": [32,32,false,0,3,50.0,2,"lunge"],
+	"cactus": [32,32,true,0,1,0.0,2,"turret"],
+	"penguin": [32,32,true,0,4,65.0,1,"lunge"],
+	"fish": [32,16,true,0,3,52.0,1,"swim"],
+	"shark": [64,32,false,0,4,64.0,2,"swim"],
+	"bat": [32,32,true,1,4,48.0,1,"fly"],
+	"bird": [32,32,false,0,4,60.0,1,"fly"],
+	"cannon": [32,32,false,0,1,0.0,2,"turret"]
+}
 var world
+var enemy_id: int = -1
 var kind: String
+var behavior: String
 var left: float
 var right: float
 var dir: float = 1.0
@@ -11,6 +28,15 @@ var sprite: AnimatedSprite2D
 var dead: bool = false
 var base_y: float
 var clock: float = 0.0
+var hp: int = 1
+var max_hp: int = 1
+var faces_right: bool = true
+var state: String = "patrol"
+var timer: float = 0.0
+var hurt_timer: float = 0.0
+var last_swing: int = -1
+var body_radius: float = 10.0
+var body_height: float = 16.0
 
 func setup(info: Array, owner_world) -> void:
 	world = owner_world
@@ -20,59 +46,140 @@ func setup(info: Array, owner_world) -> void:
 	right = float(info[3]) * 16.0
 	kind = str(info[4])
 
-func _ready() -> void:
-	sprite = AnimatedSprite2D.new()
-	var path: String = "rocky/Enemies/" + kind + ".png"
-	var cell := Vector2i(16,16)
-	var count: int = 5
-	if kind == "snake":
-		cell = Vector2i(32,32)
-		count = 4
-	elif kind == "cactus":
-		cell = Vector2i(32,32)
-		count = 6
-	elif kind == "penguin":
-		cell = Vector2i(32,32)
-		count = 4
-	elif kind == "fish":
-		cell = Vector2i(32,16)
-		count = 3
-		speed = 45.0
-	var t: Texture2D = Art.tex(path)
-	cell.x = mini(cell.x,t.get_width())
-	cell.y = mini(cell.y,t.get_height())
-	count = mini(count,int(t.get_width()/cell.x))
-	sprite.sprite_frames = Art.frames(path,cell,count)
-	sprite.position.y = -float(cell.y)/2.0
-	add_child(sprite)
-	sprite.play("default")
+func add_anim(frames: SpriteFrames, path: String, name: String, cell: Vector2i, row: int, columns: Array, fps: float, loop: bool = true) -> void:
+	frames.add_animation(name)
+	frames.set_animation_loop(name,loop)
+	frames.set_animation_speed(name,fps)
+	for i in columns:
+		frames.add_frame(name,Art.atlas(path,Rect2(Vector2(float(i*cell.x),float(row*cell.y)),Vector2(cell))))
 
-func _physics_process(delta: float) -> void:
-	if dead or not is_instance_valid(world.hero) or world.hero.frozen:
-		return
-	clock += delta
-	position.x += speed * dir * delta
+func _ready() -> void:
+	var cfg: Array = PROFILES.get(kind, PROFILES["slime_red"])
+	var cell := Vector2i(cfg[0],cfg[1])
+	faces_right = bool(cfg[2])
+	speed = float(cfg[5])
+	hp = int(cfg[6])
+	max_hp = hp
+	behavior = str(cfg[7])
+	body_radius = 16.0 if kind == "shark" else (11.0 if cell.x == 32 else 7.0)
+	body_height = 23.0 if cell.y >= 32 else 12.0
+	var path: String = "rocky/Enemies/" + kind + ".png"
+	var frames := SpriteFrames.new()
+	add_anim(frames,path,"move",cell,int(cfg[3]),range(int(cfg[4])),9.0)
+	if kind == "cactus":
+		add_anim(frames,path,"windup",cell,0,[1,2],6.0,false)
+		add_anim(frames,path,"fire",cell,0,[3,4,5],9.0,false)
+	elif kind == "cannon":
+		add_anim(frames,path,"windup",cell,0,[1],1.0,false)
+		add_anim(frames,path,"fire",cell,0,[2],1.0,false)
+	if kind.begins_with("slime"):
+		add_anim(frames,path,"death",cell,1,[0,1],10.0,false)
+	elif kind == "snake":
+		add_anim(frames,path,"death",cell,0,[3],1.0,false)
+	sprite = AnimatedSprite2D.new()
+	sprite.sprite_frames = frames
+	sprite.position.y = -float(cell.y)/2.0
+	if behavior == "fly" or behavior == "swim":
+		sprite.position.y = -float(cell.y)/2.0 + 4.0
+	add_child(sprite)
+	sprite.play("move")
+	update_facing()
+
+func update_facing() -> void:
+	sprite.flip_h = (dir < 0.0) == faces_right
+
+func defeat() -> void:
+	dead = true
+	timer = 0.32
+	world.mark_defeated(enemy_id)
+	world.add_score(1)
+	world.burst(position - Vector2(0,8),Color("ffe184"))
+	if sprite.sprite_frames.has_animation("death"):
+		sprite.play("death")
+
+func damage(amount: int) -> void:
+	hp -= amount
+	if hp <= 0:
+		defeat()
+	else:
+		hurt_timer = 0.3
+		world.burst(position-Vector2(0,8),Color("f8c88e"))
+
+func patrol(delta: float, multiplier: float = 1.0) -> void:
+	position.x += speed * multiplier * dir * delta
 	if position.x >= right or position.x <= left:
 		position.x = clampf(position.x,left,right)
 		dir = -dir
-	sprite.flip_h = dir < 0.0
-	if kind == "fish":
-		position.y = base_y + sin(clock * 2.0) * 12.0
-	var p = world.hero
-	if p.dying:
-		return
-	if p.can_hit(position):
-		dead = true
-		world.add_score(1)
-		world.burst(position - Vector2(0,8),Color("ffe184"))
-		queue_free()
-		return
-	if absf(p.position.x - position.x) < 13.0 and p.position.y > position.y - 21.0 and p.position.y < position.y + 11.0:
-		if p.falling_speed > 35.0 and p.position.y <= position.y - 5.0 and not p.swim:
-			dead = true
-			p.bounce()
-			world.add_score(1)
-			world.burst(position - Vector2(0,8),Color("ffe184"))
+	update_facing()
+
+func _physics_process(delta: float) -> void:
+	if dead:
+		timer -= delta
+		sprite.modulate.a = clampf(timer/0.32,0.0,1.0)
+		if timer <= 0.0:
 			queue_free()
-		else:
-			p.hurt(signf(p.position.x - position.x) * 115.0)
+		return
+	if not is_instance_valid(world.hero) or world.hero.frozen or world.hero.dying:
+		return
+	var p = world.hero
+	clock += delta
+	hurt_timer = maxf(0.0,hurt_timer-delta)
+	timer -= delta
+	var dx: float = p.position.x - position.x
+	var dy: float = p.position.y - position.y
+	if behavior == "turret":
+		if state == "patrol" and timer <= 0.0 and absf(dx) < 160.0 and absf(dy) < 40.0:
+			dir = 1.0 if dx >= 0.0 else -1.0
+			update_facing()
+			state = "aim"
+			timer = 0.55
+			sprite.play("windup")
+		elif state == "aim" and timer <= 0.0:
+			world.fire_enemy_shot(position+Vector2(dir*10,-14),Vector2(dir*150.0,0),kind)
+			state = "cooldown"
+			timer = 1.35
+			sprite.play("fire")
+		elif state == "cooldown" and timer <= 0.0:
+			state = "patrol"
+			sprite.play("move")
+	elif behavior == "lunge":
+		if state == "patrol":
+			patrol(delta)
+			if timer <= 0.0 and absf(dx) < 65.0 and absf(dy) < 26.0:
+				dir = 1.0 if dx >= 0.0 else -1.0
+				update_facing()
+				state = "aim"
+				timer = 0.30
+		elif state == "aim" and timer <= 0.0:
+			state = "dash"
+			timer = 0.48
+		elif state == "dash":
+			patrol(delta,2.0)
+			if timer <= 0.0:
+				state = "patrol"
+				timer = 1.0
+	else:
+		patrol(delta)
+		if behavior == "swim":
+			position.y = base_y + sin(clock * 2.0) * 10.0
+		elif behavior == "fly":
+			position.y = base_y + sin(clock * 3.0) * 14.0
+		elif behavior == "hop":
+			position.y = base_y - maxf(0.0,sin(clock*3.5))*8.0
+	sprite.modulate = Color("ffd079") if state == "aim" else Color.WHITE
+	if hurt_timer > 0.0:
+		sprite.modulate.a = 0.45 if int(hurt_timer*30.0)%2 == 0 else 1.0
+	if p.swing_id != last_swing and p.can_hit(position):
+		last_swing = p.swing_id
+		damage(1)
+		if dead:
+			return
+	# Stomps reward precision but armored enemies resist a single hit.
+	dx = p.position.x - position.x
+	dy = p.position.y - position.y
+	if absf(dx) < body_radius + 6.0 and dy > -body_height - 8.0 and dy < 9.0:
+		if p.falling_speed > 45.0 and dy <= -8.0 and not p.swim and behavior != "turret" and hurt_timer <= 0.0:
+			p.bounce()
+			damage(1)
+		elif hurt_timer <= 0.0:
+			p.hurt((1.0 if dx >= 0.0 else -1.0)*135.0)

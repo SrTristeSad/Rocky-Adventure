@@ -1,7 +1,7 @@
 {
   "name": "Deserto dos Ventos",
   "theme": "desert",
-  "hint": "O vento muda o sentido. Saia da areia movediça pulando.",
+  "hint": "Observe as rajadas e os disparos dos cactos. A corrente bloqueia projéteis.",
   "width": 90,
   "height": 20,
   "spawn": [
@@ -221,41 +221,65 @@
   ],
   "enemies": [
     [
-      23,
+      22,
       14,
-      20,
+      19,
       27,
       "snake"
     ],
     [
-      42,
+      28,
+      14,
+      28,
+      28,
+      "cactus"
+    ],
+    [
+      39,
       14,
       38,
-      45,
+      43,
+      "snake"
+    ],
+    [
+      44,
+      14,
+      44,
+      44,
       "cactus"
     ],
     [
       58,
       14,
-      55,
+      54,
       61,
       "snake"
     ],
     [
-      76,
+      72,
       14,
-      71,
-      78,
+      72,
+      72,
       "cactus"
+    ],
+    [
+      81,
+      14,
+      79,
+      85,
+      "snake"
+    ],
+    [
+      85,
+      11,
+      82,
+      88,
+      "bird"
     ]
   ],
   "checkpoints": [
     [
       37,
-      14
-    ],
-    [
-      70,
       14
     ]
   ],
@@ -284,9 +308,54 @@
       83,
       14,
       "tree_c"
+    ],
+    [
+      7,
+      14,
+      "rock"
+    ],
+    [
+      21,
+      14,
+      "rock"
+    ],
+    [
+      39,
+      14,
+      "rock"
+    ],
+    [
+      73,
+      14,
+      "rock"
     ]
   ],
-  "hazards": [],
+  "hazards": [
+    [
+      26,
+      13,
+      1,
+      1
+    ],
+    [
+      41,
+      13,
+      1,
+      1
+    ],
+    [
+      61,
+      13,
+      1,
+      1
+    ],
+    [
+      83,
+      13,
+      1,
+      1
+    ]
+  ],
   "crates": [
     [
       9,

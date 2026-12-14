@@ -1,7 +1,7 @@
 {
   "name": "Picos de Vidro",
   "theme": "snow",
-  "hint": "O gelo conserva a velocidade. Plataformas frágeis desabam.",
+  "hint": "Controle a inércia. As pontes frágeis duram pouco; os pinguins investem.",
   "width": 86,
   "height": 20,
   "spawn": [
@@ -265,11 +265,32 @@
       "penguin"
     ],
     [
+      35,
+      13,
+      33,
+      37,
+      "penguin"
+    ],
+    [
       47,
       12,
       46,
       51,
       "penguin"
+    ],
+    [
+      63,
+      13,
+      60,
+      65,
+      "penguin"
+    ],
+    [
+      71,
+      10,
+      68,
+      74,
+      "bird"
     ],
     [
       78,
@@ -281,12 +302,8 @@
   ],
   "checkpoints": [
     [
-      33,
-      13
-    ],
-    [
-      60,
-      13
+      45,
+      12
     ]
   ],
   "decor": [
@@ -314,6 +331,26 @@
       82,
       14,
       "tree_b"
+    ],
+    [
+      9,
+      14,
+      "rock"
+    ],
+    [
+      24,
+      14,
+      "rock"
+    ],
+    [
+      51,
+      12,
+      "rock"
+    ],
+    [
+      76,
+      14,
+      "rock"
     ]
   ],
   "crates": [

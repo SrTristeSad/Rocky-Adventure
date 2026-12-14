@@ -25,7 +25,7 @@ var death_timer: float = 0.0
 const WINDUP: float = 0.32
 const SWING: float = 0.80
 const ATTACK_RANGE: float = 57.0
-const RECOVERY: float = 0.18
+const RECOVERY: float = 0.30
 var recovery_timer: float = 0.0
 
 func _ready() -> void:
@@ -55,7 +55,7 @@ func _ready() -> void:
 	add_child(sprite)
 	sprite.play("idle")
 	camera = Camera2D.new()
-	camera.position = Vector2(0,-37)
+	camera.position = Vector2(0,-34)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 9.0
 	camera.limit_smoothed = true
@@ -117,6 +117,8 @@ func _physics_process(delta: float) -> void:
 		if world.data["theme"] == "snow":
 			accel = 210.0 if absf(move) > 0.01 else 80.0
 		var target: float = move * SPEED + world.wind_at(position)
+		if attack_timer > 0.0 and is_on_floor():
+			target *= 0.42
 		if in_sand:
 			sand_time += delta
 			target *= 0.45

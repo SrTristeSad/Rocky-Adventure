@@ -91,3 +91,41 @@ if errors:
     raise SystemExit(1)
 print('PASS: six level manifests, static resource references, supported checkpoints and approximate land routes.')
 print('NOT TESTED: Godot parser, rendering, runtime input, collisions, boss timing, export.')
+
+# Additional v0.4 checks. PNG dimensions require no third-party package.
+import ast, struct
+
+def png_size(path):
+    with path.open('rb') as f:
+        header = f.read(24)
+    assert header[:8] == b'\x89PNG\r\n\x1a\n'
+    return struct.unpack('>II',header[16:24])
+
+profiles_src=(ROOT/'scripts'/'enemy.gd').read_text(encoding='utf-8').split('const PROFILES: Dictionary = ',1)[1].split('\nvar world',1)[0]
+profiles=ast.literal_eval(profiles_src.replace('false','False').replace('true','True'))
+for level in levels:
+    for x,y,left,right,kind in level['enemies']:
+        assert kind in profiles, f'Unknown enemy profile: {kind}'
+        cw,ch,faces,row,count,speed,hp,behavior=profiles[kind]
+        iw,ih=png_size(ROOT/'assets'/'rocky'/'Enemies'/(kind+'.png'))
+        assert cw*count<=iw and ch*(row+1)<=ih, f'Invalid enemy animation atlas: {kind}'
+        assert left<=x<=right
+        if behavior=='turret':
+            assert left==right, f'Turret must not walk: {kind}'
+        if behavior in ('hop','lunge','turret'):
+            assert any(g[0]<=left<=right<=g[0]+g[2] and g[1]==y for g in level['ground']), f'Enemy patrol outside ground: {level["name"]} {kind} {left,right,y}'
+assert profiles['snake'][2] is False and profiles['shark'][2] is False and profiles['penguin'][2] is True
+assert profiles['cactus'][7]=='turret' and profiles['cannon'][7]=='turret'
+assert png_size(ROOT/'assets'/'ui'/'overworld.png')==(240,135)
+req_match=re.search(r'const REQUIREMENTS: Array = (\[.*\])', (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8'))
+req=ast.literal_eval(req_match.group(1))
+assert len(req)==6 and req[0]==[] and req[5]==[3,4]
+def available(i,done): return i in done or all(k in done for k in req[i])
+assert [i for i in range(6) if available(i,set())]==[0]
+assert [i for i in range(6) if available(i,{0})]==[0,1,2]
+assert not available(5,{0,1,2,3}) and not available(5,{0,1,2,4})
+assert available(5,{0,1,2,3,4})
+world_src=(ROOT/'scripts'/'world.gd').read_text(encoding='utf-8')
+assert 'var attempts: int = 3' in world_src and 'func restore_checkpoint()' in world_src
+assert 'snapshot["taken"]' in world_src and 'snapshot["defeated"]' in world_src and 'snapshot["switches"]' in world_src
+print('PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, overworld prerequisites, checkpoint restore structure.')

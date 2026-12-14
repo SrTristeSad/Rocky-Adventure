@@ -1,0 +1,65 @@
+extends Control
+
+const Art = preload("res://scripts/art.gd")
+const DESIGN := Vector2(480,270)
+var game
+var age: float = 0.0
+
+func setup(owner_game) -> void:
+	game = owner_game
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _process(delta: float) -> void:
+	age += delta
+	queue_redraw()
+
+func text_at(text: String, at: Vector2, font_size: int = 12, tint: Color = Color.WHITE) -> void:
+	draw_string(ThemeDB.fallback_font,at+Vector2(1,1),text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("142330"))
+	draw_string(ThemeDB.fallback_font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,tint)
+
+func icon_at(path: String, at: Vector2, frame: int = 0, tint: Color = Color.WHITE) -> void:
+	draw_texture_rect_region(Art.tex("rocky/UI/"+path+".png"),Rect2(at,Vector2(16,16)),Rect2(frame*16,0,16,16),tint)
+
+func _draw() -> void:
+	if not is_instance_valid(game) or not is_instance_valid(game.world) or size.x < 1.0 or size.y < 1.0:
+		return
+	var w = game.world
+	var p = w.hero
+	draw_set_transform(Vector2.ZERO,0.0,size/DESIGN)
+	draw_rect(Rect2(0,0,480,27),Color("182735"))
+	draw_rect(Rect2(0,26,480,1),Color("7d9c9b"))
+	text_at("%02d" % (game.current+1),Vector2(8,18),13,Color("eacb87"))
+	for i in range(3):
+		icon_at("hearts",Vector2(33+i*17,5),0 if i < p.hp else 3)
+	text_at("x%d" % w.attempts,Vector2(91,18),12,Color("eacb87"))
+	icon_at("coin",Vector2(125,5),int(age*5)%6)
+	text_at("%02d" % w.coins,Vector2(144,18))
+	icon_at("gem",Vector2(181,5),int(age*5)%5)
+	text_at("%d/3" % w.gems,Vector2(200,18))
+	var extra: String = ""
+	if w.data["theme"] == "water":
+		extra = "AR %02d" % ceili(p.air)
+	elif w.data.has("switches"):
+		extra = "BOTÕES %d/3" % w.switch_states.count(true)
+	elif w.data.has("boss") and not w.boss_beaten and is_instance_valid(w.boss_node):
+		extra = "CHEFE %d/6" % w.boss_node.hp
+	text_at(extra,Vector2(247,18),11,Color("b1d9db"))
+	text_at("CORRENTE",Vector2(381,12),9,Color("c5d9d8"))
+	draw_rect(Rect2(381,15,89,6),Color("394852"))
+	var recovery: float = p.attack_timer+p.recovery_timer
+	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
+	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
+	# The hint disappears; the scene is no longer permanently covered by a footer.
+	if age < 7.0 and game.state == "play":
+		draw_rect(Rect2(0,247,480,23),Color(0.07,0.13,0.18,0.88))
+		var value: String = str(w.data["hint"])
+		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		text_at(value,Vector2(maxf(6.0,(480.0-tw)*0.5),262),10,Color("d4e3de"))
+	if w.status_time > 0.0 and game.state == "play":
+		var value: String = w.status
+		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+		draw_rect(Rect2((480.0-tw)*0.5-6,32,tw+12,18),Color(0.07,0.13,0.18,0.82))
+		text_at(value,Vector2((480.0-tw)*0.5,45),12,Color("f4dc9f"))
