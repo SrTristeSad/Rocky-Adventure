@@ -1,6 +1,7 @@
 extends RefCounted
 # Data-driven set pieces, independent of coins, checkpoints and gate objectives.
 const Art = preload("res://scripts/art.gd")
+const HazardSignals = preload("res://scripts/hazard_signals.gd")
 const T: float = 16.0
 const WARNING: float = 0.95
 const LEAD: float = 144.0
@@ -91,32 +92,46 @@ func update_chase(delta: float, x: float) -> bool:
 	return false
 
 func hint() -> String:
-	if world.in_bonus or chase.is_empty():
+	if world.in_bonus or not is_instance_valid(world.hero):
 		return ""
 	if chase_state == "warning":
-		return "FUJA!  ·  %.1fs" % grace
+		return "FUJA! · %.1fs" % grace
 	if chase_state == "running":
-		return "AMEAÇA  ·  %d BLOCOS" % maxi(0,ceili((world.hero.position.x-front)/T))
-	return ""
+		var remaining: float = maxf(0.0,float(chase["end"])*T-world.hero.position.x)
+		return "CORRA · %d blocos até a saída" % ceili(remaining/T)
+	var feet: Vector2 = world.hero.position
+	var nearest: float = 85.0
+	var message: String = ""
+	for trap in traps:
+		if trap["state"] not in ["warning","fall"]:
+			continue
+		var landing: Vector2 = trap["landing"]
+		var d: float = absf(feet.x-landing.x)
+		if d<nearest and feet.y>=float(trap["origin"].y)-20.0 and feet.y<=landing.y+22.0:
+			nearest = d
+			message = ("QUEDA EM %.1fs" % float(trap["timer"])) if trap["state"]=="warning" else "CUIDADO · QUEDA"
+	return message
 
 func draw(center: Vector2) -> void:
 	if world.in_bonus:
 		return
 	if chase_state in ["warning","running"]:
 		draw_chase(center)
+		HazardSignals.safe_boundary(world,float(chase["end"])*T,center)
 	for trap in traps:
-		if trap["state"] in ["idle","spent"]:
+		if trap["state"]=="spent":
 			continue
 		var landing: Vector2 = trap["landing"]
 		var at: Vector2 = trap["p"]
 		var ice: bool = trap["kind"] == "ice"
 		if absf(landing.x-center.x) > 270.0:
 			continue
-		if trap["state"] == "warning":
-			var tint := Color(1.0,0.77,0.35,0.7)
-			world.draw_line(landing-Vector2(12,-6),landing+Vector2(12,6),tint,2.0)
-			world.draw_dashed_line(at,landing,tint,1.0,5.0)
-			world.draw_frame("rocky/FX/exclamation.png",landing-Vector2(8,34),Vector2(16,16),int(world.clock*9.0)%7)
+		if trap["state"]=="idle" and not ice:
+			# A glowing crack indicates the source without a floating fireball.
+			world.draw_polyline(PackedVector2Array([at+Vector2(-8,-4),at+Vector2(-3,0),at+Vector2(2,-4),at+Vector2(7,1)]),Color(0.85,0.48,0.30,0.72),2.0)
+			continue
+		if trap["state"]=="warning":
+			HazardSignals.trap_warning(world,at,landing,float(trap["timer"]),WARNING)
 		if ice:
 			world.draw_texture_rect_region(Art.tex("rocky/Enemies/icicle.png"),Rect2(at-Vector2(16,12),Vector2(32,24)),Rect2(192,24,32,24))
 		else:

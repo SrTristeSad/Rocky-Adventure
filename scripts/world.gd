@@ -4,6 +4,7 @@ signal finished
 signal failed
 signal reset_controls
 const Art = preload("res://scripts/art.gd")
+const HazardSignals = preload("res://scripts/hazard_signals.gd")
 const Ground = preload("res://scripts/ground_art.gd")
 const Volcano = preload("res://scripts/volcano_art.gd")
 const Mine = preload("res://scripts/mine_art.gd")
@@ -427,6 +428,25 @@ func pulse_phase(index: int) -> float:
 	var a: Array = data["pulse"][index]
 	return fposmod(clock+float(a[5]),float(a[4]))/float(a[4])
 
+func nearby_pulse_hint() -> String:
+	if in_bonus or not is_instance_valid(hero):
+		return ""
+	var nearest: float = 85.0
+	var message: String = ""
+	for i in range(data.get("pulse",[]).size()):
+		var a: Array = data["pulse"][i]
+		var phase: float = pulse_phase(i)
+		if phase<0.0:
+			continue
+		var r: Rect2 = area(a)
+		if not r.grow(56.0).has_point(hero.position):
+			continue
+		var d: float = hero.position.distance_to(r.get_center())
+		if d<nearest:
+			nearest = d
+			message = HazardSignals.pulse_hint(phase,float(a[4]))
+	return message
+
 func is_water(p: Vector2) -> bool:
 	for r in water_rects:
 		if r.has_point(p):
@@ -592,7 +612,7 @@ func _physics_process(delta: float) -> void:
 			break
 	for i in range(data.get("pulse",[]).size()):
 		var a: Array = data["pulse"][i]
-		if pulse_phase(i) >= 0.62 and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
+		if HazardSignals.pulse_dangerous(pulse_phase(i)) and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
 			hero.hurt(-signf(hero.velocity.x)*120.0)
 			break
 	update_shots(delta)
@@ -916,15 +936,9 @@ func _draw() -> void:
 			draw_texture_rect_region(Art.tex("rocky/Objects/bounce pad.png"),Rect2(pad-Vector2(8,16),Vector2(16,16)),Rect2(0,16,16,16))
 	for i in range(data.get("pulse",[]).size()):
 		var r: Rect2 = area(data["pulse"][i])
-		var phase: float = pulse_phase(i)
-		draw_rect(Rect2(r.position+Vector2(0,r.size.y-3),Vector2(r.size.x,3)),Color("46525b"))
-		if phase >= 0.62:
-			draw_rect(r,Color(0.95,0.52,0.2,0.32))
-			for j in range(int(r.size.x/16.0)):
-				var at: Vector2 = r.position+Vector2(j*16,0)
-				draw_polyline(PackedVector2Array([at+Vector2(3,15),at+Vector2(9,5),at+Vector2(6,7),at+Vector2(13,0)]),Color("ffe19a"),2.0)
-		elif phase >= 0.40:
-			draw_rect(r,Color(1.0,0.85,0.26,0.28))
+		if not r.grow(16.0).intersects(Rect2(camera_pos-Vector2(260,155),Vector2(520,310))):
+			continue
+		HazardSignals.draw_pulse(self,r,pulse_phase(i))
 	for a in data.get("air_pockets",[]):
 		var r: Rect2 = area(a)
 		draw_rect(r,Color(0.3,0.95,0.77,0.13))

@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.40.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.41.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -880,3 +880,14 @@ assert "step_attack_intent(delta,TouchInput.just_pressed" in hero
 assert "world.hero.clear_control_buffers()" in (ROOT/"scripts"/"game.gd").read_text(encoding="utf-8")
 assert "test_hero_controls(w)" in smoke
 print("PASS: buffered attacks and jumps, tap height, non-ice ground acceleration and input reset wiring.")
+
+# Timing indicators read the same thresholds as collision; disabled relays stay safe.
+signals=(ROOT/"scripts"/"hazard_signals.gd").read_text(encoding="utf-8")
+assert "WARNING_START: float = 0.40" in signals and "ACTIVE_START: float = 0.62" in signals
+assert "HazardSignals.pulse_dangerous(pulse_phase(i))" in world_src
+assert "HazardSignals.draw_pulse(self,r,pulse_phase(i))" in world_src
+assert "HazardSignals.trap_warning(world,at,landing" in events
+assert "HazardSignals.safe_boundary(world,float(chase" in events
+assert "w.nearby_pulse_hint()" in hud_src and "event_message = w.collapse_chain.hint()" in hud_src
+assert "test_hazard_signals(w)" in smoke
+print("PASS: synchronized timed hazard cues, falling-trap warnings, chase boundary and priority hints.")

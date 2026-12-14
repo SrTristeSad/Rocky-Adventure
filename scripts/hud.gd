@@ -31,7 +31,7 @@ func icon_at(path: String, at: Vector2, frame: int = 0, tint: Color = Color.WHIT
 func mobile_hint(value: String) -> void:
 	if value.is_empty():
 		return
-	value = value.replace("V / LB","USAR").replace("C / Y","GANCHO").replace("C/Y","GANCHO").replace("K ESCUDO","ESCUDO")
+	value = value.replace("X / J","ATAQUE").replace("X/J","ATAQUE").replace("V / LB","USAR").replace("C / Y","GANCHO").replace("C/Y","GANCHO").replace("K ESCUDO","ESCUDO")
 	var lines: Array[String] = []
 	var line: String = ""
 	for word in value.split(" ",false):
@@ -147,7 +147,12 @@ func _draw() -> void:
 		var title_y: float = 70.0 if w.module_id != "none" else 55.0
 		draw_rect(Rect2((480-tw)*0.5-13,title_y,tw+26,28),Color(0.07,0.13,0.18,0.90))
 		text_at(title,Vector2((480-tw)*0.5,title_y+19),17,Color("f8e4a7"))
-	if not touch and game.state == "play" and p.hook_candidate >= 0 and age >= 2.8:
+	var event_message: String = w.stage_events.hint()
+	if event_message.is_empty():
+		event_message = w.collapse_chain.hint()
+	if event_message.is_empty():
+		event_message = w.nearby_pulse_hint()
+	if not touch and game.state == "play" and p.hook_candidate >= 0 and age >= 2.8 and event_message.is_empty():
 		var caption: String = "C / Y  ·  PUXAR CORRENTE"
 		var tw: float = ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-tw)*0.5-5,218,tw+10,17),Color(0.07,0.13,0.18,0.9))
@@ -158,7 +163,6 @@ func _draw() -> void:
 		var value: String = str(w.data["hint"])
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		text_at(value,Vector2(maxf(6.0,(480.0-tw)*0.5),262),10,Color("d4e3de"))
-	var event_message: String = w.stage_events.hint()
 	if not touch and game.state == "play" and not event_message.is_empty():
 		var ew: float = ThemeDB.fallback_font.get_string_size(event_message,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 		draw_rect(Rect2(7,224,ew+12,18),Color(0.16,0.10,0.12,0.93))
@@ -174,8 +178,6 @@ func _draw() -> void:
 		puzzle_message = w.suspension.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.breaches.hint()
-	if puzzle_message.is_empty():
-		puzzle_message = w.collapse_chain.hint()
 	var bonus_message: String = w.bonus_hint()
 	if not touch and game.state == "play" and bonus_message.is_empty() and not puzzle_message.is_empty() and age >= 7.0:
 		var pw: float = ThemeDB.fallback_font.get_string_size(puzzle_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
@@ -190,7 +192,7 @@ func _draw() -> void:
 		if message.is_empty():
 			message = bonus_message
 		if message.is_empty():
-			message = str(w.data["hint"]) if age<7.0 else puzzle_message
+			message = puzzle_message if not puzzle_message.is_empty() else (str(w.data["hint"]) if age<7.0 else "")
 		if message.is_empty() and p.hook_candidate>=0:
 			message = "GANCHO · alcançar o anel"
 		mobile_hint(message)

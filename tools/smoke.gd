@@ -210,6 +210,24 @@ func test_workshop(game) -> void:
 	game.save_path = valid_path
 	game.show_menu()
 
+func test_hazard_signals(w) -> void:
+	var signals = preload("res://scripts/hazard_signals.gd")
+	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
+	expect(signals.pulse_state(0.399)=="safe" and signals.pulse_state(0.4)=="warning","Pulse warning threshold")
+	expect(not signals.pulse_dangerous(0.619) and signals.pulse_dangerous(0.62),"Pulse contact threshold")
+	expect(is_equal_approx(signals.pulse_remaining(0.40,4.0),0.88),"Warning countdown")
+	expect(is_equal_approx(signals.pulse_remaining(0.75,4.0),1.0),"Active countdown")
+	expect(is_equal_approx(signals.pulse_fraction(0.0),1.0) and is_equal_approx(signals.pulse_fraction(0.62),1.0),"Pulse bar reset")
+	expect(signals.pulse_hint(-1.0,4.0).is_empty(),"Disabled circuit hint")
+	var saved: Vector2 = w.hero.position
+	if not w.data.get("pulse",[]).is_empty():
+		var r: Rect2 = w.area(w.data["pulse"][0])
+		w.hero.position = r.get_center()
+		expect(not w.nearby_pulse_hint().is_empty(),"Nearby timing hint missing")
+		w.hero.position = Vector2(-2000,-2000)
+		expect(w.nearby_pulse_hint().is_empty(),"Distant timing hint")
+	w.hero.position = saved
+
 func test_stage_events(w) -> void:
 	var event = w.stage_events
 	if not event.chase.is_empty():
@@ -217,11 +235,13 @@ func test_stage_events(w) -> void:
 		var finish: float = float(event.chase["end"])*16.0
 		expect(not event.update_chase(0.0,start-1.0) and event.chase_state=="idle","Chase started before trigger")
 		expect(not event.update_chase(0.0,start) and event.chase_state=="warning","Missing chase countdown")
+		expect(event.hint().begins_with("FUJA"),"Chase warning hint")
 		expect(start-event.front>=128.0,"Chase spawned too close")
 		var initial_front: float = event.front
 		expect(not event.update_chase(1.0,start) and event.front==initial_front,"Chase moved during warning")
 		event.update_chase(1.0,start)
 		expect(event.chase_state=="running","Chase failed to begin")
+		expect(event.hint().begins_with("CORRA"),"Chase route hint")
 		expect(event.update_chase(4.0,start),"Waiting bot escaped advancing wall")
 		event.reset()
 		expect(event.chase_state=="idle" and event.front==0.0,"Chase reset failed")
@@ -238,10 +258,12 @@ func test_stage_events(w) -> void:
 		w.hero.invulnerable = 0.0
 		event.update(0.0)
 		expect(trap["state"]=="warning" and w.hero.hp==3,"Falling trap missing harmless warning")
+		expect(event.hint().begins_with("QUEDA EM"),"Falling countdown missing")
 		event.update(0.4)
 		expect(trap["state"]=="warning" and w.hero.hp==3,"Falling trap warning too short")
 		event.update(0.6)
 		expect(trap["state"]=="fall","Falling trap did not release")
+		expect(event.hint().begins_with("CUIDADO"),"Falling danger hint missing")
 		for tick in range(90):
 			if trap["state"]=="spent":
 				break
@@ -1349,6 +1371,7 @@ func run() -> void:
 		test_linked_bridge(w)
 		test_collapse_chain(w)
 		test_breaches(w)
+		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_secret_rules(w)
