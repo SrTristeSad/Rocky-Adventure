@@ -363,6 +363,40 @@ func test_waterworks(w) -> void:
 	w.restore_checkpoint()
 	expect(not system.all_done() and not w.is_water(probe) and w.is_water(center),"Initial water state not restored")
 
+func test_suspension(w) -> void:
+	var system = w.suspension
+	if system.bridges.is_empty():
+		return
+	expect(w.enemy_nodes.is_empty() and system.bridges.size()==2,"Suspension stage configuration")
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var a: Dictionary = system.bridges[0]
+	var b: Dictionary = system.bridges[1]
+	var deck: Rect2 = a["deck"]
+	expect(a["phase"]=="held" and is_equal_approx(float(a["y"]),deck.position.y),"Bridge initial state")
+	expect(system.release_lock(0,0,1),"Single lock refused")
+	system.advance(0,0.5)
+	expect(a["phase"]=="lowering" and a["y"]>deck.position.y and a["y"]<a["landing"],"Bridge did not lower gradually")
+	system.advance(0,2.0)
+	expect(a["phase"]=="landed" and is_equal_approx(float(a["y"]),float(a["landing"])),"Bridge did not land")
+	expect(system.release_lock(1,0,2) and b["phase"]=="held","First lock released entire double bridge")
+	expect(not system.release_lock(1,1,2),"One swing released two locks")
+	w.capture_checkpoint()
+	expect(system.release_lock(1,1,3),"Second lock refused")
+	system.advance(1,2.0)
+	expect(b["phase"]=="landed","Double bridge failed to descend")
+	w.restore_checkpoint()
+	expect(a["phase"]=="landed" and b["phase"]=="held" and b["released"][0] and not b["released"][1],"Checkpoint lost bridge or partial release")
+	expect(system.release_lock(1,1,4),"Remaining lock cannot release after checkpoint")
+	system.advance(1,0.3)
+	w.capture_checkpoint()
+	var saved_y: float = b["y"]
+	system.advance(1,3.0)
+	w.restore_checkpoint()
+	expect(b["phase"]=="lowering" and is_equal_approx(float(b["y"]),saved_y),"Mid-descent checkpoint failed")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(a["phase"]=="held" and b["phase"]=="held" and b["released"].count(true)==0,"Initial suspension reset failed")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -408,6 +442,7 @@ func run() -> void:
 		test_machines(w)
 		test_environment(w)
 		test_waterworks(w)
+		test_suspension(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)

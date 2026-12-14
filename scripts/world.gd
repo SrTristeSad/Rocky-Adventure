@@ -13,10 +13,12 @@ const Puzzles = preload("res://scripts/puzzles.gd")
 const Machines = preload("res://scripts/machines.gd")
 const TreeBridges = preload("res://scripts/tree_bridges.gd")
 const Waterworks = preload("res://scripts/waterworks.gd")
+const Suspension = preload("res://scripts/suspension.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
 var waterworks = Waterworks.new()
+var suspension = Suspension.new()
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -155,6 +157,7 @@ func _ready() -> void:
 	machines.setup(self)
 	tree_bridges.setup(self)
 	waterworks.setup(self)
+	suspension.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -278,7 +281,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
@@ -462,6 +465,7 @@ func restore_checkpoint() -> void:
 	machines.restore(snapshot.get("machines",{}))
 	tree_bridges.restore(snapshot.get("trees",[]))
 	waterworks.restore(snapshot.get("waterworks",[]))
+	suspension.restore(snapshot.get("suspension",[]))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -491,6 +495,7 @@ func _physics_process(delta: float) -> void:
 	machines.step(delta)
 	tree_bridges.step(delta)
 	waterworks.step(delta)
+	suspension.step(delta)
 	var p: Vector2 = hero.position
 	if stage_events.update(delta):
 		return
@@ -794,6 +799,7 @@ func _draw() -> void:
 	machines.draw()
 	tree_bridges.draw()
 	waterworks.draw()
+	suspension.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)

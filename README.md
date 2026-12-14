@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.16
+# Rocky Adventure — protótipo 0.17
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -36,7 +36,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 ### Região 3 — Montanhas de Gelo
 - 3-1: **Picos de Vidro** — Atravesse as pontes antes que o gelo desabe. Não há inimigos.
 - 3-2: **Lago Congelado** — Não pare: o gelo fino quebra sob seus pés.
-- 3-3: **Teleféricos do Pico** — Espere os teleféricos e use as molas para subir.
+- 3-3: **Teleféricos do Pico** — Solte as travas das pontes suspensas ou use os anéis da corrente; não há inimigos.
 - 3-4: **Descida da Geada** — Desça com cuidado: gelo, velocidade e armadilhas.
 - 3-5: **Bastião de Gelo** — Derrote os guardas e atravesse o bastião.
 
@@ -195,3 +195,9 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Nível de água animado a 48 pixels/s, ligado ao mesmo volume usado pela natação. Válvulas, tubulações, medidores de nível e fluxo visível acompanham as transições. A saída exige os três reservatórios concluídos. Os três cristais, moedas e checkpoints originais são mantidos. A cabeça acima da superfície agora recupera oxigênio mesmo com os pés submersos.
 - `waterworks` usa `pool` (índice do retângulo `water`), `mode` (`fill` ou `cycle`), `bank`, `bottom` e, no ciclo central, `barrier`. O retângulo original define o nível máximo. Estados e nível parcial são armazenados nos checkpoints. Sem simulação geral de fluidos; os níveis seguem volumes definidos no mapa.
 - Geometria e margens aproximadas de natação verificadas estaticamente; smoke test e validador ampliados. Execução no Godot pendente.
+
+## Mudanças 0.17 — pontes suspensas
+
+- 3-3: fase sem inimigos. As duas primeiras plataformas automáticas foram substituídas por pontes suspensas com colisão unidirecional em AnimatableBody2D. A primeira usa uma trava; a segunda, duas travas em alturas diferentes, atingidas com golpes distintos da corrente. Ao liberar todos os cabos, a ponte desce gradualmente até os apoios. A terceira plataforma móvel, molas, quatro anéis, cristais e sala secreta continuam disponíveis. Não há obrigação artificial de soltar todas as travas para terminar a fase.
+- `suspended_bridges` define `deck` ([x,y,w,h]), `landing_y`, `locks` ([x,y] de cada trava), e `label`; medidas em tiles. As posições e travas, inclusive durante a descida, integram o checkpoint. Cabos e mecanismos são animados por estados determinísticos, não por simulação de cordas.
+- Verificação geométrica e de conectividade aproximada realizada em JavaScript. Validador Python e smoke test ampliados; execução no Godot ainda pendente.

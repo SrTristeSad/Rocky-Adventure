@@ -120,6 +120,8 @@ func _draw() -> void:
 		puzzle_message = w.tree_bridges.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.waterworks.hint()
+	if puzzle_message.is_empty():
+		puzzle_message = w.suspension.hint()
 	if game.state == "play" and not puzzle_message.is_empty() and age >= 7.0:
 		var pw: float = ThemeDB.fallback_font.get_string_size(puzzle_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-pw)*0.5-6,247,pw+12,23),Color(0.07,0.13,0.18,0.96))

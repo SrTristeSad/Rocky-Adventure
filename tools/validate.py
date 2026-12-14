@@ -39,7 +39,8 @@ def validate_level(index, d):
     # Includes moving platform endpoints but does not simulate timing or collisions.
     if d['theme']!='water':
         tree_surfaces=[[t['root'][0],t['root'][1],t['length'],1] for t in d.get('tree_bridges',[])]
-        spans=[(a[0]*16,(a[0]+a[2])*16,a[1]*16) for a in d['ground']+d.get('fragile',[])+tree_surfaces]
+        suspended=[[b['deck'][0],b['landing_y'],b['deck'][2],b['deck'][3]] for b in d.get('suspended_bridges',[])]
+        spans=[(a[0]*16,(a[0]+a[2])*16,a[1]*16) for a in d['ground']+d.get('fragile',[])+tree_surfaces+suspended]
         rides=[]
         for a in d.get('moving',[]):
             rides.append((len(spans),len(spans)+1))
@@ -176,6 +177,9 @@ for d in levels:
         assert not any(a[0]<=x<a[0]+a[2] and a[1]<=y<a[1]+a[3] for a in d['ground']), (d['name'],x,y,'anchor inside terrain')
         # A player chest on a nearby surface must be able to get within range.
         surfaces=d['ground']+d.get('fragile',[])+d.get('moving',[])
+        for bridge in d.get('suspended_bridges',[]):
+            x,y,w,h=bridge['deck']
+            surfaces.extend([[x,y,w,h],[x,bridge['landing_y'],w,h]])
         possible=[]
         for a in surfaces:
             px=max(a[0]+0.5,min(a[0]+a[2]-0.5,x))
@@ -235,7 +239,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.16.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.17.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -505,3 +509,24 @@ assert "waterworks.step(delta)" in world_src and "waterworks.draw()" in world_sr
 assert "and waterworks.all_done()" in world_src and "test_waterworks(w)" in smoke
 assert "not world.is_water(breathing_point)" in hero
 print("PASS: three hydraulic puzzles, supported recovery valves, basin geometry, escape margins, water and checkpoint integration; engine test pending.")
+
+# Suspended platforms: safe vertical sweep, reachable release handles and alternate traversal.
+assert [i for i,d in enumerate(levels,1) if d.get("suspended_bridges")]==[13]
+d=levels[12]
+assert not d["enemies"] and len(d["moving"])==1 and len(d["anchors"])==4
+assert [len(b["locks"]) for b in d["suspended_bridges"]]==[1,2]
+for b in d["suspended_bridges"]:
+    x,y,w,h=b["deck"]; landing=b["landing_y"]
+    assert 0<x<x+w<d["width"] and 0<y<landing<d["height"]-h
+    assert not any(rect_overlap([x,y,w,landing-y+h],g) for g in d["ground"])
+    assert all(support(p,d["ground"]) for p in b["locks"])
+    left=next(g for g in d["ground"] if g[0]+g[2]==x and g[3]>1)
+    right=next(g for g in d["ground"] if g[0]==x+w and g[3]>1)
+    assert max(abs(left[1]-landing),abs(right[1]-landing))*16<=48
+    if len(b["locks"])==2: assert abs(b["locks"][0][1]-b["locks"][1][1])*16>44
+suspension_src=(ROOT/"scripts/suspension.gd").read_text(encoding="utf-8")
+assert "AnimatableBody2D.new()" in suspension_src and "collider.one_way_collision = true" in suspension_src
+assert 'suspension.restore(snapshot.get("suspension",[]))' in world_src
+assert "suspension.step(delta)" in world_src and "suspension.draw()" in world_src
+assert "test_suspension(w)" in smoke
+print("PASS: two suspended bridges, clear descent, three reachable locks, bank heights and checkpoint integration; engine test pending.")
