@@ -62,7 +62,7 @@ func recovery_rate() -> float:
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 9 # Terrain + movable counterweights.
 	floor_snap_length = 3.0
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(14, 24)

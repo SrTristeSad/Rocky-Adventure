@@ -205,12 +205,9 @@ func finish_guardian() -> void:
 	world.announce("Guardião derrotado!")
 	world.update_gate()
 
-func receive_damage(p, stomp: bool, chain: bool) -> void:
+func receive_damage(p) -> void:
 	hp -= 1
-	if chain:
-		last_swing = p.swing_id
-	if stomp:
-		p.bounce()
+	last_swing = p.swing_id
 	p.invulnerable = maxf(p.invulnerable,0.55)
 	hit_flash = 0.5
 	world.burst(position-Vector2(0,18),Color("7de6bc"))
@@ -262,10 +259,9 @@ func _physics_process(delta: float) -> void:
 	var dx: float = p.position.x-position.x
 	var dy: float = p.position.y-position.y
 	var contact: bool = absf(dx) < body_radius+6.0 and dy > -body_height-8.0 and dy < 9.0
-	var stomp: bool = kind in ["forest_bear","ice_bear","mine_cannon"] and not p.swim and absf(dx) < body_radius and dy >= -body_height-13.0 and dy <= -body_height+8.0 and p.falling_speed > 40.0
 	var chain: bool = p.swing_id != last_swing and p.can_hit(position)
-	if phase == "recover" and hit_flash <= 0.0 and (stomp or chain):
-		receive_damage(p,stomp,chain)
+	if phase == "recover" and hit_flash <= 0.0 and chain:
+		receive_damage(p)
 	elif contact:
 		p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0)
 	queue_redraw()

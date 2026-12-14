@@ -45,7 +45,7 @@ func test_guardian(w, stage: int) -> void:
 	# Check the state transition independently of live input and hitbox physics.
 	w.fire_enemy_shot(guardian.position,Vector2.ZERO,"cannon",false)
 	for i in range(guardian.max_hp):
-		guardian.receive_damage(bot,false,true)
+		guardian.receive_damage(bot)
 	expect(w.boss_beaten and w.gate_open,"Guardian defeat did not open gate")
 	expect(w.shots.size() == 1 and not bool(w.shots[0].get("guardian",false)),"Guardian projectile cleanup failed")
 	w.restore_checkpoint()
@@ -193,8 +193,7 @@ func test_stage_events(w) -> void:
 		w.restore_checkpoint()
 		expect(event.traps[0]["state"]=="idle" and w.hero.hp==3,"Checkpoint did not reset trap")
 
-func test_scenery(w)
-		test_enemy_patrol(w) -> void:
+func test_scenery(w) -> void:
 	expect(w.scenery.region_index == int(w.data["region"])-1,"Scenery region mismatch")
 	expect(w.scenery.placements.size()==3,"Scenery composition missing")
 	expect(w.scenery.far_atlas != null and w.scenery.near_atlas != null and w.scenery.landmarks != null,"Scenery textures missing")
@@ -221,6 +220,29 @@ func test_enemy_patrol(w) -> void:
 		enemy.position = saved
 		enemy.dir = saved_dir
 		enemy.update_facing()
+
+func test_puzzles(w) -> void:
+	if w.puzzles.items.is_empty():
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	expect(not w.puzzles.all_solved(),"Puzzle must begin unsolved")
+	for i in range(w.puzzles.items.size()):
+		var item: Dictionary = w.puzzles.items[i]
+		var plate: Vector2 = item["plate"]
+		w.puzzles.move_weight(i,plate.x)
+		expect(item["solved"] and is_equal_approx(item["body"].position.x,plate.x),"Pressure plate did not latch")
+	expect(w.puzzles.all_solved(),"Puzzle did not finish")
+	w.restore_checkpoint()
+	expect(not w.puzzles.all_solved(),"Checkpoint did not restore unsolved weights")
+	for i in range(w.puzzles.items.size()):
+		var item: Dictionary = w.puzzles.items[i]
+		var plate: Vector2 = item["plate"]
+		w.puzzles.move_weight(i,plate.x)
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	expect(w.puzzles.all_solved(),"Solved puzzle was lost after checkpoint")
+	w.snapshot = original
+	w.restore_checkpoint()
 
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
@@ -262,6 +284,8 @@ func run() -> void:
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
 		test_scenery(w)
+		test_enemy_patrol(w)
+		test_puzzles(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)

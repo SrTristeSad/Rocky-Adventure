@@ -241,12 +241,9 @@ func _physics_process(delta: float) -> void:
 		damage(1)
 		if dead:
 			return
-	# Stomps reward precision but armored enemies resist a single hit.
+	# Jumping is for traversal. Contact from above does not damage enemies.
 	dx = p.position.x - position.x
 	dy = p.position.y - position.y
 	if absf(dx) < body_radius + 6.0 and dy > -body_height - 8.0 and dy < 9.0:
-		if p.falling_speed > 45.0 and dy <= -8.0 and not p.swim and behavior != "turret" and hurt_timer <= 0.0:
-			p.bounce()
-			damage(1)
-		elif hurt_timer <= 0.0:
+		if hurt_timer <= 0.0:
 			p.hurt((1.0 if dx >= 0.0 else -1.0)*135.0)

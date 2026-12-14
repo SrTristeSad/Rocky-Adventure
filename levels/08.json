@@ -1,7 +1,7 @@
 {
   "name": "Templo das Engrenagens",
   "theme": "desert",
-  "hint": "Acione os botões e observe o movimento das serras.",
+  "hint": "Puxe o contrapeso com X/J; empurre o segundo e ative os botoes.",
   "width": 83,
   "height": 25,
   "spawn": [
@@ -281,11 +281,6 @@
   ],
   "crates": [
     [
-      5,
-      17,
-      "coin"
-    ],
-    [
       30,
       17,
       "repair"
@@ -354,7 +349,7 @@
       9,
       5,
       0,
-      4.0,
+      4,
       1.2
     ]
   ],
@@ -425,5 +420,49 @@
       ]
     ],
     "reward": 8
-  }
+  },
+  "puzzles": [
+    {
+      "mode": "pull",
+      "weight": [
+        9,
+        17
+      ],
+      "plate": [
+        5,
+        17
+      ],
+      "rail": [
+        5,
+        9
+      ],
+      "door": [
+        11.5,
+        0,
+        0.5,
+        17
+      ]
+    },
+    {
+      "mode": "push",
+      "weight": [
+        38,
+        17
+      ],
+      "plate": [
+        41,
+        17
+      ],
+      "rail": [
+        38,
+        41
+      ],
+      "door": [
+        44,
+        0,
+        1,
+        17
+      ]
+    }
+  ]
 }

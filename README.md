@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.12
+# Rocky Adventure — protótipo 0.13
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -165,3 +165,11 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Cobras e pinguins anunciam investidas por 0,42 s, não invertem a direção durante a investida e descansam por 0,85 s; o tom azul indica recuperação.
 - Morcegos, aves, peixes e tubarões acumulam alerta antes de perseguir. A perseguição dura até 1,65 s, respeita os limites do mapa e não arrasta nadadores para fora da água.
 - As 30 fases e seus dados não foram alterados. Teste de execução e balanceamento pendentes.
+
+## Mudanças 0.13 — plataforma e quebra-cabeças físicos
+
+- O objetivo é recuperar o Núcleo com fases divertidas e variadas, não reproduzir as mecânicas de Mario. Saltar sobre inimigos não causa dano; a corrente é o ataque do robô, inclusive contra guardiões vulneráveis.
+- Fase 1-1: empurre uma caixa de contrapeso (segurando a direção ao lado dela) até a placa para abrir o portão. O trecho inicial não tem inimigo patrulhando a área do enigma.
+- Fase 2-3: puxe um contrapeso azul com X/J, uma movimentação por golpe, depois empurre o segundo até a placa. Os interruptores e o tesouro existentes permanecem.
+- Contrapesos têm colisão, percorrem trilhos horizontais e abrem portões de forma permanente até reiniciar. Checkpoints restauram posições e estado das placas. O mapa-múndi continua como seleção; 30 fases, chefes, sprites e save preservados.
+- `puzzles` em cada JSON contém `mode` (push/pull), `weight` e `plate` ([x,y] em tiles), `rail` ([x_min,x_max]) e `door` ([x,y,w,h]). Geometria verificada estaticamente; interação e colisão precisam de testes no Godot. Corrigida a assinatura inválida de teste_scenery no smoke test anterior.

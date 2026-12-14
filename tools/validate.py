@@ -234,7 +234,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.11.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.13.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -411,3 +411,25 @@ assert 'test_scenery(w)' in smoke
 assert 'scenery.draw_water(self,r,camera_pos,clock)' in world_src
 assert 'pool.intersection(view)' in scenery_src
 print('PASS: six pairs of parallax layers, 30 architecture cells, 90 supported decorative landmarks, native dimensions, complete stage coverage and non-collision integration; motor test pending.')
+
+# Rail-constrained physical puzzles: authored support, clearance and persistent latch.
+puzzles = [(i,d,p) for i,d in enumerate(levels,1) for p in d.get("puzzles",[])]
+assert [i for i,_,_ in puzzles] == [1,8,8]
+assert {p["mode"] for _,_,p in puzzles} == {"push","pull"}
+def rect_overlap(a,b):
+    return a[0]<b[0]+b[2] and a[0]+a[2]>b[0] and a[1]<b[1]+b[3] and a[1]+a[3]>b[1]
+for i,d,p in puzzles:
+    lo,hi=p["rail"]; x,y=p["weight"]; px,py=p["plate"]
+    assert lo<=x<=hi and lo<=px<=hi and y==py and x!=px
+    assert any(g[0]<=lo-.75 and g[0]+g[2]>=hi+.75 and g[1]==y and g[3]>1 for g in d["ground"])
+    swept=[lo-.75,y-1.5,hi-lo+1.5,1.5]
+    assert not any(rect_overlap(swept,g) for g in d["ground"]+d.get("hazards",[])+d.get("pulse",[]))
+    door=p["door"]
+    assert hi+.75<door[0]<d["goal"][0] and door[1]==0 and door[1]+door[3]==y
+    assert all(not rect_overlap(swept,[e[2],e[1]-1.5,e[3]-e[2]+0.01,1.5]) for e in d["enemies"])
+assert 'puzzles.setup(self)' in world_src and 'puzzles.snapshot()' in world_src and 'puzzles.restore(snapshot.get("puzzles",[]))' in world_src
+assert 'and puzzles.all_solved()' in world_src
+assert 'p.bounce()' not in (ROOT/'scripts/enemy.gd').read_text(encoding='utf-8')
+assert 'var stomp:' not in boss_src and 'p.bounce()' not in boss_src
+assert 'func test_scenery(w) -> void:' in smoke and 'test_puzzles(w)' in smoke
+print('PASS: three authored weight puzzles, unobstructed rails, solid support, checkpoint integration, no stomp damage, corrected smoke test signature; engine test pending.')

@@ -111,6 +111,11 @@ func _draw() -> void:
 		var ew: float = ThemeDB.fallback_font.get_string_size(event_message,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 		draw_rect(Rect2(7,224,ew+12,18),Color(0.16,0.10,0.12,0.93))
 		text_at(event_message,Vector2(13,237),11,Color("ffd18c"))
+	var puzzle_message: String = w.puzzles.hint()
+	if game.state == "play" and not puzzle_message.is_empty() and age >= 7.0:
+		var pw: float = ThemeDB.fallback_font.get_string_size(puzzle_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		draw_rect(Rect2((480-pw)*0.5-6,247,pw+12,23),Color(0.07,0.13,0.18,0.96))
+		text_at(puzzle_message,Vector2((480-pw)*0.5,262),10,Color("ffdf8d"))
 	var bonus_message: String = w.bonus_hint()
 	if game.state == "play" and not bonus_message.is_empty():
 		var bw: float = ThemeDB.fallback_font.get_string_size(bonus_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
