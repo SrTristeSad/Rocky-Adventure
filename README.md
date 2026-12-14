@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.17
+# Rocky Adventure — protótipo 0.18
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -48,7 +48,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 - 4-5: **Santuário da Corrente** — Acione três botões nas ruínas para abrir o selo.
 
 ### Região 5 — Minas Abandonadas
-- 5-1: **Mina dos Interruptores** — Acione os três interruptores com a corrente; atravesse as plataformas móveis.
+- 5-1: **Mina dos Interruptores** — Use o disparo dos canhões para romper duas barricadas; acione os três interruptores.
 - 5-2: **Poço das Elevatórias** — Acione a máquina, observe o carrinho romper a barricada e atravesse com as elevatórias.
 - 5-3: **Câmara das Faíscas** — Desligue os circuitos A e B, desvie das serras e recupere a chave.
 - 5-4: **Túneis do Alarme** — Fuja antes que o alarme feche o túnel.
@@ -201,3 +201,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - 3-3: fase sem inimigos. As duas primeiras plataformas automáticas foram substituídas por pontes suspensas com colisão unidirecional em AnimatableBody2D. A primeira usa uma trava; a segunda, duas travas em alturas diferentes, atingidas com golpes distintos da corrente. Ao liberar todos os cabos, a ponte desce gradualmente até os apoios. A terceira plataforma móvel, molas, quatro anéis, cristais e sala secreta continuam disponíveis. Não há obrigação artificial de soltar todas as travas para terminar a fase.
 - `suspended_bridges` define `deck` ([x,y,w,h]), `landing_y`, `locks` ([x,y] de cada trava), e `label`; medidas em tiles. As posições e travas, inclusive durante a descida, integram o checkpoint. Cabos e mecanismos são animados por estados determinísticos, não por simulação de cordas.
 - Verificação geométrica e de conectividade aproximada realizada em JavaScript. Validador Python e smoke test ampliados; execução no Godot ainda pendente.
+
+## Mudanças 0.18 — inimigos que modificam o cenário
+
+- 5-1: duas barricadas sólidas bloqueiam a mina. Os dois canhões vinculados a elas ficam blindados enquanto necessários. Entre na faixa marcada, espere a linha de mira aparecer e desvie. Depois do aviso, o canhão dispara mesmo que Rocky saia da linha de tiro. Somente o projétil daquele canhão, ao atingir diretamente a barricada correspondente, rompe a estrutura; o canhão então desliga e deixa de causar dano. O restante dos inimigos conserva sua IA normal.
+- Mantidos os três interruptores, as plataformas, o checkpoint, os cristais e a sala secreta. A saída exige as duas barricadas e os três interruptores. O último espinho foi removido para liberar a área do segundo enigma. Checkpoints restauram as barricadas e reativam apenas canhões ainda necessários.
+- `breach_walls` contém `rect` ([x,y,w,h] em tiles), `cannon` (índice em `enemies`), `bait` ([x_min,x_max] em tiles) e `label`. Projéteis guardam `source_id`; a primeira colisão do raio decide se a parede recebe o impacto, evitando atravessar terreno. A destruição usa efeitos visuais, não simulação de destroços.
+- Checagens geométricas em JavaScript: sustentação, faixas de atração, percurso da bala e compatibilidade com os objetivos. Smoke test de colisão real e restauração acrescentado, mas ainda não executado no Godot.

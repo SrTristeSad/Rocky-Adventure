@@ -14,11 +14,13 @@ const Machines = preload("res://scripts/machines.gd")
 const TreeBridges = preload("res://scripts/tree_bridges.gd")
 const Waterworks = preload("res://scripts/waterworks.gd")
 const Suspension = preload("res://scripts/suspension.gd")
+const Breaches = preload("res://scripts/breaches.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
 var waterworks = Waterworks.new()
 var suspension = Suspension.new()
+var breaches = Breaches.new()
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -158,6 +160,7 @@ func _ready() -> void:
 	tree_bridges.setup(self)
 	waterworks.setup(self)
 	suspension.setup(self)
+	breaches.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -281,10 +284,10 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot()}
 
-func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
-	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
+func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
+	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
 
 func clear_guardian_shots() -> void:
 	for i in range(shots.size()-1,-1,-1):
@@ -301,9 +304,16 @@ func update_shots(delta: float) -> void:
 			if not is_instance_valid(boss_node) or not boss_node.active or not boss_node.contains_x(to.x):
 				shots.remove_at(i)
 				continue
-		if shot["life"] <= 0.0 or not chain_clear(from,to):
+		if shot["life"] <= 0.0:
 			shots.remove_at(i)
 			continue
+		if from.distance_squared_to(to)>=1.0:
+			var query := PhysicsRayQueryParameters2D.create(from,to,1)
+			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+			if not hit.is_empty():
+				breaches.impact(hit,shot)
+				shots.remove_at(i)
+				continue
 		shot["p"] = to
 		if hero.can_hit(to+Vector2(0,12)):
 			burst(to,Color("ffe184"))
@@ -403,7 +413,7 @@ func burst(at: Vector2, tint: Color) -> void:
 func update_gate() -> void:
 	if gate_open or not data.has("gate"):
 		return
-	var should_open: bool = puzzles.all_solved() and machines.all_done() and waterworks.all_done()
+	var should_open: bool = puzzles.all_solved() and machines.all_done() and waterworks.all_done() and breaches.all_open()
 	if data.has("key"):
 		should_open = should_open and has_key
 	if data.has("boss"):
@@ -466,6 +476,7 @@ func restore_checkpoint() -> void:
 	tree_bridges.restore(snapshot.get("trees",[]))
 	waterworks.restore(snapshot.get("waterworks",[]))
 	suspension.restore(snapshot.get("suspension",[]))
+	breaches.restore(snapshot.get("breaches",[]))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -577,7 +588,7 @@ func _physics_process(delta: float) -> void:
 			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])
 			update_gate()
 	var goal: Vector2 = point(data["goal"])
-	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved() and machines.all_done() and waterworks.all_done():
+	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved() and machines.all_done() and waterworks.all_done() and breaches.all_open():
 		won = true
 		hero.frozen = true
 		finished.emit()
@@ -800,6 +811,7 @@ func _draw() -> void:
 	tree_bridges.draw()
 	waterworks.draw()
 	suspension.draw()
+	breaches.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)

@@ -239,7 +239,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.17.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.18.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -530,3 +530,33 @@ assert 'suspension.restore(snapshot.get("suspension",[]))' in world_src
 assert "suspension.step(delta)" in world_src and "suspension.draw()" in world_src
 assert "test_suspension(w)" in smoke
 print("PASS: two suspended bridges, clear descent, three reachable locks, bank heights and checkpoint integration; engine test pending.")
+
+# Enemy-assisted destructible scenery.
+assert [i for i,d in enumerate(levels,1) if d.get("breach_walls")]==[21]
+d=levels[20]
+assert len(d["breach_walls"])==2 and not d.get("clear_enemies")
+assert len(d["switches"])==3 and d["bonus"] and d["gate"]
+assert len({b["cannon"] for b in d["breach_walls"]})==2
+for b in d["breach_walls"]:
+    x,y,w,h=b["rect"]
+    cx,cy,left,right,kind=d["enemies"][b["cannon"]]
+    lo,hi=b["bait"]
+    assert kind=="cannon" and cx==left==right
+    assert any(g[0]<=cx and x+w<=g[0]+g[2] and g[1]==cy and g[3]>1 for g in d["ground"])
+    assert y+h==cy and cx<lo<hi<x
+    assert (lo-cx)*16>=32 and (hi-cx)*16<=160 and (x-hi)*16>12
+    assert not any(rect_overlap(b["rect"],g) for g in d["ground"]+d["hazards"]+[d["gate"]])
+    muzzle=cx+10/16; sy=cy-14/16
+    assert not any(rect_overlap([muzzle,sy-.01,x-muzzle,.02],g) for g in d["ground"])
+    assert (x-muzzle)*16<150*2
+    assert all(abs(p[0]-cx)*16>=31 for p in [d["spawn"]]+d["checkpoints"])
+    assert x+w<=d["gate"][0]
+breach_src=(ROOT/"scripts/breaches.gd").read_text(encoding="utf-8")
+enemy_src=(ROOT/"scripts/enemy.gd").read_text(encoding="utf-8")
+assert 'hit.get("collider") != wall["body"]' in breach_src
+assert 'shot.get("source_id",-1)' in breach_src
+assert "breaches.impact(hit,shot)" in world_src and "source_id" in world_src
+assert 'breaches.restore(snapshot.get("breaches",[]))' in world_src
+assert "and breaches.all_open()" in world_src and "test_breaches(w)" in smoke
+assert "puzzle_cannon_step(p)" in enemy_src and "world.breaches.has_cannon(enemy_id)" in enemy_src
+print("PASS: two enemy-assisted barricades, grounded cannons, clear shot paths, bait regions, objective and checkpoint integration; engine test pending.")

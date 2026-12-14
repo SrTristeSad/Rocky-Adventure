@@ -397,6 +397,45 @@ func test_suspension(w) -> void:
 	w.restore_checkpoint()
 	expect(a["phase"]=="held" and b["phase"]=="held" and b["released"].count(true)==0,"Initial suspension reset failed")
 
+func test_breaches(w) -> void:
+	var system = w.breaches
+	if system.walls.is_empty():
+		return
+	expect(system.walls.size()==2 and not system.all_open(),"Initial barricade configuration")
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var a: Dictionary = system.walls[0]
+	var b: Dictionary = system.walls[1]
+	var source_a: int = a["source"]
+	var source_b: int = b["source"]
+	var rect: Rect2 = a["rect"]
+	var cannon: Vector2 = a["cannon"]
+	var at := Vector2(rect.position.x-4.0,cannon.y-14.0)
+	var hit := {"collider":a["body"],"position":at}
+	expect(system.active(source_a) and system.active(source_b),"Protected cannon missing")
+	expect(not system.impact(hit,{"kind":"cannon","source_id":source_b}),"Wrong cannon broke wall")
+	expect(not system.impact(hit,{"kind":"fire","source_id":source_a}),"Wrong projectile broke wall")
+	expect(not system.impact({"collider":b["body"],"position":at},{"kind":"cannon","source_id":source_a}),"Shot went through a different collider")
+	w.switch_states.fill(true)
+	w.update_gate()
+	expect(not w.gate_open,"Switches bypassed barricades")
+	# A real physics ray is used by update_shots; no manual wall-hit injection here.
+	w.fire_enemy_shot(at,Vector2(150,0),"cannon",false,source_a)
+	w.update_shots(0.06)
+	expect(a["broken"] and not system.active(source_a) and w.shots.is_empty(),"Cannon ray did not break first wall")
+	expect(not b["broken"] and not w.gate_open,"First wall opened second wall or exit")
+	w.capture_checkpoint()
+	var r: Rect2 = b["rect"]
+	var c: Vector2 = b["cannon"]
+	w.fire_enemy_shot(Vector2(r.position.x-4.0,c.y-14.0),Vector2(150,0),"cannon",false,source_b)
+	w.update_shots(0.06)
+	expect(b["broken"] and system.all_open() and w.gate_open,"Second wall did not unlock exit")
+	w.restore_checkpoint()
+	expect(a["broken"] and not b["broken"] and not system.active(source_a) and system.active(source_b),"Checkpoint did not preserve first wall")
+	expect(not w.gate_open,"Checkpoint left exit open")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(not a["broken"] and not b["broken"] and system.active(source_a),"Initial breach state not restored")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -443,6 +482,7 @@ func run() -> void:
 		test_environment(w)
 		test_waterworks(w)
 		test_suspension(w)
+		test_breaches(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)

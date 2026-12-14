@@ -153,6 +153,41 @@ func recover_dash() -> void:
 	dash_blocked = false
 	sprite.pause()
 
+func puzzle_cannon_step(p) -> void:
+	if world.in_bonus:
+		return
+	if not world.breaches.active(enemy_id):
+		state = "disabled"
+		sprite.modulate = Color("95b5ad")
+		if sprite.animation != "move":
+			sprite.play("move")
+		return
+	dir = world.breaches.direction(enemy_id)
+	update_facing()
+	if state=="patrol" and timer<=0.0 and world.breaches.can_aim(enemy_id,p.position) and sees_hero(p,160.0,40.0):
+		state = "aim"
+		timer = 0.72
+		sprite.play("windup")
+	elif state=="aim" and timer<=0.0:
+		# Unlike normal turrets, this attack commits after the warning. Dodging
+		# does not cancel the projectile intended to hit the scenery.
+		world.fire_enemy_shot(position+Vector2(dir*10,-14),Vector2(dir*150.0,0),kind,false,enemy_id)
+		state = "cooldown"
+		timer = 1.35
+		sprite.play("fire")
+	elif state=="cooldown" and timer<=0.0:
+		state = "patrol"
+		sprite.play("move")
+	sprite.modulate = Color("ffd079") if state=="aim" else Color("b8c7d3")
+	if p.swing_id!=last_swing and p.can_hit(position):
+		last_swing = p.swing_id
+		world.burst(position-Vector2(0,10),Color("94bdd0"))
+		world.announce("Blindado! Use o disparo contra a barricada.")
+	var dx: float = p.position.x-position.x
+	var dy: float = p.position.y-position.y
+	if absf(dx)<body_radius+6.0 and dy>-body_height-8.0 and dy<9.0:
+		p.hurt((1.0 if dx>=0.0 else -1.0)*135.0)
+
 func _physics_process(delta: float) -> void:
 	if dead:
 		timer -= delta
@@ -166,6 +201,9 @@ func _physics_process(delta: float) -> void:
 	clock += delta
 	hurt_timer = maxf(0.0,hurt_timer-delta)
 	timer -= delta
+	if kind=="cannon" and world.breaches.has_cannon(enemy_id):
+		puzzle_cannon_step(p)
+		return
 	var dx: float = p.position.x - position.x
 	var dy: float = p.position.y - position.y
 	if behavior == "turret":

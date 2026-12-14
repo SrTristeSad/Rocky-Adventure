@@ -1,7 +1,7 @@
 {
   "name": "Mina dos Interruptores",
   "theme": "dirt",
-  "hint": "Acione os três interruptores com a corrente; atravesse as plataformas móveis.",
+  "hint": "Atraia o disparo do canhão e desvie; a bala rompe a barricada.",
   "width": 91,
   "height": 23,
   "spawn": [
@@ -109,7 +109,7 @@
       1,
       4,
       0,
-      3.0
+      3
     ],
     [
       50,
@@ -224,10 +224,10 @@
   ],
   "enemies": [
     [
-      10,
+      1,
       15,
-      10,
-      10,
+      1,
+      1,
       "cannon"
     ],
     [
@@ -259,10 +259,10 @@
       "snake"
     ],
     [
-      82,
+      77.5,
       15,
-      82,
-      82,
+      77.5,
+      77.5,
       "cannon"
     ]
   ],
@@ -287,12 +287,6 @@
     ],
     [
       66,
-      14,
-      1,
-      1
-    ],
-    [
-      84,
       14,
       1,
       1
@@ -344,7 +338,7 @@
   ],
   "region": 5,
   "stage": 1,
-  "objective": "Ative os interruptores",
+  "objective": "Use os canhões e acione os três interruptores",
   "bonus": {
     "name": "Depósito de Ferramentas",
     "entry": [
@@ -406,5 +400,35 @@
       ]
     ],
     "reward": 8
-  }
+  },
+  "breach_walls": [
+    {
+      "rect": [
+        11.5,
+        0,
+        1,
+        15
+      ],
+      "cannon": 0,
+      "bait": [
+        5,
+        10
+      ],
+      "label": "A"
+    },
+    {
+      "rect": [
+        84,
+        0,
+        1,
+        15
+      ],
+      "cannon": 5,
+      "bait": [
+        80,
+        82.5
+      ],
+      "label": "B"
+    }
+  ]
 }
