@@ -1058,6 +1058,27 @@ func test_mine_art(w) -> void:
 		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Mine guardian mapping")
 		expect(boss.body_radius==15.0 and boss.body_height==29.0 and boss.max_hp==5,"Mine guardian rules")
 
+func test_volcano_art(w) -> void:
+	var art = preload("res://scripts/volcano_art.gd")
+	var source = preload("res://scripts/art.gd")
+	expect(w.volcano_art==(str(w.data["theme"])=="lava"),"Volcano art region")
+	if not w.volcano_art:
+		return
+	for asset in [[art.TILES,Vector2(80,128)],[art.RUINS,Vector2(640,112)],[art.DECOR,Vector2(144,64)],[art.BACKGROUND,Vector2(512,398)],[art.MOBS,Vector2(128,128)],["medieval/volcano_slimes.svg",Vector2(64,64)],[art.SENTINEL,Vector2(192,192)],["medieval/volcano_magma.svg",Vector2(64,16)]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Volcano atlas size")
+	for platform in w.platforms:
+		expect(platform.volcanic and platform.volcanic_masonry==art.masonry(w.data),"Volcano platform art")
+		expect(platform.collider.shape.size==platform.bounds,"Volcano platform geometry")
+	for enemy in w.enemy_nodes:
+		var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("move",0)
+		expect(frame.atlas==source.tex("medieval/volcano_slimes.svg" if enemy.kind.begins_with("slime") else art.MOBS) and enemy.faces_right,"Volcano creature mapping")
+	if is_instance_valid(w.boss_node):
+		var boss = w.boss_node
+		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
+		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Volcano guardian mapping")
+		expect(boss.body_radius==18.0 and boss.body_height==33.0 and boss.max_hp==6,"Volcano guardian rules")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1106,6 +1127,7 @@ func run() -> void:
 		test_ice_art(w)
 		test_reef_art(w)
 		test_mine_art(w)
+		test_volcano_art(w)
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)

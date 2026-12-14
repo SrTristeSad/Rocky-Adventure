@@ -4,6 +4,7 @@ signal finished
 signal failed
 signal reset_controls
 const Art = preload("res://scripts/art.gd")
+const Volcano = preload("res://scripts/volcano_art.gd")
 const Mine = preload("res://scripts/mine_art.gd")
 const Reef = preload("res://scripts/reef_art.gd")
 const Ice = preload("res://scripts/ice_art.gd")
@@ -13,6 +14,7 @@ const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var fantasy_forest: bool = false
 var medieval_props: bool = false
+var volcano_art: bool = false
 var mine_art: bool = false
 var reef_art: bool = false
 var ice_art: bool = false
@@ -132,6 +134,7 @@ func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	volcano_art = str(data.get("theme",""))=="lava"
 	mine_art = str(data.get("theme",""))=="dirt"
 	reef_art = str(data.get("theme",""))=="water"
 	ice_art = str(data.get("theme",""))=="snow"
@@ -789,6 +792,8 @@ func _draw() -> void:
 			Reef.background(self,camera_pos,Reef.masonry(data))
 		elif mine_art:
 			Mine.background(self,camera_pos,Mine.masonry(data))
+		elif volcano_art:
+			Volcano.background(self,camera_pos,Volcano.masonry(data))
 		else:
 			scenery.draw_background(self,camera_pos)
 	if not bonus.is_empty() and in_bonus:
@@ -826,6 +831,9 @@ func _draw() -> void:
 		for i in range(int(r.size.x/32.0)):
 			draw_frame("rocky/Enemies/quicksand_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*7)%8)
 	for r in lava_rects:
+		if volcano_art:
+			Volcano.magma(self,r,clock,camera_pos)
+			continue
 		draw_rect(r,Color("e56a44"))
 		for i in range(int(r.size.x/48.0)+1):
 			draw_frame("rocky/Deco/lava.png",r.position+Vector2(i*48,-8),Vector2(48,48),int(clock*7)%8)
@@ -845,6 +853,9 @@ func _draw() -> void:
 		elif mine_art:
 			for a in scenery.placements:
 				Mine.landmark(self,point(a),int(a[2]),camera_pos)
+		elif volcano_art:
+			for a in scenery.placements:
+				Volcano.landmark(self,point(a),int(a[2]),camera_pos)
 		else:
 			scenery.draw_landmarks(self,camera_pos,water_rects)
 	for a in data.get("decor",[]):
@@ -860,23 +871,25 @@ func _draw() -> void:
 			Reef.prop(self,point(a),str(a[2]),camera_pos)
 		elif mine_art:
 			Mine.prop(self,point(a),str(a[2]),camera_pos)
+		elif volcano_art:
+			Volcano.prop(self,point(a),str(a[2]),camera_pos)
 		else:
 			var tex: Texture2D = Art.tex("rocky/Deco/"+str(a[2])+".png")
 			var s: Vector2 = tex.get_size()
 			draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
-	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else (Art.tex(Desert.TILES) if desert_art else (Art.tex(Ice.TILES) if ice_art else (Art.tex(Reef.TILES) if reef_art else (Art.tex(Mine.TILES) if mine_art else Art.tex("rocky/Tilesets/tileset_"+theme+".png")))))
+	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else (Art.tex(Desert.TILES) if desert_art else (Art.tex(Ice.TILES) if ice_art else (Art.tex(Reef.TILES) if reef_art else (Art.tex(Mine.TILES) if mine_art else (Art.tex(Volcano.TILES) if volcano_art else Art.tex("rocky/Tilesets/tileset_"+theme+".png"))))))
 	for r in ground_rects:
 		var cols: int = int(r.size.x/T)
 		var rows: int = int(r.size.y/T)
 		if rows > 1:
 			# Keep the visual silhouette solid where the collider is solid.
-			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else (Desert.ground_color(desert_masonry) if desert_art else (Ice.ground_color(Ice.masonry(data)) if ice_art else (Reef.ground_color(Reef.masonry(data)) if reef_art else (Mine.ground_color(Mine.masonry(data)) if mine_art else Art.ground_color(theme))))))
+			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else (Desert.ground_color(desert_masonry) if desert_art else (Ice.ground_color(Ice.masonry(data)) if ice_art else (Reef.ground_color(Reef.masonry(data)) if reef_art else (Mine.ground_color(Mine.masonry(data)) if mine_art else (Volcano.ground_color(Volcano.masonry(data)) if volcano_art else Art.ground_color(theme)))))))
 		for x in range(cols):
 			var xx: float = r.position.x + x*T
 			if xx < camera_pos.x-290 or xx > camera_pos.x+290:
 				continue
 			for y in range(rows):
-				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else (Desert.terrain(x,y,cols,rows,desert_masonry) if desert_art else (Ice.terrain(x,y,cols,rows,Ice.masonry(data)) if ice_art else (Reef.terrain(x,y,cols,rows,Reef.masonry(data)) if reef_art else (Mine.terrain(x,y,cols,rows,Mine.masonry(data)) if mine_art else Art.terrain_region(theme,x,y,cols,rows)))))
+				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else (Desert.terrain(x,y,cols,rows,desert_masonry) if desert_art else (Ice.terrain(x,y,cols,rows,Ice.masonry(data)) if ice_art else (Reef.terrain(x,y,cols,rows,Reef.masonry(data)) if reef_art else (Mine.terrain(x,y,cols,rows,Mine.masonry(data)) if mine_art else (Volcano.terrain(x,y,cols,rows,Volcano.masonry(data)) if volcano_art else Art.terrain_region(theme,x,y,cols,rows))))))
 				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),region)
 	for r in danger_rects:
 		for i in range(int(r.size.x/16.0)):

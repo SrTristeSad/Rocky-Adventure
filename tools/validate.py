@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.32.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.33.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -784,3 +784,12 @@ assert 'Mine.terrain(' in world_src and 'Mine.background(' in world_src
 assert 'Mine.mob_frames(kind)' in enemy_src and 'frames = Mine.guardian_frames()' in boss_src
 assert 'test_mine_art(w)' in smoke
 print("PASS: mine artwork and animation integration.")
+
+for name,dims in [("tiles",(80,128)),("ruins",(640,112)),("decor",(144,64)),("background",(512,398)),("mobs",(128,128)),("slimes",(64,64)),("sentinel",(192,192)),("magma",(64,16))]:
+    root=ET.parse(ROOT/"assets"/"medieval"/("volcano_"+name+".svg")).getroot()
+    assert (int(root.attrib["width"]),int(root.attrib["height"]))==dims
+    assert root.attrib["shape-rendering"]=="crispEdges" and len(list(root))>0
+assert 'Volcano.terrain(' in world_src and 'Volcano.background(' in world_src and 'Volcano.magma(' in world_src
+assert 'Volcano.mob_frames(kind)' in enemy_src and 'frames = Volcano.guardian_frames()' in boss_src
+assert 'test_volcano_art(w)' in smoke
+print("PASS: volcanic artwork and animation integration.")

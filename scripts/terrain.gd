@@ -1,6 +1,7 @@
 extends AnimatableBody2D
 
 const Art = preload("res://scripts/art.gd")
+const Volcano = preload("res://scripts/volcano_art.gd")
 const Mine = preload("res://scripts/mine_art.gd")
 const Reef = preload("res://scripts/reef_art.gd")
 const Ice = preload("res://scripts/ice_art.gd")
@@ -8,6 +9,8 @@ const Desert = preload("res://scripts/desert_art.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var bounds: Vector2
 var theme: String
+var volcanic: bool = false
+var volcanic_masonry: bool = false
 var mine: bool = false
 var mine_masonry: bool = false
 var reef: bool = false
@@ -37,6 +40,8 @@ func setup(rect: Rect2, biome: String, hero, weak: bool = false, shift: Vector2 
 	origin = position
 	bounds = rect.size
 	theme = biome
+	volcanic = biome=="lava"
+	volcanic_masonry = volcanic and Volcano.masonry(hero.world.data)
 	mine = biome=="dirt"
 	mine_masonry = mine and Mine.masonry(hero.world.data)
 	reef = biome=="water"
@@ -114,13 +119,13 @@ func advance_broken(delta: float) -> void:
 
 func draw_debris() -> void:
 	var themed: bool = theme=="forest" and Fantasy.forest_ready()
-	var tiles: Texture2D = Fantasy.texture("forest_tiles") if themed else (Art.tex(Desert.TILES) if sandstone else (Art.tex(Ice.TILES) if frozen else (Art.tex(Reef.TILES) if reef else (Art.tex(Mine.TILES) if mine else Art.tex("rocky/Tilesets/tileset_"+theme+".png")))))
+	var tiles: Texture2D = Fantasy.texture("forest_tiles") if themed else (Art.tex(Desert.TILES) if sandstone else (Art.tex(Ice.TILES) if frozen else (Art.tex(Reef.TILES) if reef else (Art.tex(Mine.TILES) if mine else (Art.tex(Volcano.TILES) if volcanic else Art.tex("rocky/Tilesets/tileset_"+theme+".png"))))))
 	var count: int = int(bounds.x/16.0)
 	var alpha: float = clampf(1.0-maxf(0.0,down-0.55)/0.4,0.0,1.0)
 	for i in range(count):
 		var t: float = maxf(0.0,down-float(i%3)*0.04)
 		var shift: Vector2 = Vector2(float(i%3-1)*12.0*t,200.0*t*t)
-		var src: Rect2 = Fantasy.tile(i,0,count,1) if themed else (Desert.terrain(i,0,count,1,temple) if sandstone else (Ice.terrain(i,0,count,1,ice_masonry) if frozen else (Reef.terrain(i,0,count,1,reef_masonry) if reef else (Mine.terrain(i,0,count,1,mine_masonry) if mine else Art.terrain_region(theme,i,0,count,1)))))
+		var src: Rect2 = Fantasy.tile(i,0,count,1) if themed else (Desert.terrain(i,0,count,1,temple) if sandstone else (Ice.terrain(i,0,count,1,ice_masonry) if frozen else (Reef.terrain(i,0,count,1,reef_masonry) if reef else (Mine.terrain(i,0,count,1,mine_masonry) if mine else (Volcano.terrain(i,0,count,1,volcanic_masonry) if volcanic else Art.terrain_region(theme,i,0,count,1))))))
 		draw_texture_rect_region(tiles,Rect2(Vector2(i*16,0)+shift,Vector2(16,16)),src,Color(1,1,1,alpha))
 
 func _draw() -> void:
@@ -129,10 +134,10 @@ func _draw() -> void:
 			draw_debris()
 		return
 	var themed: bool = theme=="forest" and Fantasy.forest_ready()
-	var tiles: Texture2D = Fantasy.texture("forest_tiles") if themed else (Art.tex(Desert.TILES) if sandstone else (Art.tex(Ice.TILES) if frozen else (Art.tex(Reef.TILES) if reef else (Art.tex(Mine.TILES) if mine else Art.tex("rocky/Tilesets/tileset_"+theme+".png")))))
+	var tiles: Texture2D = Fantasy.texture("forest_tiles") if themed else (Art.tex(Desert.TILES) if sandstone else (Art.tex(Ice.TILES) if frozen else (Art.tex(Reef.TILES) if reef else (Art.tex(Mine.TILES) if mine else (Art.tex(Volcano.TILES) if volcanic else Art.tex("rocky/Tilesets/tileset_"+theme+".png"))))))
 	var count: int = int(bounds.x / 16.0)
 	for i in range(count):
-		var src: Rect2 = Fantasy.tile(i,0,count,1) if themed else (Desert.terrain(i,0,count,1,temple) if sandstone else (Ice.terrain(i,0,count,1,ice_masonry) if frozen else (Reef.terrain(i,0,count,1,reef_masonry) if reef else (Mine.terrain(i,0,count,1,mine_masonry) if mine else Art.terrain_region(theme,i,0,count,1)))))
+		var src: Rect2 = Fantasy.tile(i,0,count,1) if themed else (Desert.terrain(i,0,count,1,temple) if sandstone else (Ice.terrain(i,0,count,1,ice_masonry) if frozen else (Reef.terrain(i,0,count,1,reef_masonry) if reef else (Mine.terrain(i,0,count,1,mine_masonry) if mine else (Volcano.terrain(i,0,count,1,volcanic_masonry) if volcanic else Art.terrain_region(theme,i,0,count,1))))))
 		draw_texture_rect_region(tiles, Rect2(i*16,0,16,16), src)
 	if fragile:
 		var color := Color(0.93,0.62,0.36,0.8) if theme=="lava" else Color(0.78,0.95,1.0,0.7)

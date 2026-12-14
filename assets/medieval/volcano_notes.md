@@ -1,0 +1,1 @@
+Eight original editable SVG atlases for the volcanic biome. Existing platform geometry, creature profiles and final guardian attack patterns unchanged. Magma animation is presentation-only. Visual playtest pending.
