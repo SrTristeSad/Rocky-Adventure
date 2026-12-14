@@ -1,6 +1,7 @@
 extends RefCounted
 # Submerged architecture, reefs and original sprites. Presentation only.
 const Art = preload("res://scripts/art.gd")
+const Backdrop = preload("res://scripts/backdrop_art.gd")
 const TILES: String = "medieval/reef_tiles.svg"
 const RUINS: String = "medieval/reef_ruins.svg"
 const DECOR: String = "medieval/reef_decor.svg"
@@ -21,16 +22,9 @@ static func terrain(x: int, y: int, cols: int, rows: int, temple: bool) -> Rect2
 static func ground_color(temple: bool) -> Color:
 	return Color("394c66") if temple else Color("376e78")
 
-static func background(canvas: CanvasItem, camera: Vector2, temple: bool) -> void:
-	var tex: Texture2D = Art.tex(BACKGROUND)
-	for layer in range(2):
-		var h: float = 270.0 if layer==0 else 128.0
-		var sy: float = 0.0 if layer==0 else 270.0
-		var parallax: float = 0.12 if layer==0 else 0.34
-		var first: float = floorf(camera.x-240.0)-fposmod(floorf(camera.x*parallax)-240.0,512.0)
-		var tint: Color = Color("91c6cf") if temple else Color.WHITE
-		for i in range(3):
-			canvas.draw_texture_rect_region(tex,Rect2(first+i*512.0,floorf(camera.y+135.0-h),512.0,h),Rect2(0,sy,512.0,h),tint)
+static func background(canvas: CanvasItem, camera: Vector2, temple: bool, stage: int = 1) -> void:
+	var palette: Array[Color] = [Color("d1f0eb"),Color("eafcff"),Color("badce8"),Color("c5e4d9"),Color("a7c9df")]
+	Backdrop.draw(canvas,Art.tex(BACKGROUND),camera,stage,palette,temple)
 
 static func landmark(canvas: CanvasItem, at: Vector2, id: int, camera: Vector2, pools: Array[Rect2]) -> void:
 	if absf(at.x-camera.x)>320.0 or absf(at.y-camera.y)>250.0:
@@ -71,3 +65,20 @@ static func guardian_frames() -> SpriteFrames:
 	for row in range(names.size()):
 		add_animation(frames,SENTINEL,names[row],Vector2(64,32),row,[0,1,2,3],fps[row])
 	return frames
+
+static func underwater(canvas: CanvasItem, pool: Rect2, camera: Vector2) -> void:
+	# Faint background silhouettes, clipped to the current water volume.
+	var visible_pool: Rect2 = pool.intersection(Rect2(camera-Vector2(240,135),Vector2(480,270)))
+	if not visible_pool.has_area() or pool.size.y<32.0:
+		return
+	var first: int = maxi(0,floori((visible_pool.position.x-pool.position.x)/80.0)-1)
+	var last: int = mini(ceili(pool.size.x/80.0),ceili((visible_pool.end.x-pool.position.x)/80.0)+1)
+	for i in range(first,last):
+		var size: float = minf(pool.size.y,48.0+float(posmod(i*17,3))*8.0)
+		var dest := Rect2(pool.position.x+i*80.0+6.0,pool.end.y-size,size,size)
+		var clipped: Rect2 = dest.intersection(visible_pool)
+		if not clipped.has_area():
+			continue
+		var scale_factor: float = 64.0/size
+		var source := Rect2(Vector2(posmod(i*3+floori(pool.position.x/16.0),4)*64,0)+(clipped.position-dest.position)*scale_factor,clipped.size*scale_factor)
+		canvas.draw_texture_rect_region(Art.tex("medieval/reef_depth.svg"),clipped,source,Color(0.46,0.72,0.81,0.30))

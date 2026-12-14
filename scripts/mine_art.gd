@@ -1,6 +1,7 @@
 extends RefCounted
 # Mine architecture, timber and mineral veins and original sprites. Presentation only.
 const Art = preload("res://scripts/art.gd")
+const Backdrop = preload("res://scripts/backdrop_art.gd")
 const TILES: String = "medieval/mine_tiles.svg"
 const RUINS: String = "medieval/mine_ruins.svg"
 const DECOR: String = "medieval/mine_decor.svg"
@@ -21,16 +22,9 @@ static func terrain(x: int, y: int, cols: int, rows: int, temple: bool) -> Rect2
 static func ground_color(temple: bool) -> Color:
 	return Color("42404e") if temple else Color("514454")
 
-static func background(canvas: CanvasItem, camera: Vector2, temple: bool) -> void:
-	var tex: Texture2D = Art.tex(BACKGROUND)
-	for layer in range(2):
-		var h: float = 270.0 if layer==0 else 128.0
-		var sy: float = 0.0 if layer==0 else 270.0
-		var parallax: float = 0.12 if layer==0 else 0.34
-		var first: float = floorf(camera.x-240.0)-fposmod(floorf(camera.x*parallax)-240.0,512.0)
-		var tint: Color = Color("d0b9a2") if temple else Color.WHITE
-		for i in range(3):
-			canvas.draw_texture_rect_region(tex,Rect2(first+i*512.0,floorf(camera.y+135.0-h),512.0,h),Rect2(0,sy,512.0,h),tint)
+static func background(canvas: CanvasItem, camera: Vector2, temple: bool, stage: int = 1) -> void:
+	var palette: Array[Color] = [Color("e4d8c9"),Color("ddd0ec"),Color("d4c2a8"),Color("c7b6b9"),Color("c5b5d5")]
+	Backdrop.draw(canvas,Art.tex(BACKGROUND),camera,stage,palette,temple)
 
 static func landmark(canvas: CanvasItem, at: Vector2, id: int, camera: Vector2) -> void:
 	if absf(at.x-camera.x)>320.0 or absf(at.y-camera.y)>250.0:

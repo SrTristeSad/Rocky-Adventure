@@ -286,3 +286,7 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 ## Revisão visual das 30 fases (v0.34)
 
 Os objetos interativos medievais são compartilhados pelas seis regiões, preservando os sprites regionais dos canhões. As ruínas submersas recebem uma tonalidade aquática. A rotina de revisão visual usa o jogo real, com um salvamento temporário e três enquadramentos por fase (início, meio e final). O início inclui HUD; os outros dois não simulam uma partida concluída. No GitHub Actions, o artefato `rocky-visual-review` contém 90 capturas e um `index.html` para comparação. Localmente, execute `godot --path . --script res://tools/capture_stages.gd` com renderização habilitada, não em modo headless. A avaliação artística humana permanece necessária.
+
+## Revisão visual v0.35
+
+A galeria de 90 capturas da v0.34 foi inspecionada. Foram observadas silhuetas repetidas nas montanhas e nos vulcões, vigas horizontais de fundo que confundiam a leitura dos abismos nas minas e pouca profundidade nos ambientes aquáticos. Os quatro fundos foram redesenhados, com diferentes enquadramentos e tonalidades por fase. Silhuetas submersas são recortadas ao volume de água existente. Nenhuma fase, colisão, inimigo ou regra de combate foi modificada. Os novos resultados ainda precisam ser comparados na galeria da v0.35.

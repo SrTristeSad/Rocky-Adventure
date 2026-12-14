@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.34.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.35.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -802,3 +802,17 @@ assert 'for view in ["spawn","middle","goal"]' in capture_src
 assert 'Reef.landmark(self,point(a),int(a[2]),camera_pos,water_rects)' in world_src
 assert 'not world.mine_art and not world.volcano_art' in enemy_src
 print("PASS: shared medieval props, regional turret preservation and visual capture wiring.")
+
+# Backdrop revisions retain the atlas format and use five distinct stage offsets.
+backdrop_src=(ROOT/"scripts"/"backdrop_art.gd").read_text(encoding="utf-8")
+assert "phase(stage,layer)" in backdrop_src and "512.0" in backdrop_src
+for biome in ("ice","mine","volcano","reef"):
+    src=(ROOT/"scripts"/(biome+"_art.gd")).read_text(encoding="utf-8")
+    assert "Backdrop.draw(" in src and "stage: int = 1" in src
+    svg_root=ET.parse(ROOT/"assets"/"medieval"/(biome+"_background.svg")).getroot()
+    assert len(list(svg_root))>=5
+root=ET.parse(ROOT/"assets"/"medieval"/"reef_depth.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(256,64)
+assert "Reef.underwater(self,r,camera_pos)" in world_src
+assert "test_backdrop(w)" in smoke
+print("PASS: revised layered scenery, stage variation and clipped aquatic silhouettes.")

@@ -1079,6 +1079,19 @@ func test_volcano_art(w) -> void:
 		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Volcano guardian mapping")
 		expect(boss.body_radius==18.0 and boss.body_height==33.0 and boss.max_hp==6,"Volcano guardian rules")
 
+func test_backdrop(w) -> void:
+	var art = preload("res://scripts/backdrop_art.gd")
+	expect(art.phase(1,0)==0.0 and art.phase(5,0)==364.0,"Far scenery phase")
+	expect(art.phase(1,1)==0.0 and art.phase(5,1)==548.0,"Near scenery phase")
+	expect(art.phase(0,0)==art.phase(1,0) and art.phase(6,1)==art.phase(5,1),"Scenery phase range")
+	if w.reef_art:
+		var source = preload("res://scripts/art.gd")
+		var tex: Texture2D = source.tex("medieval/reef_depth.svg")
+		expect(is_instance_valid(tex) and tex.get_size()==Vector2(256,64),"Reef depth atlas")
+		if is_instance_valid(tex):
+			for i in range(4):
+				expect(tex.get_image().get_region(Rect2i(i*64,0,64,64)).get_used_rect().has_area(),"Empty underwater silhouette")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1131,6 +1144,7 @@ func run() -> void:
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)
+		test_backdrop(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)
 		test_machines(w)

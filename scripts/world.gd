@@ -787,13 +787,13 @@ func _draw() -> void:
 		elif desert_art:
 			Desert.background(self,camera_pos,desert_masonry)
 		elif ice_art:
-			Ice.background(self,camera_pos,Ice.masonry(data))
+			Ice.background(self,camera_pos,Ice.masonry(data),int(data.get("stage",1)))
 		elif reef_art:
-			Reef.background(self,camera_pos,Reef.masonry(data))
+			Reef.background(self,camera_pos,Reef.masonry(data),int(data.get("stage",1)))
 		elif mine_art:
-			Mine.background(self,camera_pos,Mine.masonry(data))
+			Mine.background(self,camera_pos,Mine.masonry(data),int(data.get("stage",1)))
 		elif volcano_art:
-			Volcano.background(self,camera_pos,Volcano.masonry(data))
+			Volcano.background(self,camera_pos,Volcano.masonry(data),int(data.get("stage",1)))
 		else:
 			scenery.draw_background(self,camera_pos)
 	if not bonus.is_empty() and in_bonus:
@@ -812,6 +812,8 @@ func _draw() -> void:
 				draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
 		else:
 			scenery.draw_water(self,r,camera_pos,clock)
+			if reef_art:
+				Reef.underwater(self,r,camera_pos)
 		if r.size.y>=32.0:
 			for i in range(int(r.size.x/32.0)):
 				draw_frame("rocky/Deco/water_a_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*6.0)%8)
