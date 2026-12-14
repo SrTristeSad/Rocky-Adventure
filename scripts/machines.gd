@@ -1,4 +1,5 @@
 extends RefCounted
+const Mechanism = preload("res://scripts/mechanism_art.gd")
 # Deterministic, authored machinery: the chain starts a sequence, and each
 # visible consequence is connected to the next. No animation cutscene locks the bot.
 const CART_HALF: float = 12.0
@@ -160,24 +161,16 @@ func hint() -> String:
 	return ""
 
 func draw_lever(at: Vector2, on: bool, tint: Color) -> void:
-	world.draw_rect(Rect2(at-Vector2(11,5),Vector2(22,5)),Color("33404e"))
-	world.draw_rect(Rect2(at-Vector2(8,12),Vector2(16,8)),Color("677984"))
-	var pivot: Vector2 = at-Vector2(0,10)
+	Mechanism.device(world,3 if on else 2,Rect2(at-Vector2(16,32),Vector2(32,32)))
 	var grip: Vector2 = at+Vector2(8 if on else -8,-26)
-	world.draw_line(pivot,grip,Color("202b38"),5.0)
-	world.draw_line(pivot,grip,Color("aab8bf"),2.0)
-	world.draw_rect(Rect2(grip-Vector2(4,3),Vector2(8,6)),OFF_COLOR if on else tint)
+	world.draw_rect(Rect2(grip-Vector2(3,2),Vector2(6,4)),OFF_COLOR if on else tint)
 	world.draw_rect(Rect2(at-Vector2(3,8),Vector2(6,2)),OFF_COLOR if on else tint)
 
 func draw_gear(at: Vector2, angle: float, tint: Color) -> void:
-	world.draw_circle(at,13.0,Color("273441"))
-	world.draw_circle(at,10.0,tint.darkened(0.35))
-	for tooth in range(8):
-		var a: float = angle+float(tooth)*TAU/8.0
-		var radial: Vector2 = Vector2(cos(a),sin(a))
-		world.draw_line(at+radial*9.0,at+radial*14.0,tint,4.0)
-	world.draw_circle(at,4.0,Color("344654"))
-	world.draw_circle(at,2.0,tint)
+	world.draw_set_transform(at,angle,Vector2.ONE)
+	Mechanism.device(world,0,Rect2(-15,-15,30,30))
+	world.draw_set_transform(Vector2.ZERO)
+	world.draw_rect(Rect2(at-Vector2(2,2),Vector2(4,4)),tint)
 
 func draw() -> void:
 	if world.in_bonus:
@@ -198,13 +191,8 @@ func draw() -> void:
 		world.draw_line(start-Vector2(16,0),finish+Vector2(CART_HALF,0),Color("283744"),5.0)
 		world.draw_line(start-Vector2(16,1),finish+Vector2(CART_HALF,-1),Color("a0a9ae"),2.0)
 		var cart: Vector2 = Vector2(float(machine["x"]),start.y)
-		# The overhead freight cart is a moving scene element, not a rideable platform.
-		world.draw_rect(Rect2(cart-Vector2(12,19),Vector2(24,15)),Color("263744"))
-		world.draw_rect(Rect2(cart-Vector2(10,17),Vector2(20,10)),Color("8c6449"))
-		world.draw_rect(Rect2(cart-Vector2(10,17),Vector2(20,3)),Color("c69b70"))
-		for x in [-7,7]:
-			world.draw_circle(cart+Vector2(x,-3),4.0,Color("293844"))
-			world.draw_circle(cart+Vector2(x,-3),2.0,Color("9faeb1"))
+		# Overhead freight is decorative and never becomes a rideable platform.
+		Mechanism.device(world,1,Rect2(cart-Vector2(16,24),Vector2(32,24)))
 		if state!="done":
 			var collapse: float = float(machine["time"])/COLLAPSE_TIME if state=="collapse" else 0.0
 			for row in range(ceili(door.size.y/16.0)):

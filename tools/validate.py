@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.36.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.37.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -827,3 +827,18 @@ assert "Ground.draw_body(self,r,camera_pos,theme,masonry)" in world_src
 assert "rows>1 and not fantasy_forest" in world_src
 assert "test_ground_art(w)" in smoke
 print("PASS: twelve continuous material cells, clipped terrain cross-sections and preserved forest art.")
+
+# Mechanism art is independent of the collision and puzzle implementations.
+for name, dims in [("platform_decks",(128,96)),("mechanism_devices",(128,32)),("tree_bridge",(80,48))]:
+    root=ET.parse(ROOT/"assets"/"medieval"/(name+".svg")).getroot()
+    assert (int(root.attrib["width"]),int(root.attrib["height"]))==dims
+    assert root.attrib["shape-rendering"]=="crispEdges"
+mechanism_src=(ROOT/"scripts"/"mechanism_art.gd").read_text(encoding="utf-8")
+terrain_src=(ROOT/"scripts"/"terrain.gd").read_text(encoding="utf-8")
+assert "Mechanism.draw_deck(self,Rect2(Vector2.ZERO,bounds),theme,fragile)" in terrain_src
+assert "Mechanism.deck_region(theme,true,i,count)" in terrain_src
+assert "Mechanism.draw_deck(world,Rect2(at,deck.size)" in suspension_src
+assert "Mechanism.device(world,1" in machine_src
+assert "Mechanism.tree(world,length)" in (ROOT/"scripts"/"tree_bridges.gd").read_text(encoding="utf-8")
+assert "test_mechanism_art(w)" in smoke
+print("PASS: regional moving/fragile deck atlas, machine devices, suspended decks and tree bridge art.")

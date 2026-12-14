@@ -1118,6 +1118,33 @@ func test_ground_art(w) -> void:
 		if visible.has_area():
 			expect(r.encloses(visible) and visible.position.y>=r.position.y+16.0,"Ground art outside collider")
 
+func test_mechanism_art(w) -> void:
+	var art = preload("res://scripts/mechanism_art.gd")
+	var source = preload("res://scripts/art.gd")
+	for asset in [[art.DECKS,Vector2(128,96)],[art.DEVICES,Vector2(128,32)],[art.TREE,Vector2(80,48)]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Mechanism atlas size")
+	var decks: Texture2D = source.tex(art.DECKS)
+	if is_instance_valid(decks):
+		var img: Image = decks.get_image()
+		for row in range(6):
+			for col in range(8):
+				expect(img.get_region(Rect2i(col*16,row*16,16,16)).get_used_rect()==Rect2i(0,0,16,16),"Incomplete deck cell")
+	var theme: String = str(w.data["theme"])
+	var row_y: float = float(int(w.data["region"])-1)*16.0
+	expect(art.deck_region(theme,false,0,1)==Rect2(48,row_y,16,16),"Single moving platform")
+	expect(art.deck_region(theme,true,0,1)==Rect2(112,row_y,16,16),"Single fragile platform")
+	expect(art.deck_region(theme,false,0,3)==Rect2(0,row_y,16,16),"Moving left cap")
+	expect(art.deck_region(theme,true,1,3)==Rect2(80,row_y,16,16),"Fragile middle")
+	expect(art.deck_region(theme,true,2,3)==Rect2(96,row_y,16,16),"Fragile right cap")
+	for platform in w.platforms:
+		expect(platform.collider.shape.size==platform.bounds,"Platform art changed collision size")
+		expect(platform.collider.one_way_collision,"Platform art changed one-way collision")
+	for bridge in w.suspension.bridges:
+		var collider: CollisionShape2D = bridge["body"].get_child(0)
+		var deck: Rect2 = bridge["deck"]
+		expect(collider.shape.size==deck.size and collider.one_way_collision,"Suspended deck art changed collision")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1172,6 +1199,7 @@ func run() -> void:
 		test_scenery(w)
 		test_backdrop(w)
 		test_ground_art(w)
+		test_mechanism_art(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)
 		test_machines(w)

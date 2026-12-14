@@ -1,4 +1,5 @@
 extends RefCounted
+const Mechanism = preload("res://scripts/mechanism_art.gd")
 # Lowering platforms use real one-way AnimatableBody2D collision.
 # The cables and release handles are authored puzzle elements, not rope physics.
 const LOWER_SPEED: float = 72.0
@@ -196,9 +197,6 @@ func draw() -> void:
 				var xx: float = deck.position.x+deck.size.x*float(fraction)
 				world.draw_line(Vector2(xx,upper_y),Vector2(xx,at.y),cable_color,2.0)
 			world.draw_circle(motor-Vector2(0,12),3.0,cable_color)
-		world.draw_rect(Rect2(at,deck.size),STEEL)
-		world.draw_rect(Rect2(at+Vector2(0,1),Vector2(deck.size.x,3)),tint)
-		for k in range(int(deck.size.x/16.0)):
-			var x: float = at.x+float(k)*16.0
-			world.draw_rect(Rect2(x+2,at.y+6,12,7),METAL.darkened(0.16))
-			world.draw_rect(Rect2(x+3,at.y+7,2,2),Color("b9c6cc"))
+		Mechanism.draw_deck(world,Rect2(at,deck.size),str(world.data["theme"]),false)
+		var signal_width: float = minf(8.0,deck.size.x)
+		world.draw_rect(Rect2(at+Vector2((deck.size.x-signal_width)*0.5,5),Vector2(signal_width,2)),tint)

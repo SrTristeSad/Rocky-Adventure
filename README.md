@@ -294,3 +294,7 @@ A galeria de 90 capturas da v0.34 foi inspecionada. Foram observadas silhuetas r
 ## Terrenos contínuos — v0.36
 
 O atlas original `assets/medieval/ground_strata.svg` possui 12 materiais de 128×64 (natural e alvenaria para cada região). A camada superficial de 16 pixels permanece no tileset existente; o interior de terrenos espessos usa textura contínua alinhada ao mundo e recortada ao terreno e à câmera. Plataformas de uma célula, pontes frágeis, colisões e os mapas permanecem iguais. Quando o pacote de floresta local está disponível, seus gráficos são mantidos integralmente; sem ele, a floresta usa o novo material original. A revisão visual precisa ser conferida nas novas capturas.
+
+## Plataformas e mecanismos — v0.37
+
+Três novos atlas SVG editáveis: 48 células de plataformas móveis e frágeis (seis regiões, peças de extremidade, meio e peça única), quatro sprites de dispositivos mecânicos e um conjunto para a árvore que se transforma em ponte. Os destroços reutilizam o material quebradiço; os elevadores e pontes suspensas usam o acabamento regional e uma luz indicadora de estado. Engrenagens, alavancas e carrinhos recebem sprites próprios. A física, as regras de ativação, os tempos e as colisões existentes são preservados. A galeria automatizada deve ser comparada com a versão anterior.
