@@ -5,6 +5,7 @@ const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 const Motion = preload("res://scripts/hero_motion.gd")
 const CombatArt = preload("res://scripts/combat_art.gd")
+const Controls = preload("res://scripts/hero_controls.gd")
 const SPEED: float = 115.0
 const JUMP: float = -258.0
 const GRAVITY: float = 540.0
@@ -16,6 +17,8 @@ var air: float = 12.0
 var invulnerable: float = 0.0
 var coyote: float = 0.0
 var jump_buffer: float = 0.0
+var jump_buffer_released: bool = false
+var attack_buffer: float = 0.0
 var swim: bool = false
 var falling_speed: float = 0.0
 var frozen: bool = false
@@ -138,6 +141,7 @@ func setup_legacy_frames() -> void:
 	sprite.offset = Vector2(-2, -13.5)
 
 func begin_attack(aim: float) -> void:
+	attack_buffer = 0.0
 	if absf(aim)>0.1:
 		facing = signf(aim)
 	sprite.flip_h = facing < 0.0
@@ -160,13 +164,15 @@ func begin_attack(aim: float) -> void:
 		present_animation("transition to charge",1.0,-1,true)
 	world.cue("swing" if knight else "chain",position)
 
-func begin_roll() -> bool:
+func begin_roll(aim: float = 0.0) -> bool:
 	if not knight or frozen or dying or swim or not is_on_floor() or guarding or attack_timer>0.0 or hurt_timer>0.0 or roll_cooldown>0.0 or hook_index>=0:
 		return false
+	if absf(aim)>0.1:
+		facing = signf(aim)
+	clear_control_buffers()
 	roll_timer = 0.34
 	roll_fx_played = false
 	roll_cooldown = 0.90
-	jump_buffer = 0.0
 	sprite.flip_h = facing < 0.0
 	present_animation("roll",1.0,-1,true)
 	world.add_fx("step",position)
@@ -180,6 +186,40 @@ func active_swing() -> bool:
 			return false
 		return sprite.frame in ([3,4,5] if combo_step==2 else [2,3,4])
 	return sprite.animation=="attack" and sprite.frame in [0,1,4,5]
+
+func clear_jump_intent() -> void:
+	jump_buffer = 0.0
+	jump_buffer_released = false
+
+func clear_control_buffers() -> void:
+	clear_jump_intent()
+	attack_buffer = 0.0
+
+func step_jump_intent(delta: float, requested: bool, released: bool, allowed: bool) -> void:
+	jump_buffer = Controls.buffer_time(jump_buffer,delta,requested,allowed,Controls.JUMP_BUFFER_TIME)
+	if jump_buffer<=0.0:
+		jump_buffer_released = false
+		return
+	if requested:
+		jump_buffer_released = false
+	if released:
+		jump_buffer_released = true
+
+func try_buffered_jump(speed: float, grounded_or_coyote: bool) -> bool:
+	if jump_buffer<=0.0 or not grounded_or_coyote:
+		return false
+	velocity.y = Controls.SHORT_JUMP if jump_buffer_released else speed
+	clear_jump_intent()
+	coyote = 0.0
+	return true
+
+func step_attack_intent(delta: float, requested: bool, aim: float) -> bool:
+	var allowed: bool = not frozen and not dying and hurt_timer<=0.0 and not guarding and roll_timer<=0.0 and hook_index<0
+	attack_buffer = Controls.buffer_time(attack_buffer,delta,requested,allowed,Controls.ATTACK_BUFFER_TIME)
+	if attack_buffer>0.0 and attack_timer<=0.0 and recovery_timer<=0.0:
+		begin_attack(aim)
+		return true
+	return false
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
@@ -216,9 +256,7 @@ func _physics_process(delta: float) -> void:
 	if not guarding and guard_flash<=0.0 and not TouchInput.pressed("defend"):
 		guard_energy = minf(1.0,guard_energy+0.48*delta)
 	if knight and TouchInput.just_pressed("roll"):
-		if absf(move)>0.1:
-			facing = signf(move)
-		begin_roll()
+		begin_roll(move)
 	invulnerable = maxf(0.0, invulnerable - delta)
 	hook_cooldown = maxf(0.0,hook_cooldown-delta*recovery_rate())
 	dust_timer = maxf(0.0,dust_timer-delta)
@@ -247,14 +285,12 @@ func _physics_process(delta: float) -> void:
 	if was_attacking and attack_timer <= 0.0:
 		counter_swing = false
 		recovery_timer = 0.16 if knight else RECOVERY
-	if TouchInput.just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0 and not guarding and roll_timer<=0.0:
-		begin_attack(move)
+	step_attack_intent(delta,TouchInput.just_pressed("attack"),move)
 	var in_sand: bool = world.is_sand(position + Vector2(0,-2))
-	if TouchInput.just_pressed("jump") and roll_timer<=0.0 and not guarding:
-		jump_buffer = 0.13
-	else:
-		jump_buffer = maxf(0.0, jump_buffer - delta)
-	if is_on_floor():
+	step_jump_intent(delta,TouchInput.just_pressed("jump"),TouchInput.just_released("jump"),not submerged and roll_timer<=0.0 and not guarding and hurt_timer<=0.0)
+	if submerged:
+		coyote = 0.0
+	elif is_on_floor():
 		coyote = 0.11
 	else:
 		coyote = maxf(0.0, coyote - delta)
@@ -274,9 +310,6 @@ func _physics_process(delta: float) -> void:
 				hurt(0.0)
 	else:
 		air = minf(12.0, air + 6.0 * delta)
-		var accel: float = 1000.0
-		if world.data["theme"] == "snow":
-			accel = 210.0 if absf(move) > 0.01 else 80.0
 		var target: float = move * ground_speed() + world.wind_at(position)
 		if attack_timer > 0.0 and is_on_floor():
 			target *= 0.42
@@ -284,28 +317,31 @@ func _physics_process(delta: float) -> void:
 			target *= 0.30
 		if roll_timer>0.0:
 			target = facing*175.0
-			jump_buffer = 0.0
+			clear_jump_intent()
 		if in_sand:
 			sand_time += delta
 			target *= 0.45
 			velocity.y = minf(velocity.y + 120.0 * delta, 32.0)
-			if jump_buffer > 0.0:
+			# Escape the sand with the original impulse, regardless of tap duration.
+			if jump_buffer>0.0:
 				velocity.y = -235.0
-				jump_buffer = 0.0
+				clear_jump_intent()
+				coyote = 0.0
 			if sand_time > 1.3:
 				world.respawn()
 				return
 		else:
 			sand_time = 0.0
 			velocity.y = minf(velocity.y + GRAVITY * delta, 300.0)
-			if jump_buffer > 0.0 and coyote > 0.0 and spring_launch_timer <= 0.0:
-				velocity.y = JUMP
+			if spring_launch_timer<=0.0 and try_buffered_jump(JUMP,coyote>0.0):
 				world.cue("jump",position)
-				jump_buffer = 0.0
-				coyote = 0.0
+		var accel: float = Controls.acceleration(str(world.data["theme"]),was_on_floor,move,velocity.x,target)
+		# Keep sand movement and the committed dodge at their original acceleration.
+		if (in_sand or roll_timer>0.0) and str(world.data["theme"])!="snow":
+			accel = 1000.0
 		velocity.x = move_toward(velocity.x, target, accel * delta)
-		if TouchInput.just_released("jump") and velocity.y < -95.0 and spring_launch_timer <= 0.0:
-			velocity.y = -95.0
+		if TouchInput.just_released("jump") and velocity.y < Controls.SHORT_JUMP and spring_launch_timer <= 0.0:
+			velocity.y = Controls.SHORT_JUMP
 	falling_speed = velocity.y
 	move_and_slide()
 	var bounds: Vector2 = world.stage_bounds()
@@ -422,7 +458,7 @@ func start_grapple(index: int) -> void:
 	hook_candidate = -1
 	hook_age = 0.0
 	air_hooks += 1
-	jump_buffer = 0.0
+	clear_control_buffers()
 	coyote = 0.0
 	spring_launch_timer = 0.0
 	attack_timer = 0.0
@@ -527,6 +563,7 @@ func hurt(push: float, blockable: bool = false) -> String:
 		world.feedback.combat("block",position-Vector2(0,12),facing)
 		return "shield"
 	end_grapple(false)
+	clear_control_buffers()
 	hp -= 1
 	guarding = false
 	guard_flash = 0.0
@@ -555,7 +592,7 @@ func launch() -> void:
 	spring_launch_timer = 0.35
 	velocity.y = -370.0
 	coyote = 0.0
-	jump_buffer = 0.0
+	clear_jump_intent()
 	falling_speed = 0.0
 
 func bounce() -> void:
@@ -608,5 +645,5 @@ func reset_at(p: Vector2, keep_module: bool = false) -> void:
 	invulnerable = 1.2
 	sand_time = 0.0
 	coyote = 0.0
-	jump_buffer = 0.0
+	clear_control_buffers()
 	camera.reset_smoothing()

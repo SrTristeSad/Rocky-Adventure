@@ -678,6 +678,51 @@ func test_campaign_menu(game) -> void:
 	game.current = 0
 	game.show_menu()
 
+func test_hero_controls(w) -> void:
+	var controls = preload("res://scripts/hero_controls.gd")
+	var bot = w.hero
+	bot.reset_at(w.checkpoint)
+	expect(controls.acceleration("forest",true,1.0,0.0,115.0)==1300.0,"Ground acceleration")
+	expect(controls.acceleration("forest",true,-1.0,115.0,-115.0)==1600.0,"Ground reversal")
+	expect(controls.acceleration("forest",true,0.0,115.0,0.0)==1600.0,"Ground brake")
+	expect(controls.acceleration("forest",false,1.0,0.0,115.0)==1000.0,"Air control changed")
+	expect(controls.acceleration("snow",true,1.0,0.0,115.0)==210.0 and controls.acceleration("snow",true,0.0,115.0,0.0)==80.0,"Ice friction changed")
+	bot.step_jump_intent(0.0,true,false,true)
+	expect(not bot.try_buffered_jump(bot.JUMP,false),"Air jump from buffered input")
+	bot.step_jump_intent(0.04,false,true,true)
+	expect(bot.jump_buffer_released and bot.try_buffered_jump(bot.JUMP,true),"Buffered short jump missing")
+	expect(bot.velocity.y==controls.SHORT_JUMP and bot.jump_buffer==0.0 and not bot.jump_buffer_released,"Short tap became full jump")
+	expect(not bot.try_buffered_jump(bot.JUMP,true),"Jump buffer consumed twice")
+	bot.step_jump_intent(0.0,true,false,true)
+	expect(bot.try_buffered_jump(bot.JUMP,true) and bot.velocity.y==bot.JUMP,"Held jump changed impulse")
+	bot.step_jump_intent(0.0,true,false,true)
+	bot.step_jump_intent(0.17,false,false,true)
+	expect(not bot.try_buffered_jump(bot.JUMP,true),"Expired jump accepted")
+	bot.step_jump_intent(0.0,true,false,true)
+	bot.step_jump_intent(0.01,false,false,false)
+	expect(bot.jump_buffer==0.0 and not bot.jump_buffer_released,"Invalid movement retained jump")
+	bot.begin_attack(1.0)
+	var swing: int = bot.swing_id
+	expect(not bot.step_attack_intent(0.0,true,-1.0) and bot.swing_id==swing and bot.attack_buffer>0.0,"Early attack canceled swing")
+	expect(not bot.begin_roll(-1.0) and bot.facing==1.0,"Rejected roll reversed current attack")
+	bot.attack_timer = 0.0
+	bot.recovery_timer = 0.04
+	expect(not bot.step_attack_intent(0.03,false,-1.0),"Attack bypassed recovery")
+	bot.recovery_timer = 0.0
+	expect(bot.step_attack_intent(0.03,false,-1.0) and bot.swing_id==swing+1 and bot.facing==-1.0,"Queued attack missing")
+	expect(bot.attack_buffer==0.0 and not bot.step_attack_intent(0.01,false,-1.0),"Queued attack repeated")
+	bot.step_attack_intent(0.0,true,1.0)
+	bot.step_attack_intent(0.17,false,1.0)
+	bot.attack_timer = 0.0
+	bot.recovery_timer = 0.0
+	expect(not bot.step_attack_intent(0.0,false,1.0),"Expired attack accepted")
+	bot.step_jump_intent(0.0,true,false,true)
+	bot.attack_timer = 0.1
+	bot.step_attack_intent(0.0,true,1.0)
+	bot.reset_at(w.checkpoint)
+	expect(bot.jump_buffer==0.0 and bot.attack_buffer==0.0 and not bot.jump_buffer_released,"Retry retained input")
+	w.feedback.reset()
+
 func test_hero_motion(w) -> void:
 	var motion = preload("res://scripts/hero_motion.gd")
 	var bot = w.hero
@@ -741,6 +786,7 @@ func test_fantasy(game) -> void:
 	var w = game.world
 	var bot = w.hero
 	expect(bot.knight and w.fantasy_forest,"Fantasy art branch not installed")
+	test_hero_controls(w)
 	test_hero_motion(w)
 	expect(bot.sprite.sprite_frames.get_frame_count("attack3")==8 and bot.sprite.sprite_frames.get_frame_count("block_idle")==8 and bot.sprite.sprite_frames.get_frame_count("death")==10,"Knight atlas mapping")
 	for index in range(3):
@@ -999,8 +1045,11 @@ func test_touch_controls(game) -> void:
 	game.world.restore_checkpoint()
 	expect(not input.pressed("right") and touch.fingers.is_empty(),"Checkpoint kept movement pressed")
 	touch.finger_down(0,jump)
+	game.world.hero.step_jump_intent(0.0,true,false,true)
+	game.world.hero.attack_buffer = 0.1
 	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	expect(not input.pressed("jump"),"Focus loss kept touch pressed")
+	expect(game.world.hero.jump_buffer==0.0 and game.world.hero.attack_buffer==0.0,"Focus loss retained queued input")
 	touch.finger_down(0,attack)
 	game.show_menu()
 	expect(not input.pressed("attack") and not game.touch_visible() and Input.emulate_mouse_from_touch,"Leaving stage kept touch actions")
@@ -1268,6 +1317,7 @@ func run() -> void:
 		expect(game.world.data.get("stage",0)==i%5+1,"Stage metadata mismatch")
 		var w = game.world
 		if i==0:
+			test_hero_controls(w)
 			test_hero_motion(w)
 		expect(w.anchors.size()==w.data.get("anchors",[]).size(),"Anchor count mismatch")
 		if not w.anchors.is_empty():

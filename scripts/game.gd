@@ -387,6 +387,8 @@ func make_touch_controls() -> void:
 func release_touch() -> void:
 	if is_instance_valid(touch_controls):
 		touch_controls.release_all()
+	if is_instance_valid(world) and is_instance_valid(world.hero):
+		world.hero.clear_control_buffers()
 
 func sync_touch_controls() -> void:
 	var active: bool = state=="play" and touch_requested() and is_instance_valid(touch_controls)
@@ -433,6 +435,7 @@ func pause_game() -> void:
 	if state!="play" or not is_instance_valid(world):
 		return
 	state = "pause"
+	release_touch()
 	sync_touch_controls()
 	world.feedback.reset()
 	world.hero.frozen = true

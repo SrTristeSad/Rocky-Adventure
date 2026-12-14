@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.39.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.40.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -670,7 +670,7 @@ print("PASS: native campaign menu, locked-stage guards, direct progression, work
 fantasy_src=(ROOT/'scripts'/'fantasy_art.gd').read_text(encoding='utf-8')
 assert 'KNIGHT_COUNTS: Array[int] = [8,10,6,6,8,5,8,3,4,9,3,10,5,5]' in fantasy_src
 assert 'knight = Fantasy.knight_ready()' in hero and 'setup_legacy_frames()' in hero
-assert 'func begin_attack(' in hero and 'func begin_roll()' in hero and 'blockable: bool = false' in hero
+assert 'func begin_attack(' in hero and 'func begin_roll(aim: float = 0.0)' in hero and 'blockable: bool = false' in hero
 assert 'push*facing<0.0' in hero and 'guard_energy-0.34' in hero
 assert 'fantasy_forest' in world_src and 'Fantasy.tile(' in world_src
 assert 'forest_skin = "snail"' in enemy_src and 'behavior = "guard"' in enemy_src
@@ -867,3 +867,16 @@ assert "CombatArt.sweep(self,combo_step,sprite.frame,facing,counter_swing)" in h
 assert "p.swing_id!=last_block_visual" in boss_src
 assert "test_combat_feedback(w)" in smoke
 print("PASS: distinct contact feedback, capped visual events and preserved attack checks.")
+
+# Input buffers consume one press only; physics bounds remain as authored.
+controls_src=(ROOT/"scripts"/"hero_controls.gd").read_text(encoding="utf-8")
+assert "JUMP_BUFFER_TIME: float = 0.16" in controls_src
+assert "ATTACK_BUFFER_TIME: float = 0.16" in controls_src
+assert "return 210.0 if absf(move)>0.01 else 80.0" in controls_src
+assert "const JUMP: float = -258.0" in hero and "const GRAVITY: float = 540.0" in hero
+assert "const SPEED: float = 115.0" in hero and "coyote = 0.11" in hero
+assert "try_buffered_jump(JUMP,coyote>0.0)" in hero and "begin_roll(move)" in hero
+assert "step_attack_intent(delta,TouchInput.just_pressed" in hero
+assert "world.hero.clear_control_buffers()" in (ROOT/"scripts"/"game.gd").read_text(encoding="utf-8")
+assert "test_hero_controls(w)" in smoke
+print("PASS: buffered attacks and jumps, tap height, non-ice ground acceleration and input reset wiring.")
