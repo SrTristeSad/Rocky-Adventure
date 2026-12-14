@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.6
+# Rocky Adventure — protótipo 0.7
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -63,7 +63,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 Três cristais opcionais por fase (90 ao todo). Três tentativas por fase. A morte restaura coleta, caixas, inimigos, botões, chave e chefe ao estado do último checkpoint; o temporizador é reiniciado quando há limite de tempo. O novo save é `user://rocky_campaign.cfg`, separado do save antigo `user://rocky_progress.cfg`, que permanece intacto. A campanha começa do início, para que a expansão não seja desbloqueada por registros da versão de seis fases.
 
 ## Editar
-`levels/01.json` até `30.json` são mapas com geometrias próprias. Todas as coordenadas são medidas em tiles de 16 pixels; os pontos de spawn e inimigos usam os pés como referência. `ground` contém retângulos `[x,y,largura,altura]`. Retângulos de altura 1 são plataformas unidirecionais. `moving` adiciona `[deslocamento_x,deslocamento_y,periodo_em_segundos]`; `enemies` usa `[x,y,limite_esquerdo,limite_direito,tipo]`; `wind` adiciona força horizontal. `coins`, `gems`, `checkpoints` e `switches` contêm pontos. `boss` usa `[x,y,limite_esquerdo,limite_direito]`.
+`levels/01.json` até `30.json` são mapas com geometrias próprias. Todas as coordenadas são medidas em tiles de 16 pixels; os pontos de spawn e inimigos usam os pés como referência. `ground` contém retângulos `[x,y,largura,altura]`. Retângulos de altura 1 são plataformas unidirecionais. `moving` adiciona `[deslocamento_x,deslocamento_y,periodo_em_segundos]`; `enemies` usa `[x,y,limite_esquerdo,limite_direito,tipo]`; `wind` adiciona força horizontal. `coins`, `gems`, `checkpoints` e `switches` contêm pontos. `boss` usa `[x,y,limite_esquerdo,limite_direito,perfil,início_da_arena,fim_da_arena]`; `boss_name` é o nome exibido no HUD.
 
 Scripts separados em controlador do jogo, mundo, personagem, plataformas, inimigos, chefe e utilidades de arte. As fases são construídas na execução a partir dos JSONs, sem TileMap editável visualmente no editor. O mapa-múndi é um Control interativo com seis mapas regionais em `assets/ui/region_01.png` a `region_06.png`, regeneráveis por `tools/build_regions.py` (Pillow). A ilha da v0.4 permanece no projeto como referência. A arte é mantida como arquivos PNG e o robô inclui o fonte Aseprite.
 
@@ -109,3 +109,13 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Medalhas opcionais: 1 pela conclusão, +1 pelos três cristais na mesma tentativa de fase, +1 por concluir sem perder tentativa. O melhor resultado fica salvo e a medalha completa aparece no mapa. O save `user://rocky_campaign.cfg` e a progressão de 30 fases são mantidos; registros antigos não recebem retroativamente as medalhas de desempenho.
 - Campos JSON: `anchors` lista `[x,y]` em tiles; `saws` lista `[x,y,dx,dy,periodo,desfase]` em tiles e segundos. Os anéis e serras são componentes do mundo, não arquivos gráficos independentes.
 - Validação estática ampliada para os anéis, trilhos, atlas de efeitos e preservação das dependências; teste de execução no Godot permanece pendente.
+
+
+## Mudanças 0.7 — guardiões regionais
+
+- As fases 1-5, 2-5, 3-5, 4-5, 5-5 e 6-5 têm arenas próprias, com um checkpoint antes de cada combate. Os mapas anteriores, cristais, chaves, interruptores, objetivos de eliminar guardas e caminhos da campanha permanecem. O portão final exige derrotar o guardião além das condições que já existiam.
+- Bosque: urso com investida horizontal (4 PV). Deserto: sentinela cacto com leque de três espinhos (4 PV). Gelo: urso polar que salta para o ponto marcado e libera ondas baixas de gelo (5 PV). Costa: tubarão que acompanha a profundidade do robô e investe horizontalmente (5 PV), em uma piscina com duas bolsas de ar. Minas: canhão que alterna rajadas baixas e altas (5 PV). Fortaleza: guardião de fogo que alterna ondas bilaterais e rajadas de chamas (6 PV), com maior pressão na segunda metade da luta.
+- Guardiões telegrafam seus ataques; a corrente só causa dano durante a recuperação. A janela é verde no cenário e no HUD. Golpes por cima também funcionam contra os dois ursos e a sentinela de aço. Projéteis dos guardiões ficam restritos à arena e desaparecem após a derrota, sem remover projéteis normais.
+- O HUD tem nome, barra segmentada de vida e instrução contextual; os finais regionais são marcados como CHEFE no mapa. Todos os guardiões reutilizam os sprites originais; o chefe final passa a usar `fire_big.png` no lugar do urso, que agora protege o primeiro mundo.
+- Save da campanha preservado. Fases anteriormente concluídas não são bloqueadas novamente; para enfrentar os guardiões novos em regiões já concluídas, entre nelas pelo mapa.
+- `tools/validate.py` verifica os seis perfis, limites, arenas, água, sprites, requisitos anteriores e continuidade do terreno. `tools/smoke.gd` ganhou testes de instanciação, transições de ataque, portões e restauração por checkpoint. O teste do motor ainda precisa ser executado em uma instalação Godot 4.3+.

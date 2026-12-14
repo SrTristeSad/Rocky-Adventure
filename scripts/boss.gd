@@ -1,119 +1,299 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+# Sprite profiles use only occupied cells from the supplied atlases.
+# sheet, cell width, cell height, scale, faces right, HP, body radius, body height
+const PROFILES: Dictionary = {
+	"forest_bear": ["bear_brown",32,32,1.65,true,4,20.0,27.0],
+	"desert_cactus": ["cactus",32,32,1.65,true,4,13.0,35.0],
+	"ice_bear": ["bear_polar",32,32,1.75,true,5,21.0,29.0],
+	"reef_shark": ["shark",64,32,1.15,false,5,24.0,30.0],
+	"mine_cannon": ["cannon",32,32,1.9,false,5,15.0,29.0],
+	"flame": ["fire_big",32,32,1.75,true,6,18.0,33.0]
+}
 var world
 var sprite: AnimatedSprite2D
-const MAX_HP: int = 6
-var hp: int = MAX_HP
+var kind: String
+var display_name: String
+var max_hp: int
+var hp: int
 var phase: String = "idle"
 var timer: float = 0.0
+var duration: float = 0.0
 var direction: float = 1.0
 var left: float
 var right: float
+var arena_left: float
+var arena_right: float
+var origin: Vector2
+var attack_origin: Vector2
+var aim_x: float
 var active: bool = false
 var hit_flash: float = 0.0
 var death_timer: float = 0.0
 var last_swing: int = -1
+var round_index: int = 0
+var shots_fired: int = 0
+var attack_style: String = ""
+var body_radius: float
+var body_height: float
+var faces_right: bool
+var phase_color: Color = Color.WHITE
 
 func setup(info: Array, owner_world) -> void:
 	world = owner_world
-	position = Vector2(float(info[0]),float(info[1])) * 16.0
-	left = float(info[2]) * 16.0
-	right = float(info[3]) * 16.0
+	position = Vector2(float(info[0]),float(info[1]))*16.0
+	origin = position
+	left = float(info[2])*16.0
+	right = float(info[3])*16.0
+	kind = str(info[4])
+	arena_left = float(info[5])*16.0
+	arena_right = float(info[6])*16.0
+	display_name = str(world.data.get("boss_name","Guardião"))
+
+func add_anim(frames: SpriteFrames, name: String, path: String, cell: Vector2i, row: int, cols: Array, fps: float, loop: bool = true) -> void:
+	frames.add_animation(name)
+	frames.set_animation_speed(name,fps)
+	frames.set_animation_loop(name,loop)
+	for i in cols:
+		frames.add_frame(name,Art.atlas(path,Rect2(Vector2(float(i*cell.x),float(row*cell.y)),Vector2(cell))))
 
 func _ready() -> void:
-	sprite = AnimatedSprite2D.new()
+	var cfg: Array = PROFILES[kind]
+	var cell := Vector2i(cfg[1],cfg[2])
+	var path: String = "rocky/Enemies/"+str(cfg[0])+".png"
+	var scale_factor: float = float(cfg[3])
+	faces_right = bool(cfg[4])
+	max_hp = int(cfg[5])
+	hp = max_hp
+	body_radius = float(cfg[6])
+	body_height = float(cfg[7])
 	var frames := SpriteFrames.new()
-	var path := "rocky/Enemies/bear_brown.png"
-	for n in ["idle", "run", "charge", "attack", "hit", "death"]:
-		frames.add_animation(n)
-		frames.set_animation_speed(n, 8.0)
-		frames.set_animation_loop(n, n != "death" and n != "hit")
-		var row: int = 1 if n == "run" or n == "attack" else 0
-		var count: int = 4 if row == 1 else 2
-		for i in range(count):
-			frames.add_frame(n, Art.atlas(path, Rect2(i * 32, row * 32, 32, 32)))
+	match kind:
+		"forest_bear", "ice_bear":
+			add_anim(frames,"idle",path,cell,0,[0,1],5.0)
+			add_anim(frames,"move",path,cell,1,[0,1,2,3],10.0)
+			add_anim(frames,"charge",path,cell,0,[0,1],8.0)
+			add_anim(frames,"attack",path,cell,1,[0,1,2,3],14.0)
+		"desert_cactus":
+			add_anim(frames,"idle",path,cell,0,[0,1],3.0)
+			add_anim(frames,"move",path,cell,0,[0,1],3.0)
+			add_anim(frames,"charge",path,cell,0,[1,2],4.0,false)
+			add_anim(frames,"attack",path,cell,0,[3,4,5],8.0,false)
+		"reef_shark":
+			add_anim(frames,"idle",path,cell,0,[0,1,2,3],5.0)
+			add_anim(frames,"move",path,cell,0,[0,1,2,3],8.0)
+			add_anim(frames,"charge",path,cell,0,[0],1.0)
+			add_anim(frames,"attack",path,cell,0,[0,1,2,3],14.0)
+		"mine_cannon":
+			add_anim(frames,"idle",path,cell,0,[0],1.0)
+			add_anim(frames,"move",path,cell,0,[0],1.0)
+			add_anim(frames,"charge",path,cell,0,[1],1.0)
+			add_anim(frames,"attack",path,cell,0,[2,0],12.0)
+		"flame":
+			add_anim(frames,"idle",path,cell,0,[0,1,2,3,4,5],5.0)
+			add_anim(frames,"move",path,cell,0,[0,1,2,3,4,5],9.0)
+			add_anim(frames,"charge",path,cell,0,[1,3,4],9.0)
+			add_anim(frames,"attack",path,cell,0,[0,1,2,3,4,5],14.0)
+	sprite = AnimatedSprite2D.new()
 	sprite.sprite_frames = frames
-	sprite.scale = Vector2(1.6, 1.6)
-	sprite.position.y = -25.6
+	sprite.scale = Vector2.ONE*scale_factor
+	sprite.position.y = -float(cell.y)*scale_factor*0.5
 	add_child(sprite)
 	sprite.play("idle")
 
-func set_phase(next: String, duration: float, animation: String) -> void:
+func contains_x(x: float) -> bool:
+	return x >= arena_left and x <= arena_right
+
+func set_phase(next: String, seconds: float, animation: String) -> void:
 	phase = next
-	timer = duration
+	timer = seconds
+	duration = seconds
 	sprite.play(animation)
 
+func begin_charge(p) -> void:
+	direction = 1.0 if p.position.x >= position.x else -1.0
+	aim_x = clampf(p.position.x,left,right)
+	attack_origin = position
+	shots_fired = 0
+	attack_style = kind
+	if kind == "flame":
+		attack_style = "fire_wave" if round_index%2 == 0 else "fire_volley"
+	var warning: float = 0.88 if hp*2 > max_hp else 0.70
+	set_phase("charge",warning,"charge")
+
+func begin_attack() -> void:
+	attack_origin = position
+	var length: float = 0.85
+	match attack_style:
+		"desert_cactus": length = 0.66
+		"ice_bear": length = 0.95
+		"reef_shark": length = 0.95
+		"mine_cannon": length = 1.18 if hp*2 > max_hp else 1.34
+		"fire_wave": length = 0.82
+		"fire_volley": length = 1.20
+	set_phase("attack",length,"attack")
+
+func fire(v: Vector2, style: String, offset: Vector2 = Vector2(0,-15)) -> void:
+	world.fire_enemy_shot(position+offset,v,style,true)
+
+func attack_step(delta: float) -> void:
+	var progress: float = clampf(1.0-timer/duration,0.0,1.0)
+	var enraged: bool = hp*2 <= max_hp
+	match attack_style:
+		"forest_bear", "reef_shark":
+			var speed: float = 165.0 if kind == "forest_bear" else 188.0
+			position.x = clampf(position.x+direction*speed*(1.20 if enraged else 1.0)*delta,left,right)
+		"ice_bear":
+			position.x = lerpf(attack_origin.x,aim_x,progress)
+			position.y = origin.y-sin(progress*PI)*52.0
+		"desert_cactus":
+			if shots_fired == 0 and progress >= 0.20:
+				shots_fired = 1
+				for y_speed in [-58.0,0.0,58.0]:
+					fire(Vector2(direction*145.0,float(y_speed)),"cactus")
+		"mine_cannon":
+			var count: int = 4 if enraged else 3
+			if shots_fired < count and progress >= float(shots_fired+1)/float(count+1):
+				var height: float = -9.0 if shots_fired%2 == 0 else -38.0
+				fire(Vector2(direction*180.0,0),"cannon",Vector2(direction*14.0,height))
+				shots_fired += 1
+		"fire_wave":
+			if shots_fired == 0 and progress >= 0.32:
+				shots_fired = 1
+				for side in [-1.0,1.0]:
+					fire(Vector2(float(side)*165.0,0),"fire",Vector2(0,-8))
+					if enraged:
+						fire(Vector2(float(side)*125.0,-75.0),"fire")
+		"fire_volley":
+			var count: int = 4 if enraged else 3
+			if shots_fired < count and progress >= float(shots_fired+1)/float(count+1):
+				var height: float = -12.0 if shots_fired%2 == 0 else -44.0
+				fire(Vector2(direction*155.0,0),"fire",Vector2(0,height))
+				shots_fired += 1
+	if timer <= 0.0:
+		if attack_style == "ice_bear":
+			position.y = origin.y
+			for side in [-1.0,1.0]:
+				fire(Vector2(float(side)*150.0,0),"ice",Vector2(0,-8))
+			world.add_fx("land",position)
+			world.burst(position-Vector2(0,6),Color("a7e4fc"))
+		round_index += 1
+		# More than one full windup fits inside each opening.
+		set_phase("recover",2.25 if kind != "flame" else 2.10,"idle")
+
+func approach(p, delta: float) -> void:
+	direction = 1.0 if p.position.x >= position.x else -1.0
+	if kind in ["forest_bear","ice_bear","reef_shark","flame"]:
+		var dx: float = p.position.x-position.x
+		if absf(dx) > 54.0:
+			position.x = clampf(position.x+direction*48.0*delta,left,right)
+	if kind == "reef_shark":
+		# The shark stays in the central depth band, with room to dodge above and below.
+		position.y = move_toward(position.y,clampf(p.position.y,origin.y-32.0,origin.y+32.0),48.0*delta)
+	if timer <= 0.0:
+		begin_charge(p)
+
+func finish_guardian() -> void:
+	phase = "dead"
+	death_timer = 0.0
+	active = false
+	sprite.play("idle")
+	world.boss_beaten = true
+	world.clear_guardian_shots()
+	world.burst(position-Vector2(0,16),Color("ffe184"))
+	world.announce("Guardião derrotado!")
+	world.update_gate()
+
+func receive_damage(p, stomp: bool, chain: bool) -> void:
+	hp -= 1
+	if chain:
+		last_swing = p.swing_id
+	if stomp:
+		p.bounce()
+	p.invulnerable = maxf(p.invulnerable,0.55)
+	hit_flash = 0.5
+	world.burst(position-Vector2(0,18),Color("7de6bc"))
+	if hp <= 0:
+		finish_guardian()
+	else:
+		# A successful strike closes the opening; the next attack is always telegraphed.
+		set_phase("approach",1.1,"move")
+
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(world.hero) or world.hero.frozen:
-		return
 	if phase == "dead":
 		death_timer += delta
-		sprite.modulate.a = maxf(0.0, 1.0 - death_timer / 0.65)
+		sprite.modulate.a = maxf(0.0,1.0-death_timer/0.65)
 		if death_timer > 0.65:
 			queue_free()
 		return
+	if not is_instance_valid(world.hero) or world.hero.frozen or world.hero.dying:
+		return
 	var p = world.hero
-	if p.dying:
+	if not contains_x(p.position.x):
+		if active:
+			active = false
+			position = origin
+			set_phase("idle",0.0,"idle")
+			sprite.modulate = Color.WHITE
+			world.clear_guardian_shots()
+			queue_redraw()
 		return
-	if not active and absf(p.position.x - position.x) < 180.0:
-		active = true
-		set_phase("pursue",1.1,"run")
 	if not active:
-		return
+		active = true
+		set_phase("approach",1.0,"move")
+		world.announce(display_name)
 	timer -= delta
 	hit_flash = maxf(0.0,hit_flash-delta)
-	sprite.modulate = Color(0.55,1.0,0.8) if phase == "recover" else Color("ff9a64")
+	match phase:
+		"approach": approach(p,delta)
+		"charge":
+			if timer <= 0.0:
+				begin_attack()
+		"attack": attack_step(delta)
+		"recover":
+			if timer <= 0.0:
+				set_phase("approach",0.85,"move")
+	sprite.flip_h = (direction < 0.0) == faces_right
+	phase_color = Color("7de6bc") if phase == "recover" else (Color("ffd18c") if phase == "charge" else Color.WHITE)
+	sprite.modulate = phase_color
 	if hit_flash > 0.0:
-		sprite.modulate = Color(1,1,1,0.55)
-	if phase == "pursue":
-		direction = 1.0 if p.position.x >= position.x else -1.0
-		position.x = clampf(position.x+direction*52.0*delta,left,right)
-		if timer <= 0.0:
-			set_phase("charge",0.72,"charge")
-	elif phase == "charge" and timer <= 0.0:
-		set_phase("attack",0.72,"attack")
-	elif phase == "attack":
-		position.x = clampf(position.x + direction * (125.0 if hp > 3 else 175.0) * delta,left,right)
-		if timer <= 0.0:
-			set_phase("recover",1.55,"idle")
-	elif phase == "recover" and timer <= 0.0:
-		set_phase("pursue",1.15,"run")
-	sprite.flip_h = direction < 0.0
-	var dx: float = p.position.x - position.x
-	var dy: float = p.position.y - position.y
-	var stomp: bool = absf(dx) < 17.0 and dy < -9.0 and dy > -31.0 and p.falling_speed > 35.0
+		sprite.modulate.a = 0.55 if int(hit_flash*24.0)%2 == 0 else 1.0
+	var dx: float = p.position.x-position.x
+	var dy: float = p.position.y-position.y
+	var contact: bool = absf(dx) < body_radius+6.0 and dy > -body_height-8.0 and dy < 9.0
+	var stomp: bool = kind in ["forest_bear","ice_bear","mine_cannon"] and not p.swim and absf(dx) < body_radius and dy >= -body_height-13.0 and dy <= -body_height+8.0 and p.falling_speed > 40.0
 	var chain: bool = p.swing_id != last_swing and p.can_hit(position)
 	if phase == "recover" and hit_flash <= 0.0 and (stomp or chain):
-		hp -= 1
-		if chain:
-			last_swing = p.swing_id
-		if stomp:
-			p.bounce()
-		p.invulnerable = maxf(p.invulnerable,0.55)
-		hit_flash = 0.55
-		world.burst(position-Vector2(0,18),Color("7de6bc"))
-		if hp <= 0:
-			phase = "dead"
-			sprite.play("death")
-			world.boss_beaten = true
-			world.update_gate()
-			return
-		set_phase("pursue",1.0,"run")
-	elif absf(dx) < 15.0 and dy > -22.0 and dy < 8.0:
-		p.hurt(signf(dx)*135.0)
-	elif phase == "attack" and dx*direction > 0.0 and absf(dx) < 56.0 and dy > -22.0 and dy < 10.0:
-		p.hurt(direction*165.0)
+		receive_damage(p,stomp,chain)
+	elif contact:
+		p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0)
 	queue_redraw()
+
+func cue() -> String:
+	match phase:
+		"charge": return "PREPARE-SE"
+		"attack": return "DESVIE"
+		"recover": return "ATAQUE AGORA"
+	return "OBSERVE"
 
 func _draw() -> void:
 	if not active or phase == "dead":
 		return
+	# Ground and water warning marks are in world coordinates relative to this node.
 	if phase == "charge":
-		draw_line(Vector2(0,-2),Vector2(direction*56,-2),Color(1,0.58,0.28,0.85),2.0)
-	elif phase == "attack":
-		draw_rect(Rect2(minf(0,direction*56),-20,56,19),Color(1,0.3,0.15,0.15))
-	for i in range(MAX_HP):
-		draw_rect(Rect2(-23+i*8,-42,6,3),Color("ef6c5b") if i < hp else Color("4a3744"))
-	if phase == "recover":
-		draw_circle(Vector2(0,-35),3,Color("7de6bc"))
+		var warning := Color(1,0.53,0.25,0.78)
+		if attack_style == "ice_bear":
+			var target := Vector2(aim_x-position.x,origin.y-position.y-2)
+			draw_line(target-Vector2(22,0),target+Vector2(22,0),warning,3.0)
+			draw_line(target-Vector2(0,16),target,warning,2.0)
+		elif attack_style == "fire_wave":
+			draw_line(Vector2(arena_left-position.x,-5),Vector2(arena_right-position.x,-5),warning,2.0)
+		else:
+			var end_x: float = (right if direction > 0.0 else left)-position.x
+			draw_line(Vector2(0,-14),Vector2(end_x,-14),warning,2.0)
+			draw_circle(Vector2(0,-body_height-9),4.0,Color("ffd18c"))
+	elif phase == "recover":
+		draw_arc(Vector2(0,-body_height*0.5),body_radius+7.0,0.0,TAU,24,Color(0.49,0.90,0.73,0.85),1.5)
+		for i in range(3):
+			draw_circle(Vector2(-8+i*8,-body_height-7),2.0,Color("7de6bc"))

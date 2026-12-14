@@ -54,8 +54,10 @@ func _draw() -> void:
 		extra = "GUARDAS %d/%d" % [w.defeated.size(),w.data.get("enemies",[]).size()]
 	elif w.data["theme"] == "water":
 		extra = "AR %02d" % ceili(p.air)
-	elif w.data.has("boss") and not w.boss_beaten and is_instance_valid(w.boss_node):
-		extra = "CHEFE %d/6" % w.boss_node.hp
+	elif w.data.has("key"):
+		extra = "CHAVE OK" if w.has_key else "CHAVE ?"
+	elif w.data.has("boss"):
+		extra = "GUARDIÃO OK" if w.boss_beaten else "GUARDIÃO"
 	text_at(extra,Vector2(247,18),11,Color("b1d9db"))
 	text_at("CORRENTE",Vector2(381,12),9,Color("c5d9d8"))
 	draw_rect(Rect2(381,15,89,6),Color("394852"))
@@ -82,6 +84,19 @@ func _draw() -> void:
 		var value: String = str(w.data["hint"])
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		text_at(value,Vector2(maxf(6.0,(480.0-tw)*0.5),262),10,Color("d4e3de"))
+	# Dedicated guardian HUD leaves the existing key/switch/oxygen indicators intact.
+	if game.state == "play" and is_instance_valid(w.boss_node) and w.boss_node.active and not w.boss_beaten:
+		var guardian = w.boss_node
+		var tone: Color = Color("7de6bc") if guardian.phase == "recover" else Color("ffd18c")
+		draw_rect(Rect2(78,222,324,25),Color(0.07,0.13,0.18,0.94))
+		draw_rect(Rect2(78,222,324,25),Color("687f88"),false,1.0)
+		text_at(guardian.display_name,Vector2(85,232),10,Color("f6e3b0"))
+		var cue: String = guardian.cue()
+		var cw: float = ThemeDB.fallback_font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		text_at(cue,Vector2(395-cw,232),10,tone)
+		var step: float = 308.0/float(guardian.max_hp)
+		for i in range(guardian.max_hp):
+			draw_rect(Rect2(86+i*step,236,step-2,6),Color("ec805f") if i < guardian.hp else Color("354550"))
 	if w.status_time > 0.0 and game.state == "play":
 		var value: String = w.status
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x

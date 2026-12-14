@@ -200,3 +200,39 @@ assert 'hook_index = -1' in hero.split('func reset_at(',1)[1]
 assert 'bind_key("grapple"' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
 assert 'medals' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
 print('PASS: seven anchor maps, anchor clearance and standing range, three saw maps with unobstructed rails, original FX atlases, grapple reset/input and medal structure.')
+
+# v0.7: independent regional guardians. Geometry and code structure only.
+boss_src=(ROOT/'scripts'/'boss.gd').read_text(encoding='utf-8')
+boss_profiles=ast.literal_eval(boss_src.split('const PROFILES: Dictionary = ',1)[1].split('\nvar world',1)[0].replace('false','False').replace('true','True'))
+assert [i for i,d in enumerate(levels,1) if d.get('boss')]==[5,10,15,20,25,30]
+assert len(boss_profiles)==6
+assert len({d['boss'][4] for d in levels if d.get('boss')})==6
+for i,d in enumerate(levels,1):
+    if not d.get('boss'): continue
+    x,y,left,right,kind,start,end=d['boss']
+    sheet,cw,ch,scale,faces,hp,radius,height=boss_profiles[kind]
+    assert 0<start<left<=x<=right<end<d['width'], (i,'guardian bounds')
+    assert d.get('boss_name') and d['goal'][0]>end and d['gate'][0]>=end, (i,'guardian exit')
+    assert hp in (4,5,6) and radius>0 and height>0
+    assert d['checkpoints'][-1][0]<start and start-d['checkpoints'][-1][0]<=2, (i,'arena checkpoint')
+    iw,ih=png_size(ROOT/'assets'/'rocky'/'Enemies'/f'{sheet}.png')
+    needed_cols={'bear_brown':4,'bear_polar':4,'cactus':6,'shark':4,'cannon':3,'fire_big':6}[sheet]
+    needed_rows=2 if sheet.startswith('bear') else 1
+    assert iw>=cw*needed_cols and ih>=ch*needed_rows, (i,'guardian atlas')
+    if kind=='reef_shark':
+        pool=next(a for a in d['water'] if a[0]==start)
+        assert pool[0]+pool[2]==end and pool[1]+2<y<pool[1]+pool[3]-2
+        assert sum(1 for a in d['air_pockets'] if a[0]>=start)>=2
+    else:
+        assert any(g[0]<=start and end<=g[0]+g[2] and g[1]==y and g[3]>1 for g in d['ground']), (i,'arena floor')
+        for a in d['ground']+d.get('hazards',[]):
+            assert not (a[0]<end and a[0]+a[2]>start and a[1]<y and a[1]+a[3]>y-5), (i,'obstructed arena',a)
+    assert all(e[3]<start for e in d['enemies']), (i,'overlapping enemy patrol')
+assert levels[9].get('key') and levels[19].get('switches') and levels[24].get('switches')
+assert all(levels[i-1].get('clear_enemies') for i in [5,15,25])
+assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
+assert 'should_open = should_open and boss_beaten' in world_src
+assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
+assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
+assert 'config/version="0.7.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')

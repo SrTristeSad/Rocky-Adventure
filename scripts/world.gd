@@ -154,8 +154,13 @@ func capture_checkpoint() -> void:
 		broken.append(crate["broken"])
 	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate()}
 
-func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String) -> void:
-	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind})
+func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
+	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
+
+func clear_guardian_shots() -> void:
+	for i in range(shots.size()-1,-1,-1):
+		if bool(shots[i].get("guardian",false)):
+			shots.remove_at(i)
 
 func update_shots(delta: float) -> void:
 	for i in range(shots.size()-1,-1,-1):
@@ -163,6 +168,10 @@ func update_shots(delta: float) -> void:
 		var from: Vector2 = shot["p"]
 		var to: Vector2 = from + shot["v"]*delta
 		shot["life"] -= delta
+		if bool(shot.get("guardian",false)):
+			if not is_instance_valid(boss_node) or not boss_node.active or not boss_node.contains_x(to.x):
+				shots.remove_at(i)
+				continue
 		if shot["life"] <= 0.0 or not chain_clear(from,to):
 			shots.remove_at(i)
 			continue
@@ -171,7 +180,7 @@ func update_shots(delta: float) -> void:
 			burst(to,Color("ffe184"))
 			shots.remove_at(i)
 		elif (hero.position-Vector2(0,12)).distance_to(to) < 12.0:
-			hero.hurt(signf(shot["v"].x)*140.0)
+			hero.hurt((1.0 if hero.position.x >= to.x else -1.0)*140.0)
 			shots.remove_at(i)
 
 func chain_clear(from: Vector2, to: Vector2) -> bool:
@@ -624,8 +633,23 @@ func _draw() -> void:
 	else:
 		draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
 	for shot in shots:
-		var path: String = "rocky/Enemies/cactus_spike.png" if shot["kind"] == "cactus" else "rocky/Enemies/bullet.png"
-		draw_frame(path,shot["p"]-Vector2(8,8),Vector2(16,16))
+		var path: String = "rocky/Enemies/bullet.png"
+		var frame: int = 0
+		var tint: Color = Color.WHITE
+		var faces_right: bool = false
+		match str(shot["kind"]):
+			"cactus": path = "rocky/Enemies/cactus_spike.png"
+			"fire":
+				path = "rocky/Enemies/fireball.png"
+				frame = int(clock*14.0)%4
+				faces_right = true
+			"ice": tint = Color("9de6ff")
+		var movement: Vector2 = shot["v"]
+		var flip: bool = (movement.x < 0.0) == faces_right
+		# Draw around the projectile center so left/right shots face the travel direction.
+		draw_set_transform(shot["p"],0.0,Vector2(-1.0 if flip else 1.0,1.0))
+		draw_frame(path,Vector2(-8,-8),Vector2(16,16),frame,tint)
+		draw_set_transform(Vector2.ZERO)
 	for particle in particles:
 		draw_rect(Rect2(particle["p"],Vector2(2,2)),particle["c"])
 	for effect in fx_events:

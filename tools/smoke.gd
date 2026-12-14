@@ -12,6 +12,46 @@ func expect(condition: bool, message: String) -> void:
 		failures += 1
 		printerr(message)
 
+func test_guardian(w, stage: int) -> void:
+	var guardian = w.boss_node
+	expect(is_instance_valid(guardian),"Missing guardian: %d" % stage)
+	if not is_instance_valid(guardian):
+		return
+	var bot = w.hero
+	expect(guardian.hp == guardian.max_hp and guardian.hp >= 4,"Initial guardian HP")
+	expect(not w.gate_open,"Guardian gate must begin closed")
+	guardian.active = true
+	guardian.begin_charge(bot)
+	expect(guardian.phase == "charge" and guardian.timer > 0.0,"Missing telegraph")
+	guardian.begin_attack()
+	expect(guardian.phase == "attack","Missing attack")
+	# Advance the scripted attack without moving the hero or waiting for input.
+	for tick in range(90):
+		if guardian.phase != "attack":
+			break
+		guardian.timer -= 1.0/60.0
+		guardian.attack_step(1.0/60.0)
+	expect(guardian.phase == "recover" and guardian.timer >= 2.0,"Missing vulnerability window")
+	expect(guardian.position.x >= guardian.left and guardian.position.x <= guardian.right,"Guardian left patrol bounds")
+	if guardian.kind in ["desert_cactus","ice_bear","mine_cannon","flame"]:
+		expect(not w.shots.is_empty(),"Guardian did not fire")
+	# Satisfy the original gate requirements, then check that the guardian still blocks it.
+	w.has_key = true
+	w.switch_states.fill(true)
+	for i in range(w.data.get("enemies",[]).size()):
+		w.defeated[i] = true
+	w.update_gate()
+	expect(not w.gate_open,"Gate opened before guardian defeat")
+	# Check the state transition independently of live input and hitbox physics.
+	w.fire_enemy_shot(guardian.position,Vector2.ZERO,"cannon",false)
+	for i in range(guardian.max_hp):
+		guardian.receive_damage(bot,false,true)
+	expect(w.boss_beaten and w.gate_open,"Guardian defeat did not open gate")
+	expect(w.shots.size() == 1 and not bool(w.shots[0].get("guardian",false)),"Guardian projectile cleanup failed")
+	w.restore_checkpoint()
+	expect(is_instance_valid(w.boss_node) and not w.boss_beaten and not w.gate_open,"Checkpoint did not restore guardian")
+	expect(w.boss_node.hp == w.boss_node.max_hp,"Checkpoint did not restore HP")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	root.add_child(game)
@@ -43,6 +83,10 @@ func run() -> void:
 			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
+		if i%5 == 4:
+			test_guardian(w,i+1)
+		else:
+			expect(not w.data.has("boss"),"Unexpected guardian outside region finale")
 		# Mark synthetic records in memory only. Do not call on_finish/save_progress.
 		game.records[str(i)] = {"gems":0,"coins":0,"time":0.0}
 		if i%5==0:

@@ -194,6 +194,8 @@ func _draw() -> void:
 		var complete: bool = game.records.has(str(index))
 		var tint: Color = Color("72cba2") if complete else (Color("e8b865") if available else Color("6c7783"))
 		var marker := Rect2(p-Vector2(14,14),Vector2(28,28))
+		if i == 4 and available and not complete:
+			tint = Color("da885e")
 		draw_rect(marker,Color("182c38"))
 		draw_rect(marker.grow(-2),tint)
 		draw_rect(Rect2(p-Vector2(10,10),Vector2(20,3)),tint.lightened(0.25))
@@ -207,7 +209,7 @@ func _draw() -> void:
 		elif not available:
 			draw_texture_rect_region(Art.tex("rocky/Objects/lock.png"),Rect2(p+Vector2(8,-19),Vector2(12,12)),Rect2(0,0,16,16))
 		if i == 4:
-			centered("NÚCLEO" if region == 5 else "PORTÃO",p+Vector2(0,28),10,Color("f5e1af"))
+			centered("NÚCLEO" if region == 5 else "CHEFE",p+Vector2(0,28),10,Color("f5e1af"))
 	var target: Vector2 = points()[selected]
 	draw_rect(Rect2(target-Vector2(16,16),Vector2(32,32)),Color("f9ebad"),false,2.0)
 	var frame: int = int(clock*7.0)%5

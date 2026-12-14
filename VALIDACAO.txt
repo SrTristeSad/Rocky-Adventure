@@ -17,7 +17,7 @@ OK data inspected: level 16: Ruínas Submersas (10 terrain rectangles)
 OK data inspected: level 17: Ilhas da Maré (7 terrain rectangles)
 OK data inspected: level 18: Gruta do Mergulho (8 terrain rectangles)
 OK data inspected: level 19: Canais do Relógio (7 terrain rectangles)
-OK data inspected: level 20: Santuário da Corrente (8 terrain rectangles)
+OK data inspected: level 20: Santuário da Corrente (10 terrain rectangles)
 OK data inspected: level 21: Mina dos Interruptores (13 terrain rectangles)
 OK data inspected: level 22: Poço das Elevatórias (9 terrain rectangles)
 OK data inspected: level 23: Câmara das Faíscas (14 terrain rectangles)
@@ -32,3 +32,4 @@ PASS: thirty distinct level manifests, static resource references, supported che
 NOT TESTED: Godot parser, rendering, runtime input, collisions, boss timing, export.
 PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, six region boards, campaign prerequisites, springs, pulse timing, checkpoint restore structure.
 PASS: seven anchor maps, anchor clearance and standing range, three saw maps with unobstructed rails, original FX atlases, grapple reset/input and medal structure.
+PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.
