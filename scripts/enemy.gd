@@ -37,6 +37,8 @@ var hurt_timer: float = 0.0
 var last_swing: int = -1
 var body_radius: float = 10.0
 var body_height: float = 16.0
+var alert: float = 0.0
+var dash_blocked: bool = false
 
 func setup(info: Array, owner_world) -> void:
 	world = owner_world
@@ -105,12 +107,51 @@ func damage(amount: int) -> void:
 		hurt_timer = 0.3
 		world.burst(position-Vector2(0,8),Color("f8c88e"))
 
+# Patrol boundaries remain authored in the level data. Do not turn twice at an edge.
 func patrol(delta: float, multiplier: float = 1.0) -> void:
-	position.x += speed * multiplier * dir * delta
-	if position.x >= right or position.x <= left:
-		position.x = clampf(position.x,left,right)
-		dir = -dir
+	if right <= left:
+		return
+	position.x = clampf(position.x + speed * multiplier * dir * delta,left,right)
+	if position.x >= right and dir > 0.0:
+		dir = -1.0
+	elif position.x <= left and dir < 0.0:
+		dir = 1.0
 	update_facing()
+
+func sees_hero(p, reach: float, vertical: float) -> bool:
+	if absf(p.position.x-position.x) > reach or absf(p.position.y-position.y) > vertical:
+		return false
+	return world.chain_clear(position-Vector2(0,body_height*0.6),p.position-Vector2(0,12))
+
+func pursue(p, delta: float) -> void:
+	var target_x: float = clampf(p.position.x,left,right)
+	var target_y: float = clampf(p.position.y,base_y-18.0,base_y+14.0)
+	var step: float = move_toward(position.x,target_x,speed*1.15*delta)-position.x
+	var next_y: float = move_toward(position.y,target_y,32.0*delta)
+	var origin: Vector2 = position-Vector2(0,body_height*0.5)
+	var candidate: Vector2 = Vector2(position.x+step,next_y)
+	var clear: bool = world.chain_clear(origin,candidate-Vector2(0,body_height*0.5))
+	if behavior == "swim" and not world.is_water(candidate-Vector2(0,2)):
+		clear = false
+	if clear:
+		position = candidate
+		if absf(step)>0.01:
+			dir = signf(step)
+			update_facing()
+
+func dash_step(delta: float) -> void:
+	var next_x: float = clampf(position.x+speed*2.0*dir*delta,left,right)
+	var origin: Vector2 = position-Vector2(0,body_height*0.5)
+	dash_blocked = is_equal_approx(next_x,position.x) or not world.chain_clear(origin,Vector2(next_x,origin.y))
+	if not dash_blocked:
+		position.x = next_x
+	update_facing()
+
+func recover_dash() -> void:
+	state = "recover"
+	timer = 0.85
+	dash_blocked = false
+	sprite.pause()
 
 func _physics_process(delta: float) -> void:
 	if dead:
@@ -128,14 +169,16 @@ func _physics_process(delta: float) -> void:
 	var dx: float = p.position.x - position.x
 	var dy: float = p.position.y - position.y
 	if behavior == "turret":
-		if state == "patrol" and timer <= 0.0 and absf(dx) < 160.0 and absf(dy) < 40.0:
+		if state == "patrol" and timer <= 0.0 and sees_hero(p,160.0,40.0):
 			dir = 1.0 if dx >= 0.0 else -1.0
 			update_facing()
 			state = "aim"
 			timer = 0.55
 			sprite.play("windup")
 		elif state == "aim" and timer <= 0.0:
-			world.fire_enemy_shot(position+Vector2(dir*10,-14),Vector2(dir*150.0,0),kind)
+			# Lock aim during the warning; cancel the shot if line of sight is lost.
+			if sees_hero(p,180.0,45.0) and dx*dir >= 0.0:
+				world.fire_enemy_shot(position+Vector2(dir*10,-14),Vector2(dir*150.0,0),kind)
 			state = "cooldown"
 			timer = 1.35
 			sprite.play("fire")
@@ -145,28 +188,52 @@ func _physics_process(delta: float) -> void:
 	elif behavior == "lunge":
 		if state == "patrol":
 			patrol(delta)
-			if timer <= 0.0 and absf(dx) < 65.0 and absf(dy) < 26.0:
+			if timer <= 0.0 and sees_hero(p,82.0,26.0):
 				dir = 1.0 if dx >= 0.0 else -1.0
 				update_facing()
 				state = "aim"
-				timer = 0.30
+				timer = 0.42
+				sprite.pause()
 		elif state == "aim" and timer <= 0.0:
 			state = "dash"
 			timer = 0.48
+			sprite.play("move")
 		elif state == "dash":
-			patrol(delta,2.0)
-			if timer <= 0.0:
+			dash_step(delta)
+			if timer <= 0.0 or dash_blocked:
+				recover_dash()
+		elif state == "recover" and timer <= 0.0:
+			state = "patrol"
+			timer = 0.55
+			sprite.play("move")
+	elif behavior == "fly" or behavior == "swim":
+		if sees_hero(p,110.0,56.0):
+			alert = minf(1.0,alert+delta*2.5)
+		else:
+			alert = maxf(0.0,alert-delta*2.0)
+		if state == "patrol" and alert >= 1.0 and timer <= 0.0:
+			state = "pursuit"
+			timer = 1.65
+		if state == "pursuit":
+			if timer <= 0.0 or alert <= 0.0:
 				state = "patrol"
-				timer = 1.0
+				timer = 1.25
+				alert = 0.0
+			else:
+				pursue(p,delta)
+		else:
+			patrol(delta)
+			var wave: float = sin(clock*2.0)*10.0 if behavior == "swim" else sin(clock*3.0)*14.0
+			var next_y: float = move_toward(position.y,base_y+wave,45.0*delta)
+			if behavior != "swim" or world.is_water(Vector2(position.x,next_y-2.0)):
+				position.y = next_y
 	else:
 		patrol(delta)
-		if behavior == "swim":
-			position.y = base_y + sin(clock * 2.0) * 10.0
-		elif behavior == "fly":
-			position.y = base_y + sin(clock * 3.0) * 14.0
-		elif behavior == "hop":
+		if behavior == "hop":
 			position.y = base_y - maxf(0.0,sin(clock*3.5))*8.0
-	sprite.modulate = Color("ffd079") if state == "aim" else Color.WHITE
+	sprite.modulate = Color("ffd079") if state == "aim" or (state == "patrol" and alert > 0.5) else Color.WHITE
+	if state == "recover":
+		sprite.modulate = Color("b7d8f0")
 	if hurt_timer > 0.0:
 		sprite.modulate.a = 0.45 if int(hurt_timer*30.0)%2 == 0 else 1.0
 	if p.swing_id != last_swing and p.can_hit(position):

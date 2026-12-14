@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.11
+# Rocky Adventure — protótipo 0.12
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -158,3 +158,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - A arquitetura é apenas cenário, em paleta de baixo contraste, atrás do terreno, dos itens e dos personagens. Não altera colisões, rotas, obstáculos, chefes, controles ou objetivos. Os marcos subaquáticos têm tonalidade diferente; a água recebe faixas de profundidade e pequenos reflexos animados. As salas secretas conservam seus fundos próprios.
 - Os 30 JSONs de jogabilidade, o salvamento e a arte original do protagonista não foram alterados. Os novos recursos estão em `assets/scenery/`, com posições editáveis em `stages.json`. O script `tools/build_scenery.py` (Pillow) permite regenerar a arte e as composições; não é necessário para jogar.
 - Validação estática de dimensões, composição, cobertura e integração. O teste visual no motor ainda é necessário.
+
+## Mudanças 0.12 — inimigos reativos
+
+- Cactos e canhões só iniciam ataques com linha de visão, fixam a direção durante o aviso e cancelam disparos se o jogador sair da linha de visão.
+- Cobras e pinguins anunciam investidas por 0,42 s, não invertem a direção durante a investida e descansam por 0,85 s; o tom azul indica recuperação.
+- Morcegos, aves, peixes e tubarões acumulam alerta antes de perseguir. A perseguição dura até 1,65 s, respeita os limites do mapa e não arrasta nadadores para fora da água.
+- As 30 fases e seus dados não foram alterados. Teste de execução e balanceamento pendentes.

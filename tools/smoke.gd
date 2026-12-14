@@ -193,10 +193,34 @@ func test_stage_events(w) -> void:
 		w.restore_checkpoint()
 		expect(event.traps[0]["state"]=="idle" and w.hero.hp==3,"Checkpoint did not reset trap")
 
-func test_scenery(w) -> void:
+func test_scenery(w)
+		test_enemy_patrol(w) -> void:
 	expect(w.scenery.region_index == int(w.data["region"])-1,"Scenery region mismatch")
 	expect(w.scenery.placements.size()==3,"Scenery composition missing")
 	expect(w.scenery.far_atlas != null and w.scenery.near_atlas != null and w.scenery.landmarks != null,"Scenery textures missing")
+
+func test_enemy_patrol(w) -> void:
+	for enemy in w.enemy_nodes:
+		if not is_instance_valid(enemy) or enemy.right <= enemy.left:
+			continue
+		var saved: Vector2 = enemy.position
+		var saved_dir: float = enemy.dir
+		enemy.position.x = enemy.left
+		enemy.dir = -1.0
+		enemy.patrol(0.1)
+		expect(enemy.dir == 1.0 and enemy.position.x >= enemy.left,"Enemy left edge reversal")
+		enemy.position.x = enemy.right
+		enemy.dir = 1.0
+		enemy.patrol(0.1)
+		expect(enemy.dir == -1.0 and enemy.position.x <= enemy.right,"Enemy right edge reversal")
+		enemy.position.x = enemy.right
+		enemy.dir = 1.0
+		enemy.dash_step(0.1)
+		expect(enemy.dash_blocked and enemy.dir == 1.0,"Dash reversed at boundary")
+		enemy.dash_blocked = false
+		enemy.position = saved
+		enemy.dir = saved_dir
+		enemy.update_facing()
 
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
