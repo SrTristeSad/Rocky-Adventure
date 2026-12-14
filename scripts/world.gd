@@ -4,6 +4,7 @@ signal finished
 signal failed
 signal reset_controls
 const Art = preload("res://scripts/art.gd")
+const Ground = preload("res://scripts/ground_art.gd")
 const Volcano = preload("res://scripts/volcano_art.gd")
 const Mine = preload("res://scripts/mine_art.gd")
 const Reef = preload("res://scripts/reef_art.gd")
@@ -883,17 +884,22 @@ func _draw() -> void:
 			var s: Vector2 = tex.get_size()
 			draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
 	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else (Art.tex(Desert.TILES) if desert_art else (Art.tex(Ice.TILES) if ice_art else (Art.tex(Reef.TILES) if reef_art else (Art.tex(Mine.TILES) if mine_art else (Art.tex(Volcano.TILES) if volcano_art else Art.tex("rocky/Tilesets/tileset_"+theme+".png"))))))
+	var masonry: bool = desert_masonry or (ice_art and Ice.masonry(data)) or (reef_art and Reef.masonry(data)) or (mine_art and Mine.masonry(data)) or (volcano_art and Volcano.masonry(data))
 	for r in ground_rects:
 		var cols: int = int(r.size.x/T)
 		var rows: int = int(r.size.y/T)
 		if rows > 1:
 			# Keep the visual silhouette solid where the collider is solid.
 			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else (Desert.ground_color(desert_masonry) if desert_art else (Ice.ground_color(Ice.masonry(data)) if ice_art else (Reef.ground_color(Reef.masonry(data)) if reef_art else (Mine.ground_color(Mine.masonry(data)) if mine_art else (Volcano.ground_color(Volcano.masonry(data)) if volcano_art else Art.ground_color(theme)))))))
+		# Preserve the user-supplied forest pack intact when it is installed.
+		var layered: bool = rows>1 and not fantasy_forest
+		if layered:
+			Ground.draw_body(self,r,camera_pos,theme,masonry)
 		for x in range(cols):
 			var xx: float = r.position.x + x*T
 			if xx < camera_pos.x-290 or xx > camera_pos.x+290:
 				continue
-			for y in range(rows):
+			for y in range(1 if layered else rows):
 				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else (Desert.terrain(x,y,cols,rows,desert_masonry) if desert_art else (Ice.terrain(x,y,cols,rows,Ice.masonry(data)) if ice_art else (Reef.terrain(x,y,cols,rows,Reef.masonry(data)) if reef_art else (Mine.terrain(x,y,cols,rows,Mine.masonry(data)) if mine_art else (Volcano.terrain(x,y,cols,rows,Volcano.masonry(data)) if volcano_art else Art.terrain_region(theme,x,y,cols,rows))))))
 				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),region)
 	for r in danger_rects:

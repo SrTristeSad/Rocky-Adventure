@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.35.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.36.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -816,3 +816,14 @@ assert (int(root.attrib["width"]),int(root.attrib["height"]))==(256,64)
 assert "Reef.underwater(self,r,camera_pos)" in world_src
 assert "test_backdrop(w)" in smoke
 print("PASS: revised layered scenery, stage variation and clipped aquatic silhouettes.")
+
+# Continuous terrain cross-sections are clipped inside existing ground rectangles.
+strata=ET.parse(ROOT/"assets"/"medieval"/"ground_strata.svg").getroot()
+assert (int(strata.attrib["width"]),int(strata.attrib["height"]))==(256,384)
+assert len(list(strata))==12 and strata.attrib["shape-rendering"]=="crispEdges"
+ground_src=(ROOT/"scripts"/"ground_art.gd").read_text(encoding="utf-8")
+assert "rect.size.y<=16.0" in ground_src and "intersection(visible)" in ground_src
+assert "Ground.draw_body(self,r,camera_pos,theme,masonry)" in world_src
+assert "rows>1 and not fantasy_forest" in world_src
+assert "test_ground_art(w)" in smoke
+print("PASS: twelve continuous material cells, clipped terrain cross-sections and preserved forest art.")

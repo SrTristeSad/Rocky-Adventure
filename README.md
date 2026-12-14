@@ -290,3 +290,7 @@ Os objetos interativos medievais são compartilhados pelas seis regiões, preser
 ## Revisão visual v0.35
 
 A galeria de 90 capturas da v0.34 foi inspecionada. Foram observadas silhuetas repetidas nas montanhas e nos vulcões, vigas horizontais de fundo que confundiam a leitura dos abismos nas minas e pouca profundidade nos ambientes aquáticos. Os quatro fundos foram redesenhados, com diferentes enquadramentos e tonalidades por fase. Silhuetas submersas são recortadas ao volume de água existente. Nenhuma fase, colisão, inimigo ou regra de combate foi modificada. Os novos resultados ainda precisam ser comparados na galeria da v0.35.
+
+## Terrenos contínuos — v0.36
+
+O atlas original `assets/medieval/ground_strata.svg` possui 12 materiais de 128×64 (natural e alvenaria para cada região). A camada superficial de 16 pixels permanece no tileset existente; o interior de terrenos espessos usa textura contínua alinhada ao mundo e recortada ao terreno e à câmera. Plataformas de uma célula, pontes frágeis, colisões e os mapas permanecem iguais. Quando o pacote de floresta local está disponível, seus gráficos são mantidos integralmente; sem ele, a floresta usa o novo material original. A revisão visual precisa ser conferida nas novas capturas.

@@ -1092,6 +1092,32 @@ func test_backdrop(w) -> void:
 			for i in range(4):
 				expect(tex.get_image().get_region(Rect2i(i*64,0,64,64)).get_used_rect().has_area(),"Empty underwater silhouette")
 
+func test_ground_art(w) -> void:
+	var art = preload("res://scripts/ground_art.gd")
+	var source = preload("res://scripts/art.gd")
+	var tex: Texture2D = source.tex(art.PATH)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(256,384),"Ground strata atlas")
+	if is_instance_valid(tex):
+		var image: Image = tex.get_image()
+		for y in range(6):
+			for x in range(2):
+				var cell: Image = image.get_region(Rect2i(x*128,y*64,128,64))
+				expect(cell.get_used_rect()==Rect2i(0,0,128,64),"Ground material must fill cell")
+	var natural: Rect2 = art.material_region(str(w.data["theme"]),false)
+	var built: Rect2 = art.material_region(str(w.data["theme"]),true)
+	expect(natural.position.x==0.0 and built.position.x==128.0 and natural.position.y==built.position.y,"Ground material columns")
+	expect(natural.position.y==float(int(w.data["region"])-1)*64.0,"Ground material biome")
+	expect(not art.visible_body(Rect2(0,0,64,16),Vector2(0,0)).has_area(),"Thin platform must not gain body")
+	expect(art.visible_body(Rect2(0,0,64,48),Vector2(32,24))==Rect2(0,16,64,32),"Terrain body must start below surface")
+	expect(not art.visible_body(Rect2(0,0,64,48),Vector2(2000,2000)).has_area(),"Offscreen body must be culled")
+	var clipped: Rect2 = Rect2(130,70,12,14)
+	var src: Rect2 = art.source_rect(built,Vector2(128,64),clipped)
+	expect(src==Rect2(built.position+Vector2(2,6),Vector2(12,14)) and built.encloses(src),"Clipped material source")
+	for r in w.ground_rects:
+		var visible: Rect2 = art.visible_body(r,r.get_center())
+		if visible.has_area():
+			expect(r.encloses(visible) and visible.position.y>=r.position.y+16.0,"Ground art outside collider")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1145,6 +1171,7 @@ func run() -> void:
 		test_forest_combat(w)
 		test_scenery(w)
 		test_backdrop(w)
+		test_ground_art(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)
 		test_machines(w)
