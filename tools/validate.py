@@ -239,7 +239,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.18.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.19.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -419,7 +419,7 @@ print('PASS: six pairs of parallax layers, 30 architecture cells, 90 supported d
 
 # Rail-constrained physical puzzles: authored support, clearance and persistent latch.
 puzzles = [(i,d,p) for i,d in enumerate(levels,1) for p in d.get("puzzles",[])]
-assert [i for i,_,_ in puzzles] == [1,8,8]
+assert [i for i,_,_ in puzzles] == [1,8,8,27]
 assert {p["mode"] for _,_,p in puzzles} == {"push","pull"}
 def rect_overlap(a,b):
     return a[0]<b[0]+b[2] and a[0]+a[2]>b[0] and a[1]<b[1]+b[3] and a[1]+a[3]>b[1]
@@ -429,15 +429,19 @@ for i,d,p in puzzles:
     assert any(g[0]<=lo-.75 and g[0]+g[2]>=hi+.75 and g[1]==y and g[3]>1 for g in d["ground"])
     swept=[lo-.75,y-1.5,hi-lo+1.5,1.5]
     assert not any(rect_overlap(swept,g) for g in d["ground"]+d.get("hazards",[])+d.get("pulse",[]))
-    door=p["door"]
-    assert hi+.75<door[0]<d["goal"][0] and door[1]==0 and door[1]+door[3]==y
+    if "door" in p:
+        door=p["door"]
+        assert hi+.75<door[0]<d["goal"][0] and door[1]==0 and door[1]+door[3]==y
+    else:
+        assert p.get("required") is False
+        assert any(b.get("requires_plate")==d["puzzles"].index(p) for b in d.get("suspended_bridges",[]))
     assert all(not rect_overlap(swept,[e[2],e[1]-1.5,e[3]-e[2]+0.01,1.5]) for e in d["enemies"])
 assert 'puzzles.setup(self)' in world_src and 'puzzles.snapshot()' in world_src and 'puzzles.restore(snapshot.get("puzzles",[]))' in world_src
 assert 'and puzzles.all_solved()' in world_src
 assert 'p.bounce()' not in (ROOT/'scripts/enemy.gd').read_text(encoding='utf-8')
 assert 'var stomp:' not in boss_src and 'p.bounce()' not in boss_src
 assert 'func test_scenery(w) -> void:' in smoke and 'test_puzzles(w)' in smoke
-print('PASS: three authored weight puzzles, unobstructed rails, solid support, checkpoint integration, no stomp damage, corrected smoke test signature; engine test pending.')
+print('PASS: four authored weight puzzles, unobstructed rails, solid support, checkpoint integration, no stomp damage, corrected smoke test signature; engine test pending.')
 
 # Environmental machinery: two non-combat stages, clear cart route and relay coverage.
 machine_stages = [i for i,d in enumerate(levels,1) if d.get("machines")]
@@ -466,7 +470,7 @@ print("PASS: two non-combat stages, clear overhead cart route, barricade/elevato
 
 # Transformable terrain.
 assert [i for i,d in enumerate(levels,1) if d.get("tree_bridges")]==[3]
-assert [i for i,d in enumerate(levels,1) if d.get("collapse_fragile")]==[11]
+assert [i for i,d in enumerate(levels,1) if d.get("collapse_fragile")]==[11,27]
 d=levels[2]
 for t in d["tree_bridges"]:
     x,y=t["root"]; length=t["length"]; end=x+length
@@ -511,7 +515,7 @@ assert "not world.is_water(breathing_point)" in hero
 print("PASS: three hydraulic puzzles, supported recovery valves, basin geometry, escape margins, water and checkpoint integration; engine test pending.")
 
 # Suspended platforms: safe vertical sweep, reachable release handles and alternate traversal.
-assert [i for i,d in enumerate(levels,1) if d.get("suspended_bridges")]==[13]
+assert [i for i,d in enumerate(levels,1) if d.get("suspended_bridges")]==[13,27]
 d=levels[12]
 assert not d["enemies"] and len(d["moving"])==1 and len(d["anchors"])==4
 assert [len(b["locks"]) for b in d["suspended_bridges"]]==[1,2]
@@ -560,3 +564,31 @@ assert 'breaches.restore(snapshot.get("breaches",[]))' in world_src
 assert "and breaches.all_open()" in world_src and "test_breaches(w)" in smoke
 assert "puzzle_cannon_step(p)" in enemy_src and "world.breaches.has_cannon(enemy_id)" in enemy_src
 print("PASS: two enemy-assisted barricades, grounded cannons, clear shot paths, bait regions, objective and checkpoint integration; engine test pending.")
+
+# Optional route choice: pressure plate drives a suspension winch in the caldera.
+d=levels[26]
+assert not d["enemies"] and d["collapse_fragile"] and len(d["fragile"])==9
+assert len(d["puzzles"])==1 and d["puzzles"][0]["required"] is False
+b=d["suspended_bridges"][0]; x,y,w,h=b["deck"]; landing=b["landing_y"]
+assert b["requires_plate"]==0 and not b["locks"]
+assert not any(rect_overlap([x,y,w,landing-y+h],g) for g in d["ground"]+d["fragile"]+d["lava"])
+assert all((g[1]-landing-h)*16>=24 for g in d["fragile"] if 39<=g[0]<52)
+assert all(support(p,d["ground"]) for p in d["checkpoints"])
+def route_with_surfaces(surfaces):
+    def has(g,p): return g[0]<=p[0]<=g[0]+g[2] and g[1]==p[1]
+    def reachable(a,b):
+        dy=(b[1]-a[1])*16
+        disc=258**2+2*540*dy
+        gap=max(0,b[0]-a[0]-a[2],a[0]-b[0]-b[2])*16
+        return disc>=0 and gap<=115*(258+math.sqrt(disc))/540+6
+    seen={i for i,g in enumerate(surfaces) if has(g,d["spawn"])}
+    while True:
+        new=seen|{j for i in seen for j,g in enumerate(surfaces) if reachable(surfaces[i],g)}
+        if new==seen: break
+        seen=new
+    return all(any(has(surfaces[i],p) for i in seen) for p in [d["goal"]]+d["checkpoints"])
+assert route_with_surfaces(d["ground"]+d["fragile"])
+assert route_with_surfaces(d["ground"]+[g for g in d["fragile"] if not 39<=g[0]<52]+[[x,landing,w,h]])
+assert 'world.puzzles.is_solved(int(bridge["requires_plate"]))' in suspension_src
+assert "test_linked_bridge(w)" in smoke
+print("PASS: optional counterweight, linked bridge, nine collapsing platforms, two approximate routes, checkpoint synchronization; runtime pending.")

@@ -225,7 +225,10 @@ func test_puzzles(w) -> void:
 	if w.puzzles.items.is_empty():
 		return
 	var original: Dictionary = w.snapshot.duplicate(true)
-	expect(not w.puzzles.all_solved(),"Puzzle must begin unsolved")
+	var required: bool = false
+	for item in w.puzzles.items:
+		required = required or bool(item["required"])
+	expect(w.puzzles.all_solved()!=required,"Initial required puzzle state")
 	for i in range(w.puzzles.items.size()):
 		var item: Dictionary = w.puzzles.items[i]
 		var plate: Vector2 = item["plate"]
@@ -233,7 +236,7 @@ func test_puzzles(w) -> void:
 		expect(item["solved"] and is_equal_approx(item["body"].position.x,plate.x),"Pressure plate did not latch")
 	expect(w.puzzles.all_solved(),"Puzzle did not finish")
 	w.restore_checkpoint()
-	expect(not w.puzzles.all_solved(),"Checkpoint did not restore unsolved weights")
+	expect(w.puzzles.all_solved()!=required and w.puzzles.solved_count()==0,"Checkpoint did not restore unsolved weights")
 	for i in range(w.puzzles.items.size()):
 		var item: Dictionary = w.puzzles.items[i]
 		var plate: Vector2 = item["plate"]
@@ -365,7 +368,7 @@ func test_waterworks(w) -> void:
 
 func test_suspension(w) -> void:
 	var system = w.suspension
-	if system.bridges.is_empty():
+	if system.bridges.is_empty() or int(system.bridges[0]["requires_plate"])>=0:
 		return
 	expect(w.enemy_nodes.is_empty() and system.bridges.size()==2,"Suspension stage configuration")
 	var original: Dictionary = w.snapshot.duplicate(true)
@@ -436,6 +439,35 @@ func test_breaches(w) -> void:
 	w.restore_checkpoint()
 	expect(not a["broken"] and not b["broken"] and system.active(source_a),"Initial breach state not restored")
 
+func test_linked_bridge(w) -> void:
+	var system = w.suspension
+	if system.bridges.is_empty() or int(system.bridges[0]["requires_plate"])<0:
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var bridge: Dictionary = system.bridges[0]
+	var weight: Dictionary = w.puzzles.items[0]
+	var plate: Vector2 = weight["plate"]
+	var deck: Rect2 = bridge["deck"]
+	expect(w.puzzles.all_solved() and not w.puzzles.is_solved(0),"Optional plate blocked stage exit")
+	system.advance(0,2.0)
+	expect(bridge["phase"]=="held" and is_equal_approx(float(bridge["y"]),deck.position.y),"Bridge lowered without plate")
+	expect(not system.release_lock(0,0,1),"Automatic winch accepted nonexistent manual lock")
+	w.puzzles.move_weight(0,plate.x)
+	expect(w.puzzles.is_solved(0) and w.puzzles.all_solved(),"Optional plate not latched")
+	system.advance(0,0.3)
+	expect(bridge["phase"]=="lowering" and float(bridge["y"])>deck.position.y,"Pressure plate failed to energize bridge")
+	w.capture_checkpoint()
+	var saved_y: float = bridge["y"]
+	system.advance(0,2.0)
+	expect(bridge["phase"]=="landed","Powered bridge did not land")
+	w.restore_checkpoint()
+	expect(w.puzzles.is_solved(0) and bridge["phase"]=="lowering" and is_equal_approx(float(bridge["y"]),saved_y),"Linked checkpoint lost synchronization")
+	system.advance(0,2.0)
+	expect(bridge["phase"]=="landed","Restored winch did not finish")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(not w.puzzles.is_solved(0) and bridge["phase"]=="held" and w.puzzles.all_solved(),"Optional mechanism rollback failed")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -482,6 +514,7 @@ func run() -> void:
 		test_environment(w)
 		test_waterworks(w)
 		test_suspension(w)
+		test_linked_bridge(w)
 		test_breaches(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():

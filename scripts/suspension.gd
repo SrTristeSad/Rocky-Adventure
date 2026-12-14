@@ -30,16 +30,17 @@ func setup(owner_world) -> void:
 		world.add_child(body)
 		var locks: Array[Vector2] = []
 		var released: Array[bool] = []
-		for at in cfg["locks"]:
+		for at in cfg.get("locks",[]):
 			locks.append(world.point(at))
 			released.append(false)
 		bridges.append({"body":body,"deck":deck,"landing":float(cfg["landing_y"])*16.0,
 			"locks":locks,"released":released,"label":str(cfg["label"]),
+			"requires_plate":int(cfg.get("requires_plate",-1)),
 			"phase":"held","last_swing":-1,"y":deck.position.y})
 
 func release_lock(index: int, lock: int, swing: int) -> bool:
 	var bridge: Dictionary = bridges[index]
-	if bridge["phase"]!="held" or bridge["released"][lock] or int(bridge["last_swing"])==swing:
+	if bridge["phase"]!="held" or lock<0 or lock>=bridge["released"].size() or bridge["released"][lock] or int(bridge["last_swing"])==swing:
 		return false
 	bridge["last_swing"] = swing
 	bridge["released"][lock] = true
@@ -60,6 +61,13 @@ func place(bridge: Dictionary, y: float) -> void:
 
 func advance(index: int, delta: float) -> void:
 	var bridge: Dictionary = bridges[index]
+	# The plate is latched by the weight system. No direct UI shortcut.
+	if bridge["phase"]=="held" and int(bridge["requires_plate"])>=0:
+		if world.puzzles.is_solved(int(bridge["requires_plate"])):
+			bridge["phase"] = "lowering"
+			var deck: Rect2 = bridge["deck"]
+			world.add_fx("spark",deck.position-Vector2(0,8))
+			world.announce("Guincho energizado! Ponte descendo.")
 	if bridge["phase"]!="lowering":
 		return
 	place(bridge,move_toward(float(bridge["y"]),float(bridge["landing"]),LOWER_SPEED*delta))
@@ -116,6 +124,11 @@ func hint() -> String:
 				return "A ponte está descendo..."
 		if bridge["phase"]!="held":
 			continue
+		var plate_index: int = int(bridge["requires_plate"])
+		if plate_index>=0 and plate_index<world.puzzles.items.size():
+			var plate: Vector2 = world.puzzles.items[plate_index]["plate"]
+			if absf(p.x-plate.x)<130.0 and absf(p.y-plate.y)<96.0:
+				return "A placa alimenta a ponte. Ou siga pelas pedras."
 		for i in range(bridge["locks"].size()):
 			var at: Vector2 = bridge["locks"][i]
 			if not bridge["released"][i] and p.distance_to(at)<100.0:
@@ -162,6 +175,24 @@ func draw() -> void:
 			else:
 				world.draw_line(pulley,pulley+Vector2(3,10),METAL,2.0)
 			draw_lock(lock_at,released,str(bridge["label"])+str(j+1))
+		var plate_index: int = int(bridge["requires_plate"])
+		if plate_index>=0 and plate_index<world.puzzles.items.size():
+			var plate: Vector2 = world.puzzles.items[plate_index]["plate"]
+			var powered: bool = world.puzzles.is_solved(plate_index)
+			var cable_color: Color = GREEN if powered else GOLD.darkened(0.35)
+			var motor := Vector2(deck.position.x,upper_y)
+			var elbow := Vector2(plate.x,upper_y)
+			world.draw_polyline(PackedVector2Array([plate-Vector2(0,5),elbow,motor]),STEEL,5.0)
+			world.draw_polyline(PackedVector2Array([plate-Vector2(0,5),elbow,motor]),cable_color,2.0)
+			world.draw_rect(Rect2(motor-Vector2(11,8),Vector2(22,16)),STEEL)
+			world.draw_rect(Rect2(motor-Vector2(8,5),Vector2(16,10)),METAL)
+			var wheel_angle: float = world.clock*5.0 if phase=="lowering" else 0.0
+			var spoke := Vector2(cos(wheel_angle),sin(wheel_angle))*5.0
+			world.draw_line(motor-spoke,motor+spoke,cable_color,3.0)
+			for fraction in [0.12,0.88]:
+				var xx: float = deck.position.x+deck.size.x*float(fraction)
+				world.draw_line(Vector2(xx,upper_y),Vector2(xx,at.y),cable_color,2.0)
+			world.draw_circle(motor-Vector2(0,12),3.0,cable_color)
 		world.draw_rect(Rect2(at,deck.size),STEEL)
 		world.draw_rect(Rect2(at+Vector2(0,1),Vector2(deck.size.x,3)),tint)
 		for k in range(int(deck.size.x/16.0)):

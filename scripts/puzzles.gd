@@ -14,7 +14,11 @@ func setup(owner_world) -> void:
 	for data in world.data.get("puzzles",[]):
 		var start: Vector2 = world.point(data["weight"])
 		var plate: Vector2 = world.point(data["plate"])
-		var door: Rect2 = world.area(data["door"])
+		var door := Rect2()
+		var gate: StaticBody2D = null
+		if data.has("door"):
+			door = world.area(data["door"])
+			gate = world.body_for(door)
 		var body := AnimatableBody2D.new()
 		body.sync_to_physics = false
 		body.collision_layer = 8
@@ -26,17 +30,19 @@ func setup(owner_world) -> void:
 		collider.shape = shape
 		body.add_child(collider)
 		world.add_child(body)
-		var gate: StaticBody2D = world.body_for(door)
 		items.append({"body":body,"gate":gate,"door":door,"start":start,
 			"plate":plate,"left":float(data["rail"][0])*16.0,
 			"right":float(data["rail"][1])*16.0,"mode":str(data["mode"]),
-			"solved":false,"last_swing":-1})
+			"required":bool(data.get("required",true)),"solved":false,"last_swing":-1})
 
 func all_solved() -> bool:
 	for item in items:
-		if not bool(item["solved"]):
+		if bool(item["required"]) and not bool(item["solved"]):
 			return false
 	return true
+
+func is_solved(index: int) -> bool:
+	return index>=0 and index<items.size() and bool(items[index]["solved"])
 
 func solved_count() -> int:
 	var count: int = 0
@@ -47,8 +53,10 @@ func solved_count() -> int:
 
 func set_solved(item: Dictionary, value: bool) -> void:
 	item["solved"] = value
-	var col: CollisionShape2D = item["gate"].get_child(0)
-	col.set_deferred("disabled",value)
+	var gate: StaticBody2D = item["gate"]
+	if is_instance_valid(gate):
+		var col: CollisionShape2D = gate.get_child(0)
+		col.set_deferred("disabled",value)
 
 func move_weight(index: int, target_x: float) -> void:
 	var item: Dictionary = items[index]
@@ -61,7 +69,7 @@ func move_weight(index: int, target_x: float) -> void:
 		body.position.x = plate.x
 		set_solved(item,true)
 		world.add_fx("spark",plate-Vector2(0,8))
-		world.announce("Contrapeso ativado! Passagem aberta.")
+		world.announce("Contrapeso ativado! Mecanismo ligado." if not is_instance_valid(item["gate"]) else "Contrapeso ativado! Passagem aberta.")
 		world.update_gate()
 
 func step(delta: float) -> void:
@@ -118,6 +126,8 @@ func hint() -> String:
 	return ""
 
 func draw() -> void:
+	if world.in_bonus:
+		return
 	for item in items:
 		var body: AnimatableBody2D = item["body"]
 		var feet: Vector2 = body.position+Vector2(0,HALF)
@@ -128,7 +138,7 @@ func draw() -> void:
 		world.draw_rect(Rect2(plate-Vector2(11,6),Vector2(22,3)),Color("293943"))
 		world.draw_texture_rect_region(Art.tex("rocky/Objects/crate.png"),Rect2(feet-Vector2(HALF,HALF*2.0),Vector2(HALF*2.0,HALF*2.0)),Rect2(0,0,32,32))
 		world.draw_rect(Rect2(feet-Vector2(8,15),Vector2(16,5)),tint)
-		if not item["solved"]:
+		if is_instance_valid(item["gate"]) and not item["solved"]:
 			var door: Rect2 = item["door"]
 			world.draw_rect(door,Color("263744"))
 			for y in range(int(door.size.y/16.0)):

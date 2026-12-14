@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.18
+# Rocky Adventure — protótipo 0.19
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -56,7 +56,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 
 ### Região 6 — Fortaleza Vulcânica
 - 6-1: **Rios de Lava** — Use as ilhas e as plataformas sobre os rios de lava.
-- 6-2: **Caldeira Desmoronando** — As pontes cedem; não fique parado sobre elas.
+- 6-2: **Caldeira Desmoronando** — Atravesse as estruturas que desabam ou use o contrapeso para energizar uma ponte alternativa.
 - 6-3: **Torres da Fortaleza** — Suba as torres e desative os três mecanismos.
 - 6-4: **Última Linha de Defesa** — Elimine a defesa final para entrar na forja.
 - 6-5: **Forja do Guardião** — Derrote o guardião e recupere o Núcleo de Energia.
@@ -208,3 +208,9 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Mantidos os três interruptores, as plataformas, o checkpoint, os cristais e a sala secreta. A saída exige as duas barricadas e os três interruptores. O último espinho foi removido para liberar a área do segundo enigma. Checkpoints restauram as barricadas e reativam apenas canhões ainda necessários.
 - `breach_walls` contém `rect` ([x,y,w,h] em tiles), `cannon` (índice em `enemies`), `bait` ([x_min,x_max] em tiles) e `label`. Projéteis guardam `source_id`; a primeira colisão do raio decide se a parede recebe o impacto, evitando atravessar terreno. A destruição usa efeitos visuais, não simulação de destroços.
 - Checagens geométricas em JavaScript: sustentação, faixas de atração, percurso da bala e compatibilidade com os objetivos. Smoke test de colisão real e restauração acrescentado, mas ainda não executado no Godot.
+
+## Mudanças 0.19 — mecanismos combinados e escolha de rota
+
+- 6-2: fase sem inimigos, com nove plataformas que desmoronam sob o peso do robô e três abismos de lava. Um contrapeso na margem do segundo abismo energiza um guincho; a ponte suspensa desce e cria uma rota superior estável. A rota inferior permanece disponível, mesmo sem acionar o contrapeso. O segundo checkpoint foi adicionado após essa travessia.
+- O campo opcional `required:false` permite que placas forneçam vantagens ou caminhos sem bloquear a saída. Uma placa pode não ter `door`; `requires_plate` nas pontes referencia o índice em `puzzles`. As posições, a placa e o movimento do guincho usam os snapshots existentes. Os enigmas obrigatórios das fases anteriores permanecem obrigatórios.
+- Mantidos os cristais, moedas, sala secreta, terreno e lava. Checagem geométrica dos dois percursos realizada; smoke test de interação e restauração adicionado. Ainda falta executar no Godot e verificar o ritmo dos saltos sobre plataformas que cedem.
