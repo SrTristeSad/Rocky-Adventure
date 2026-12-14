@@ -235,7 +235,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.15.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.16.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -478,3 +478,30 @@ assert not any(rect_overlap(a,b) for a in d["fragile"] for b in d["ground"])
 assert 'tree_bridges.restore(snapshot.get("trees",[]))' in world_src
 assert "test_environment(w)" in smoke
 print("PASS: tree bridge geometry, ten irreversible ice spans, checkpoint integration; runtime pending.")
+
+# Hydraulic puzzles: all banks and bottom recovery controls must be reachable
+# and the drained middle basin must have an exit barrier on its far bank.
+assert [i for i,d in enumerate(levels,1) if d.get("waterworks")]==[17]
+d=levels[16]
+assert not d["enemies"] and len(d["waterworks"])==3
+assert [c["mode"] for c in d["waterworks"]]==["fill","cycle","fill"]
+assert [c["pool"] for c in d["waterworks"]]==[0,1,2]
+for c in d["waterworks"]:
+    x,y,w,h=d["water"][c["pool"]]
+    assert support(c["bank"],d["ground"]) and support(c["bottom"],d["ground"])
+    assert c["bank"][0]<x<c["bottom"][0]<x+w and c["bank"][1]==y and c["bottom"][1]==y+h
+    assert any(g[0]==x and g[1]==y+h and g[2]==w for g in d["ground"])
+    assert any(g[0]+g[2]==x and g[1]==y for g in d["ground"])
+    assert any(g[0]==x+w and g[1]==y for g in d["ground"])
+    assert h*16>258**2/(2*540)
+    assert h*16/48+w*16/92+h*16/85<12
+    if c["mode"]=="cycle":
+        assert c["barrier"]==[x+w,0,1,y]
+        assert not any(rect_overlap(c["barrier"],g) for g in d["ground"])
+water_src=(ROOT/"scripts/waterworks.gd").read_text(encoding="utf-8")
+assert "world.water_rects[int(basin" in water_src and "move_toward(float(basin" in water_src
+assert 'waterworks.restore(snapshot.get("waterworks",[]))' in world_src
+assert "waterworks.step(delta)" in world_src and "waterworks.draw()" in world_src
+assert "and waterworks.all_done()" in world_src and "test_waterworks(w)" in smoke
+assert "not world.is_water(breathing_point)" in hero
+print("PASS: three hydraulic puzzles, supported recovery valves, basin geometry, escape margins, water and checkpoint integration; engine test pending.")

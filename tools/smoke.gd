@@ -320,6 +320,49 @@ func test_environment(w) -> void:
 			if platform.permanent_collapse:
 				expect(not platform.broken and platform.crack==0.0,"Ice reset failed")
 
+func test_waterworks(w) -> void:
+	var system = w.waterworks
+	if system.basins.is_empty():
+		return
+	expect(w.enemy_nodes.is_empty() and system.basins.size()==3,"Reservoir stage configuration")
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var first: Dictionary = system.basins[0]
+	var middle: Dictionary = system.basins[1]
+	var last: Dictionary = system.basins[2]
+	var pool: Rect2 = first["original"]
+	var probe: Vector2 = pool.get_center()
+	expect(not w.is_water(probe) and not system.all_done(),"Empty basin began wet")
+	system.activate_bank(0)
+	system.advance(0,1.0)
+	expect(first["phase"]=="filling" and not w.is_water(probe),"Fill jumped to full")
+	system.advance(0,3.0)
+	expect(first["phase"]=="done" and w.is_water(probe) and is_equal_approx(w.surface_y(probe),pool.position.y),"Swimming volume did not fill")
+	var center: Vector2 = middle["original"].get_center()
+	expect(w.is_water(center),"Middle reservoir must begin full")
+	system.activate_bottom(1)
+	expect(middle["phase"]=="idle","Dry pump worked underwater")
+	system.activate_bank(1)
+	system.advance(1,1.0)
+	expect(middle["phase"]=="draining","Drain skipped animation")
+	w.capture_checkpoint()
+	system.advance(1,3.0)
+	expect(middle["phase"]=="drained" and not w.is_water(center),"Drain left swimming volume")
+	w.restore_checkpoint()
+	expect(middle["phase"]=="draining" and first["phase"]=="done","Partial water state lost at checkpoint")
+	system.advance(1,3.0)
+	system.activate_bottom(1)
+	system.advance(1,3.0)
+	expect(middle["phase"]=="done" and w.is_water(center),"Dry pump failed to refill")
+	system.activate_bottom(2)
+	system.advance(2,3.0)
+	expect(last["phase"]=="done" and system.all_done(),"Emergency valve failed or exit blocked")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	expect(system.all_done(),"Completed reservoirs lost at checkpoint")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(not system.all_done() and not w.is_water(probe) and w.is_water(center),"Initial water state not restored")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -364,6 +407,7 @@ func run() -> void:
 		test_puzzles(w)
 		test_machines(w)
 		test_environment(w)
+		test_waterworks(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)

@@ -3,3 +3,5 @@ v0.13: verificacao estatica dos tres trilhos e portoes, remocao de stomp e integ
 v0.14: checagem estatica em JavaScript dos dois mapas alterados, geometria do carrinho suspenso, barreira, elevatoria e circuitos. Smoke test e validador Python ampliados, ainda nao executados nesta versao. Godot indisponivel neste ambiente.
 
 v0.15: verificacao estatica JavaScript da geometria, sobreposicao das margens, folga da queda, acesso aproximado a saida, checkpoints e cristais. Validador Python e smoke test ampliados, ainda nao executados. Godot indisponivel.
+
+v0.16: verificacao estatica JavaScript das tres lagoas, margens, controles de fundo, barreira central, profundidade e tempo de travessia aproximado; mapa, moedas, cristais e checkpoints preservados. Validador Python e smoke test ampliados, sem execucao do motor nesta versao.

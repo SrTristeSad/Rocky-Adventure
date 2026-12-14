@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.15
+# Rocky Adventure — protótipo 0.16
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -42,7 +42,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 
 ### Região 4 — Costa Submersa
 - 4-1: **Ruínas Submersas** — A chave está no fundo. Desvie dos tubarões e volte à superfície para respirar.
-- 4-2: **Ilhas da Maré** — Cruze três lagoas e suba nas ilhas para respirar.
+- 4-2: **Ilhas da Maré** — Controle as três comportas, esvazie a lagoa central e acione a bomba do fundo. Não há inimigos.
 - 4-3: **Gruta do Mergulho** — Busque a chave; bolhas verdes repõem oxigênio.
 - 4-4: **Canais do Relógio** — Atravesse os canais antes de acabar o tempo.
 - 4-5: **Santuário da Corrente** — Acione três botões nas ruínas para abrir o selo.
@@ -188,3 +188,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - 3-1: fase sem inimigos. Dez trechos de gelo racham ao sustentar o robô, perdem colisão e desabam visualmente. Não reaparecem na tentativa; o reinício ou checkpoint recupera as estruturas. As outras fases preservam seu comportamento original.
 - `tree_bridges` define `root` e `length` em tiles; `collapse_fragile` ativa o gelo permanente. Checkpoints preservam árvores já caídas. A campanha e o formato do save não mudam.
 - Geometria e rotas aproximadas verificadas; validador e smoke test atualizados, ainda não executados no motor.
+
+## Mudanças 0.16 — comportas e reservatórios
+
+- 4-2: fase sem inimigos. Primeira e terceira lagoas começam vazias; a válvula do banco ou a válvula de emergência no fundo inicia o enchimento. A segunda começa cheia. É preciso esvaziá-la, ativar a bomba no fundo e aguardar a água subir; ao estabilizar, a barreira da margem oposta abre.
+- Nível de água animado a 48 pixels/s, ligado ao mesmo volume usado pela natação. Válvulas, tubulações, medidores de nível e fluxo visível acompanham as transições. A saída exige os três reservatórios concluídos. Os três cristais, moedas e checkpoints originais são mantidos. A cabeça acima da superfície agora recupera oxigênio mesmo com os pés submersos.
+- `waterworks` usa `pool` (índice do retângulo `water`), `mode` (`fill` ou `cycle`), `bank`, `bottom` e, no ciclo central, `barrier`. O retângulo original define o nível máximo. Estados e nível parcial são armazenados nos checkpoints. Sem simulação geral de fluidos; os níveis seguem volumes definidos no mapa.
+- Geometria e margens aproximadas de natação verificadas estaticamente; smoke test e validador ampliados. Execução no Godot pendente.

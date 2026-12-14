@@ -157,7 +157,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		coyote = maxf(0.0, coyote - delta)
 	if submerged:
-		air = minf(12.0,air+delta*9.0) if world.has_air(position-Vector2(0,12)) else maxf(0.0, air - delta)
+		var breathing_point: Vector2 = position-Vector2(0,12)
+		var can_breathe: bool = not world.is_water(breathing_point) or world.has_air(breathing_point)
+		air = minf(12.0,air+delta*9.0) if can_breathe else maxf(0.0, air - delta)
 		var vertical: float = Input.get_axis("up", "down")
 		if Input.is_action_pressed("jump"):
 			vertical = -1.0

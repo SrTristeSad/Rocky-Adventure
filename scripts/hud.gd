@@ -54,6 +54,8 @@ func _draw() -> void:
 		extra = "GUARDAS %d/%d" % [w.defeated.size(),w.data.get("enemies",[]).size()]
 	elif w.data["theme"] == "water":
 		extra = "AR %02d" % ceili(p.air)
+		if not w.waterworks.basins.is_empty():
+			extra += "  ÁGUA %d/%d" % [w.waterworks.done_count(),w.waterworks.basins.size()]
 	elif w.data.has("key"):
 		extra = "CHAVE OK" if w.has_key else "CHAVE ?"
 	elif w.data.has("boss"):
@@ -116,6 +118,8 @@ func _draw() -> void:
 		puzzle_message = w.machines.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.tree_bridges.hint()
+	if puzzle_message.is_empty():
+		puzzle_message = w.waterworks.hint()
 	if game.state == "play" and not puzzle_message.is_empty() and age >= 7.0:
 		var pw: float = ThemeDB.fallback_font.get_string_size(puzzle_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-pw)*0.5-6,247,pw+12,23),Color(0.07,0.13,0.18,0.96))

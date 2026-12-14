@@ -12,9 +12,11 @@ const Scenery = preload("res://scripts/scenery.gd")
 const Puzzles = preload("res://scripts/puzzles.gd")
 const Machines = preload("res://scripts/machines.gd")
 const TreeBridges = preload("res://scripts/tree_bridges.gd")
+const Waterworks = preload("res://scripts/waterworks.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
+var waterworks = Waterworks.new()
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -152,6 +154,7 @@ func _ready() -> void:
 	puzzles.setup(self)
 	machines.setup(self)
 	tree_bridges.setup(self)
+	waterworks.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -275,7 +278,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
@@ -397,7 +400,7 @@ func burst(at: Vector2, tint: Color) -> void:
 func update_gate() -> void:
 	if gate_open or not data.has("gate"):
 		return
-	var should_open: bool = puzzles.all_solved() and machines.all_done()
+	var should_open: bool = puzzles.all_solved() and machines.all_done() and waterworks.all_done()
 	if data.has("key"):
 		should_open = should_open and has_key
 	if data.has("boss"):
@@ -458,6 +461,7 @@ func restore_checkpoint() -> void:
 			platform.reset_platform()
 	machines.restore(snapshot.get("machines",{}))
 	tree_bridges.restore(snapshot.get("trees",[]))
+	waterworks.restore(snapshot.get("waterworks",[]))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -486,6 +490,7 @@ func _physics_process(delta: float) -> void:
 	puzzles.step(delta)
 	machines.step(delta)
 	tree_bridges.step(delta)
+	waterworks.step(delta)
 	var p: Vector2 = hero.position
 	if stage_events.update(delta):
 		return
@@ -567,7 +572,7 @@ func _physics_process(delta: float) -> void:
 			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])
 			update_gate()
 	var goal: Vector2 = point(data["goal"])
-	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved() and machines.all_done():
+	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved() and machines.all_done() and waterworks.all_done():
 		won = true
 		hero.frozen = true
 		finished.emit()
@@ -689,13 +694,21 @@ func _draw() -> void:
 				var brick: Vector2 = bonus_origin+Vector2(col*32+(row%2)*16,row*32)
 				draw_rect(Rect2(brick,Vector2(30,30)),Color(0.04,0.08,0.12,0.13),false,1.0)
 	for r in water_rects:
+		if not r.has_area():
+			continue
 		if in_bonus:
 			draw_rect(r,Color("247eaf"))
-			draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
+			if r.size.y>9.0:
+				draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
 		else:
 			scenery.draw_water(self,r,camera_pos,clock)
-		for i in range(int(r.size.x/32.0)):
-			draw_frame("rocky/Deco/water_a_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*6.0)%8)
+		if r.size.y>=32.0:
+			for i in range(int(r.size.x/32.0)):
+				draw_frame("rocky/Deco/water_a_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*6.0)%8)
+		else:
+			draw_rect(Rect2(r.position,Vector2(r.size.x,minf(r.size.y,2.0))),Color("8cdeee"))
+		if r.size.y<6.0:
+			continue
 		for i in range(int(r.size.x/24.0)):
 			var bx: float = r.position.x+i*24+10
 			var by: float = r.position.y+fposmod(i*37.0-clock*12.0,r.size.y)
@@ -780,6 +793,7 @@ func _draw() -> void:
 	puzzles.draw()
 	machines.draw()
 	tree_bridges.draw()
+	waterworks.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)
