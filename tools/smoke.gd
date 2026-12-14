@@ -52,6 +52,45 @@ func test_guardian(w, stage: int) -> void:
 	expect(is_instance_valid(w.boss_node) and not w.boss_beaten and not w.gate_open,"Checkpoint did not restore guardian")
 	expect(w.boss_node.hp == w.boss_node.max_hp,"Checkpoint did not restore HP")
 
+func test_bonus(w, stage: int) -> void:
+	var bot = w.hero
+	var original_position: Vector2 = w.point(w.data["spawn"])
+	var initial_coins: int = w.coins
+	var original_gate: bool = w.gate_open
+	var reward: int = int(w.bonus["reward"])
+	expect(not w.bonus_unlocked and not w.treasure_claimed and not w.in_bonus,"Secret initial state: %d" % stage)
+	w.travel_bonus(true)
+	expect(not w.in_bonus,"Unrevealed passage admitted hero")
+	w.reveal_bonus()
+	bot.hp = 2
+	bot.air = 5.0
+	w.travel_bonus(true)
+	expect(w.in_bonus and bot.position == w.bonus_point(w.bonus["spawn"]),"Secret entry failed")
+	expect(bot.hp == 2 and is_equal_approx(bot.air,5.0),"Entry changed HP/air")
+	expect(bot.camera.limit_left == int(w.bonus_origin.x),"Bonus camera bounds")
+	w.claim_treasure()
+	w.claim_treasure()
+	expect(w.coins == initial_coins+reward and w.treasure_claimed,"Duplicate reward or missing treasure")
+	w.travel_bonus(false)
+	expect(not w.in_bonus and bot.position == w.point(w.bonus["entry"]),"Secret return failed")
+	expect(bot.hp == 2 and is_equal_approx(bot.air,5.0),"Return changed HP/air")
+	expect(bot.camera.limit_left == 0 and w.gate_open == original_gate,"Return changed camera/gate")
+	w.travel_bonus(true)
+	w.restore_checkpoint()
+	expect(not w.in_bonus and not w.treasure_claimed and not w.bonus_unlocked,"Secret checkpoint rollback")
+	expect(w.coins == initial_coins and bot.position == original_position,"Bonus rollback lost position/coins")
+	w.reveal_bonus()
+	w.travel_bonus(true)
+	w.claim_treasure()
+	w.travel_bonus(false)
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	expect(w.treasure_claimed and w.bonus_unlocked and w.coins == initial_coins+reward,"Captured secret state not preserved")
+	w.travel_bonus(true)
+	w.claim_treasure()
+	expect(w.coins == initial_coins+reward,"Repeat entry duplicated reward")
+	w.travel_bonus(false)
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	root.add_child(game)
@@ -83,6 +122,8 @@ func run() -> void:
 			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
+		if not w.bonus.is_empty():
+			test_bonus(w,i+1)
 		if i%5 == 4:
 			test_guardian(w,i+1)
 		else:

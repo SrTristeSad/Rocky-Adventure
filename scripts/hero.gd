@@ -175,7 +175,8 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -95.0
 	falling_speed = velocity.y
 	move_and_slide()
-	position.x = clampf(position.x, 7.0, float(world.data["width"]) * 16.0 - 7.0)
+	var bounds: Vector2 = world.stage_bounds()
+	position.x = clampf(position.x,bounds.x+7.0,bounds.y-7.0)
 	if not submerged and is_on_floor():
 		if not was_on_floor and falling_speed > 115.0:
 			world.add_fx("land",position)
@@ -255,7 +256,8 @@ func grapple_step(delta: float) -> void:
 	falling_speed = velocity.y
 	var before: Vector2 = position
 	move_and_slide()
-	position.x = clampf(position.x,7.0,float(world.data["width"])*16.0-7.0)
+	var bounds: Vector2 = world.stage_bounds()
+	position.x = clampf(position.x,bounds.x+7.0,bounds.y-7.0)
 	# Abort instead of dragging the player against a wall or ceiling.
 	if before.distance_to(position) < 0.5 and hook_age > 0.12:
 		end_grapple(false)

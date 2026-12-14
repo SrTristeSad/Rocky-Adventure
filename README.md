@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.7
+# Rocky Adventure — protótipo 0.8
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -10,8 +10,8 @@ Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball an
 ## Controles
 - A/D ou setas: mover; Espaço/Z: pular (segure para alcançar maior altura).
 - W/S ou setas para cima/baixo: nadar. Espaço também faz subir.
-- X/J: atacar com a corrente; C/F: puxar-se até um anel iluminado; R: reiniciar a fase; Esc: pausar.
-- Controle: direcional, A para pular, X para atacar e Y para usar os anéis.
+- X/J: atacar com a corrente; C/F: puxar-se até um anel iluminado; V: entrar/sair de passagem secreta; R: reiniciar a fase; Esc: pausar.
+- Controle: direcional, A para pular, X para atacar, Y para usar os anéis e LB para atravessar passagens secretas.
 - Mapa: Q/E ou LB/RB alternam regiões; setas/WASD movem o robô nos caminhos, Enter/Espaço ou A entra na fase. Clique nas abas ou nos marcadores para navegar.
 
 ## Campanha — 30 fases, um objetivo
@@ -119,3 +119,13 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - O HUD tem nome, barra segmentada de vida e instrução contextual; os finais regionais são marcados como CHEFE no mapa. Todos os guardiões reutilizam os sprites originais; o chefe final passa a usar `fire_big.png` no lugar do urso, que agora protege o primeiro mundo.
 - Save da campanha preservado. Fases anteriormente concluídas não são bloqueadas novamente; para enfrentar os guardiões novos em regiões já concluídas, entre nelas pelo mapa.
 - `tools/validate.py` verifica os seis perfis, limites, arenas, água, sprites, requisitos anteriores e continuidade do terreno. `tools/smoke.gd` ganhou testes de instanciação, transições de ataque, portões e restauração por checkpoint. O teste do motor ainda precisa ser executado em uma instalação Godot 4.3+.
+
+
+## Mudanças 0.8 — esconderijos e exploração opcional
+
+- Doze esconderijos, dois por região, com salas independentes e entradas disfarçadas de tijolos rachados. Ataque a entrada com a corrente e use V (LB no controle) junto dela para entrar; use o mesmo comando junto à porta de saída para retornar ao ponto original.
+- Os baús precisam ser atingidos pela corrente e rendem oito moedas, uma única vez por tentativa. As salas terrestres incluem plataformas em alturas diferentes e espinhos; as duas salas costeiras têm água e bolsas de ar. A entrada não é obrigatória para concluir nenhuma fase.
+- Entrar e sair preserva vida e oxigênio, sem conceder cura gratuita. A perda de uma tentativa restaura o estado do último checkpoint, inclusive entrada, baú e moedas. O tesouro encontrado só é registrado permanentemente ao concluir a fase.
+- O mapa mostra os baús já recuperados e o total de 12 tesouros. O save anterior é compatível; conquistas antigas e os seis guardiões permanecem. Os 90 cristais e as 90 medalhas não mudam.
+- JSON `bonus`: `entry` é a posição no mapa principal; `spawn`, `chest`, `ground`, `hazards`, `water` e `air_pockets` usam coordenadas em tiles relativas a uma sala isolada de 30 tiles de largura. `reward` é o número de moedas do baú. A sala fica fora dos limites de movimento/câmera do percurso principal; as transições trocam esses limites temporariamente.
+- Validação estática adicional: suporte e espaço livre nas entradas, geometria e caminhos aproximados das salas, conservação das fases originais e dimensões dos sprites. O smoke test cobre transições, recompensa única, preservação de vida/ar e rollback/restauração de checkpoints; ainda deve ser executado com Godot.

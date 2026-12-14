@@ -47,9 +47,10 @@ func install_input() -> void:
 	bind_key("restart",[KEY_R])
 	bind_key("attack",[KEY_X,KEY_J])
 	bind_key("grapple",[KEY_C,KEY_F])
+	bind_key("interact",[KEY_V])
 	bind_key("region_prev",[KEY_Q])
 	bind_key("region_next",[KEY_E])
-	for a in ["left","right","up","down","jump","attack","grapple","region_prev","region_next"]:
+	for a in ["left","right","up","down","jump","attack","grapple","interact","region_prev","region_next"]:
 		var e := InputEventJoypadButton.new()
 		match a:
 			"left": e.button_index = JOY_BUTTON_DPAD_LEFT
@@ -59,6 +60,7 @@ func install_input() -> void:
 			"jump": e.button_index = JOY_BUTTON_A
 			"attack": e.button_index = JOY_BUTTON_X
 			"grapple": e.button_index = JOY_BUTTON_Y
+			"interact": e.button_index = JOY_BUTTON_LEFT_SHOULDER
 			"region_prev": e.button_index = JOY_BUTTON_LEFT_SHOULDER
 			"region_next": e.button_index = JOY_BUTTON_RIGHT_SHOULDER
 		InputMap.action_add_event(a,e)
@@ -169,6 +171,13 @@ func map_requirement(index: int) -> String:
 			missing.append("%d-%d" % [int(required/REGION_SIZE)+1,required%REGION_SIZE+1])
 	return "Conclua " + " e ".join(missing) if not missing.is_empty() else ""
 
+func treasures_found() -> int:
+	var count: int = 0
+	for record in records.values():
+		if bool(record.get("treasure",false)):
+			count += 1
+	return count
+
 func next_unfinished() -> int:
 	for i in range(LEVELS):
 		if map_available(i) and not records.has(str(i)):
@@ -254,10 +263,12 @@ func on_finish() -> void:
 	var old: Dictionary = records.get(key,{"gems":0,"coins":0,"time":999999.0})
 	# Challenge medals are optional; older campaign records remain valid.
 	var medals: int = 1 + int(world.gems == 3) + int(world.deaths == 0)
-	records[key] = {"gems":maxi(int(old["gems"]),world.gems),"coins":maxi(int(old["coins"]),world.coins),"time":minf(float(old["time"]),world.elapsed),"medals":maxi(int(old.get("medals",1)),medals)}
+	records[key] = {"gems":maxi(int(old["gems"]),world.gems),"coins":maxi(int(old["coins"]),world.coins),"time":minf(float(old["time"]),world.elapsed),"medals":maxi(int(old.get("medals",1)),medals),"treasure":bool(old.get("treasure",false)) or world.treasure_claimed}
 	save_progress()
 	var text: String = "Cristais: %d/3  |  Moedas: %d\nTempo: %.1f s  |  Quedas: %d" % [world.gems,world.coins,world.elapsed,world.deaths]
 	text += "\nMedalhas: %d/3  ·  Cristais + sem perder tentativa" % medals
+	if not world.bonus.is_empty():
+		text += "\nTesouro secreto: " + ("recuperado" if world.treasure_claimed else "não encontrado nesta tentativa")
 	if current == LEVELS-1:
 		text = "Núcleo de Energia recuperado!\nCampanha: %d/%d fases\n" % [records.size(),LEVELS] + text
 	var title: String = "NÚCLEO RECUPERADO!" if current == LEVELS-1 else ("REGIÃO CONCLUÍDA!" if current%REGION_SIZE == 4 else "FASE CONCLUÍDA!")

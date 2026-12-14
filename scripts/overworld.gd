@@ -203,6 +203,8 @@ func _draw() -> void:
 		if complete:
 			for j in range(clampi(int(game.records[str(index)].get("gems",0)),0,3)):
 				draw_rect(Rect2(p+Vector2(-7+j*6,16),Vector2(4,4)),Color("f4df9b"))
+			if bool(game.records[str(index)].get("treasure",false)):
+				draw_texture_rect_region(Art.tex("rocky/Objects/treasure_chest.png"),Rect2(p+Vector2(-23,-23),Vector2(16,16)),Rect2(96,0,32,32))
 			if int(game.records[str(index)].get("medals",1)) == 3:
 				draw_circle(p+Vector2(13,-13),5.0,Color("ffd77e"))
 				draw_circle(p+Vector2(13,-13),2.0,Color("fff3c0"))
@@ -225,6 +227,7 @@ func _draw() -> void:
 		message = "Bloqueada: " + game.map_requirement(stage)
 	text_at(message,Vector2(12,254),11,Color("c8d9df"))
 	text_at("Q/E regiões   •   Setas caminhos",Vector2(12,265),9,Color("8da9b1"))
+	text_at("Tesouros %02d/12" % game.treasures_found(),Vector2(260,265),9,Color("f4dc9f"))
 	draw_rect(ENTER_RECT,Color("496c65") if game.map_available(stage) else Color("3c4653"))
 	draw_rect(ENTER_RECT,Color("89bfa9") if game.map_available(stage) else Color("657181"),false,1.0)
 	centered("ENTRAR" if game.map_available(stage) else "BLOQUEADO",Vector2(420,255),12,Color("f5e3b9"))

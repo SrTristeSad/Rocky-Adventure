@@ -45,6 +45,14 @@ var time_left: float = -1.0
 var spring_cooldown: float = 0.0
 var anchors: Array[Vector2] = []
 var fx_events: Array = []
+# Optional annexes live beyond the main stage, with independent camera bounds.
+const BONUS_WIDTH: float = 480.0
+var bonus: Dictionary = {}
+var bonus_origin: Vector2 = Vector2.ZERO
+var bonus_unlocked: bool = false
+var treasure_claimed: bool = false
+var in_bonus: bool = false
+var bonus_air: Array[Rect2] = []
 # Original sheet cells: width, height, frames and frames per second.
 const FX: Dictionary = {
 	"step": ["walk_dust",16,16,8,24.0],
@@ -93,6 +101,7 @@ func _ready() -> void:
 		danger_rects.append(area(a))
 	for a in data.get("anchors",[]):
 		anchors.append(point(a))
+	setup_bonus()
 	checkpoint = point(data["spawn"])
 	hero = Hero.new()
 	hero.world = self
@@ -124,6 +133,99 @@ func _ready() -> void:
 		gate_body = body_for(area(data["gate"]))
 	capture_checkpoint()
 
+func bonus_point(a: Array) -> Vector2:
+	return bonus_origin+point(a)
+
+func bonus_area(a: Array) -> Rect2:
+	return Rect2(bonus_point(a),Vector2(float(a[2]),float(a[3]))*T)
+
+func setup_bonus() -> void:
+	bonus = data.get("bonus",{})
+	if bonus.is_empty():
+		return
+	bonus_origin = Vector2(float(data["width"])*T+640.0,0.0)
+	for a in bonus["ground"]:
+		var r: Rect2 = bonus_area(a)
+		ground_rects.append(r)
+		body_for(r,int(a[3]) == 1)
+	for a in bonus.get("hazards",[]):
+		danger_rects.append(bonus_area(a))
+	for a in bonus.get("water",[]):
+		water_rects.append(bonus_area(a))
+	for a in bonus.get("air_pockets",[]):
+		bonus_air.append(bonus_area(a))
+
+func stage_bounds() -> Vector2:
+	return Vector2(bonus_origin.x,bonus_origin.x+BONUS_WIDTH) if in_bonus else Vector2(0.0,float(data["width"])*T)
+
+func set_camera_bounds() -> void:
+	var bounds: Vector2 = stage_bounds()
+	hero.camera.limit_left = int(bounds.x)
+	hero.camera.limit_right = int(bounds.y)
+	hero.camera.reset_smoothing()
+
+func travel_bonus(enter: bool) -> void:
+	if bonus.is_empty() or not bonus_unlocked or in_bonus == enter or hero.dying or hero.frozen:
+		return
+	# Teleporting is not healing. Only a real checkpoint resets HP/air.
+	var saved_hp: int = hero.hp
+	var saved_air: float = hero.air
+	var saved_invulnerable: float = hero.invulnerable
+	in_bonus = enter
+	var destination: Vector2 = bonus_point(bonus["spawn"]) if enter else point(bonus["entry"])
+	hero.reset_at(destination)
+	hero.hp = saved_hp
+	hero.air = saved_air
+	hero.invulnerable = saved_invulnerable
+	set_camera_bounds()
+	announce(str(bonus["name"]) if enter else "De volta ao percurso")
+	queue_redraw()
+
+func reveal_bonus() -> void:
+	if bonus.is_empty() or bonus_unlocked or in_bonus:
+		return
+	bonus_unlocked = true
+	burst(point(bonus["entry"])-Vector2(0,12),Color("e7bd80"))
+	announce("Passagem secreta revelada!")
+
+func claim_treasure() -> void:
+	if bonus.is_empty() or not in_bonus or treasure_claimed:
+		return
+	treasure_claimed = true
+	coins += int(bonus["reward"])
+	var at: Vector2 = bonus_point(bonus["chest"])-Vector2(0,12)
+	burst(at,Color("ffe184"))
+	add_fx("spark",at)
+	announce("Tesouro secreto: +%d moedas" % int(bonus["reward"]))
+
+func bonus_hint() -> String:
+	if bonus.is_empty() or not is_instance_valid(hero):
+		return ""
+	if in_bonus:
+		if hero.position.distance_to(bonus_point(bonus["spawn"])) < 25.0:
+			return "V / LB · VOLTAR AO PERCURSO"
+		if treasure_claimed:
+			return "TESOURO RECUPERADO · VOLTE À ENTRADA"
+		return "ENCONTRE O BAÚ E USE A CORRENTE"
+	if bonus_unlocked and hero.position.distance_to(point(bonus["entry"])) < 25.0:
+		return "V / LB · ENTRAR NA PASSAGEM"
+	return ""
+
+func update_bonus() -> void:
+	if bonus.is_empty():
+		return
+	if in_bonus:
+		if not treasure_claimed and hero.can_hit(bonus_point(bonus["chest"])):
+			claim_treasure()
+		if hero.position.distance_to(bonus_point(bonus["spawn"])) < 25.0 and Input.is_action_just_pressed("interact"):
+			travel_bonus(false)
+	else:
+		var entrance: Vector2 = point(bonus["entry"])
+		if not bonus_unlocked and hero.can_hit(entrance):
+			reveal_bonus()
+		if bonus_unlocked and hero.position.distance_to(entrance) < 25.0 and Input.is_action_just_pressed("interact"):
+			travel_bonus(true)
+
 func spawn_enemies() -> void:
 	var list: Array = data.get("enemies",[])
 	for i in range(list.size()):
@@ -152,7 +254,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
@@ -221,6 +323,9 @@ func add_fx(kind: String, at: Vector2) -> void:
 		fx_events.append({"kind":kind,"p":at,"age":0.0})
 
 func has_air(p: Vector2) -> bool:
+	for r in bonus_air:
+		if r.has_point(p):
+			return true
 	for a in data.get("air_pockets",[]):
 		if area(a).has_point(p):
 			return true
@@ -303,6 +408,9 @@ func restore_checkpoint() -> void:
 	boss_beaten = bool(snapshot["boss"])
 	switch_states.assign(snapshot["switches"])
 	defeated = snapshot["defeated"].duplicate()
+	bonus_unlocked = bool(snapshot.get("bonus_unlocked",false))
+	treasure_claimed = bool(snapshot.get("treasure_claimed",false))
+	in_bonus = false
 	for i in range(pickups.size()):
 		pickups[i]["taken"] = snapshot["taken"][i]
 	for i in range(crates.size()):
@@ -331,6 +439,7 @@ func restore_checkpoint() -> void:
 		gate_open = false
 		update_gate()
 	hero.reset_at(checkpoint)
+	set_camera_bounds()
 	time_left = float(data.get("time_limit",-1.0))
 	spring_cooldown = 0.0
 	hero.frozen = false
@@ -346,6 +455,7 @@ func _physics_process(delta: float) -> void:
 	status_time = maxf(0.0,status_time-delta)
 	if hero.dying:
 		return
+	update_bonus()
 	var p: Vector2 = hero.position
 	if data.has("time_limit"):
 		time_left = maxf(0.0,time_left-delta)
@@ -425,7 +535,7 @@ func _physics_process(delta: float) -> void:
 			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])
 			update_gate()
 	var goal: Vector2 = point(data["goal"])
-	if p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open):
+	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open):
 		won = true
 		hero.frozen = true
 		finished.emit()
@@ -501,11 +611,38 @@ func draw_atmosphere(theme: String, center: Vector2) -> void:
 		var at: Vector2 = center-Vector2(240,135)+Vector2(fposmod(i*71.0+clock*drift-center.x*0.25,480.0),fposmod(i*43.0+clock*fall-center.y*0.18,270.0))
 		draw_rect(Rect2(at,Vector2(1+(i%2),1+(i%2))),tint)
 
+func draw_bonus_door(at: Vector2, opened: bool) -> void:
+	if opened:
+		draw_rect(Rect2(at-Vector2(12,30),Vector2(24,30)),Color("203039"))
+		draw_rect(Rect2(at-Vector2(12,30),Vector2(24,30)),Color("d0b37f"),false,2.0)
+		draw_rect(Rect2(at-Vector2(7,24),Vector2(14,24)),Color("304e51"))
+		draw_circle(at-Vector2(0,15),3.0,Color("a4e3d3"))
+	else:
+		# A suspicious masonry panel, not an invisible required route.
+		draw_frame("rocky/Objects/brick_box.png",at-Vector2(16,32),Vector2(32,32),5)
+		draw_line(at+Vector2(-4,-19),at+Vector2(2,-12),Color("4d343f"),1.0)
+		draw_line(at+Vector2(2,-12),at+Vector2(-1,-7),Color("4d343f"),1.0)
+
+func draw_bonus() -> void:
+	if in_bonus:
+		for r in bonus_air:
+			draw_rect(r,Color(0.3,0.95,0.77,0.13))
+			for j in range(6):
+				var at: Vector2 = r.position+Vector2(fposmod(j*13.0+clock*4.0,r.size.x),fposmod(j*17.0-clock*18.0,r.size.y))
+				draw_circle(at,3.0,Color(0.62,1.0,0.87,0.8),false,1.0)
+		draw_bonus_door(bonus_point(bonus["spawn"]),true)
+		var chest: Vector2 = bonus_point(bonus["chest"])
+		if not treasure_claimed:
+			draw_circle(chest-Vector2(0,12),16.0+sin(clock*4.0)*2.0,Color(1.0,0.8,0.35,0.20))
+		draw_frame("rocky/Objects/treasure_chest.png",chest-Vector2(16,32),Vector2(32,32),3 if treasure_claimed else 0)
+	else:
+		draw_bonus_door(point(bonus["entry"]),bonus_unlocked)
+
 func _draw() -> void:
 	if data.is_empty():
 		return
 	var theme: String = str(data["theme"])
-	var width: float = float(data["width"])*T
+	var width: float = bonus_origin.x+BONUS_WIDTH if in_bonus else float(data["width"])*T
 	var height: float = float(data["height"])*T
 	var camera_pos: Vector2 = hero.camera.get_screen_center_position() if is_instance_valid(hero) else Vector2(240,135)
 	var sky: Color = Color("93cbd0")
@@ -526,6 +663,13 @@ func _draw() -> void:
 		background_layer("rocky/Backgrounds/mountains_a.png",0.22,camera_pos.y-65,Vector2(384,192),camera_pos.x,Color("9eb1c1"))
 		if theme != "snow":
 			background_layer("rocky/Backgrounds/trees.png",0.42,camera_pos.y-42,Vector2(384,192),camera_pos.x,Color("9cb6ac"))
+	if not bonus.is_empty() and in_bonus:
+		var backdrop := Rect2(bonus_origin,Vector2(BONUS_WIDTH,height))
+		draw_rect(backdrop,Art.ground_color(theme).darkened(0.64))
+		for row in range(int(height/32.0)+1):
+			for col in range(16):
+				var brick: Vector2 = bonus_origin+Vector2(col*32+(row%2)*16,row*32)
+				draw_rect(Rect2(brick,Vector2(30,30)),Color(0.04,0.08,0.12,0.13),false,1.0)
 	for r in water_rects:
 		draw_rect(r,Color("247eaf"))
 		draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
@@ -625,6 +769,8 @@ func _draw() -> void:
 		for y in range(int(gate.size.y/16.0)):
 			draw_rect(Rect2(gate.position+Vector2(2,y*16),Vector2(12,14)),Color("78788d"))
 		draw_frame("rocky/Objects/lock.png",gate.get_center()-Vector2(8,8),Vector2(16,16))
+	if not bonus.is_empty():
+		draw_bonus()
 	var flag: Vector2 = point(data["goal"])
 	if bool(data.get("final_core",false)):
 		draw_rect(Rect2(flag-Vector2(15,5),Vector2(30,5)),Color("b7a078"))

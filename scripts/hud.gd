@@ -65,7 +65,8 @@ func _draw() -> void:
 	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
 	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
 	# Show the approximate horizontal journey, not a percentage of objectives.
-	var progress: float = clampf(p.position.x/(float(w.data["width"])*16.0),0.0,1.0)
+	var journey_x: float = w.point(w.bonus["entry"]).x if w.in_bonus else p.position.x
+	var progress: float = clampf(journey_x/(float(w.data["width"])*16.0),0.0,1.0)
 	draw_rect(Rect2(0,27,480,2),Color("293d49"))
 	draw_rect(Rect2(0,27,480*progress,2),Color("a9cbb0"))
 	if age < 2.8 and game.state == "play":
@@ -84,6 +85,11 @@ func _draw() -> void:
 		var value: String = str(w.data["hint"])
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		text_at(value,Vector2(maxf(6.0,(480.0-tw)*0.5),262),10,Color("d4e3de"))
+	var bonus_message: String = w.bonus_hint()
+	if game.state == "play" and not bonus_message.is_empty():
+		var bw: float = ThemeDB.fallback_font.get_string_size(bonus_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		draw_rect(Rect2((480-bw)*0.5-6,247,bw+12,23),Color(0.07,0.13,0.18,0.96))
+		text_at(bonus_message,Vector2((480-bw)*0.5,262),10,Color("ffdf8d"))
 	# Dedicated guardian HUD leaves the existing key/switch/oxygen indicators intact.
 	if game.state == "play" and is_instance_valid(w.boss_node) and w.boss_node.active and not w.boss_beaten:
 		var guardian = w.boss_node

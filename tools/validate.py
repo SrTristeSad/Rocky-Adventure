@@ -234,5 +234,76 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.7.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.8.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
+
+
+# v0.8: optional secret annexes. Data and source checks, not physics simulation.
+bonus_levels=[(i,d,d['bonus']) for i,d in enumerate(levels,1) if d.get('bonus')]
+assert len(bonus_levels)==12
+assert len({b['name'] for _,_,b in bonus_levels})==12
+assert len({json.dumps(b['ground']) for _,_,b in bonus_levels})==12
+assert all(sum(1 for i,_,_ in bonus_levels if (i-1)//5==r)==2 for r in range(6))
+def support(p,ground):
+    x,y=p
+    return any(g[0]+.44<=x<=g[0]+g[2]-.44 and g[1]==y for g in ground)
+def headroom(p,ground):
+    x,y=p
+    return all(not (x+.44>g[0] and x-.44<g[0]+g[2] and y>g[1] and y-1.5<g[1]+g[3]) for g in ground)
+for i,d,b in bonus_levels:
+    assert not d.get('boss') and not d.get('time_limit'), (i,'optional room must not overlap time/boss challenge')
+    assert b['reward']==8 and support(b['entry'],d['ground'])
+    assert headroom(b['entry'],d['ground']+d.get('hazards',[])), (i,'entry obstructed')
+    assert b['entry'] not in [d['spawn'],d['goal']]+d.get('switches',[])+d.get('checkpoints',[])
+    for name in ('ground','hazards','water','air_pockets'):
+        for x,y,w,h in b.get(name,[]):
+            assert 0<=x and 0<=y and w>0 and h>0 and x+w<=30 and y+h<=d['height'], (i,name)
+    for name in ('spawn','chest'):
+        assert support(b[name],b['ground']), (i,name,'unsupported')
+        assert headroom(b[name],b['ground']+b['hazards']), (i,name,'obstructed')
+    if d['theme']=='water':
+        assert b.get('water') and len(b.get('air_pockets',[]))>=2
+        for x,y,w,h in b['air_pockets']:
+            assert any(a[0]<=x and a[1]<=y and x+w<=a[0]+a[2] and y+h<=a[1]+a[3] for a in b['water'])
+    else:
+        # Split surfaces at spike strips and leave a hero-width margin. The
+        # connectivity remains idealized (no acceleration or swept-body collision).
+        spans=[]
+        for g in b['ground']:
+            intervals=[(g[0]*16+7,(g[0]+g[2])*16-7)]
+            for hx,hy,hw,hh in b['hazards']:
+                if hy<g[1]<=hy+hh:
+                    cut=(hx*16-7,(hx+hw)*16+7)
+                    next_intervals=[]
+                    for left,right in intervals:
+                        if cut[1]<=left or cut[0]>=right: next_intervals.append((left,right))
+                        else:
+                            if left<cut[0]: next_intervals.append((left,cut[0]))
+                            if right>cut[1]: next_intervals.append((cut[1],right))
+                    intervals=next_intervals
+            spans.extend((l,r,g[1]*16) for l,r in intervals if r>=l)
+        def contains_bonus(s,p):
+            return s[0]<=p[0]*16<=s[1] and s[2]==p[1]*16
+        start=next(j for j,g in enumerate(spans) if contains_bonus(g,b['spawn']))
+        target=next(j for j,g in enumerate(spans) if contains_bonus(g,b['chest']))
+        def can_jump_bonus(a,c):
+            dy=c[2]-a[2]
+            disc=258**2+2*540*dy
+            if disc<0: return False
+            return max(0,c[0]-a[1],a[0]-c[1])<=115*(258+math.sqrt(disc))/540
+        def reaches(a,c):
+            seen={a}
+            while True:
+                new=seen|{j for k in seen for j,g in enumerate(spans) if can_jump_bonus(spans[k],g)}
+                if new==seen: return c in seen
+                seen=new
+        assert reaches(start,target) and reaches(target,start), (i,'bonus approximate return path')
+assert png_size(ROOT/'assets'/'rocky'/'Objects'/'brick_box.png')==(192,32)
+assert png_size(ROOT/'assets'/'rocky'/'Objects'/'treasure_chest.png')==(128,32)
+assert 'if not in_bonus and p.distance_to(goal)' in world_src
+assert 'snapshot.get("treasure_claimed",false)' in world_src and 'snapshot.get("bonus_unlocked",false)' in world_src
+assert 'if bonus.is_empty() or not in_bonus or treasure_claimed:' in world_src
+assert 'hero.hp = saved_hp' in world_src and 'hero.air = saved_air' in world_src
+assert 'stage_bounds()' in hero and 'func set_camera_bounds()' in world_src
+assert 'func test_bonus(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
+print('PASS: twelve optional bonus rooms, two per region, supported entrances and chests, approximate round-trip routes, oxygen pockets, original chest/brick atlases and reward/checkpoint safeguards.')
