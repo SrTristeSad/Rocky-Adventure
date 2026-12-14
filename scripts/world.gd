@@ -4,6 +4,7 @@ signal finished
 signal failed
 signal reset_controls
 const Art = preload("res://scripts/art.gd")
+const Reef = preload("res://scripts/reef_art.gd")
 const Ice = preload("res://scripts/ice_art.gd")
 const Desert = preload("res://scripts/desert_art.gd")
 const Medieval = preload("res://scripts/medieval_art.gd")
@@ -11,6 +12,7 @@ const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var fantasy_forest: bool = false
 var medieval_props: bool = false
+var reef_art: bool = false
 var ice_art: bool = false
 var desert_art: bool = false
 var desert_masonry: bool = false
@@ -128,6 +130,7 @@ func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	reef_art = str(data.get("theme",""))=="water"
 	ice_art = str(data.get("theme",""))=="snow"
 	desert_art = str(data.get("theme",""))=="desert"
 	desert_masonry = desert_art and Desert.masonry(data)
@@ -779,6 +782,8 @@ func _draw() -> void:
 			Desert.background(self,camera_pos,desert_masonry)
 		elif ice_art:
 			Ice.background(self,camera_pos,Ice.masonry(data))
+		elif reef_art:
+			Reef.background(self,camera_pos,Reef.masonry(data))
 		else:
 			scenery.draw_background(self,camera_pos)
 	if not bonus.is_empty() and in_bonus:
@@ -829,6 +834,9 @@ func _draw() -> void:
 		elif ice_art:
 			for a in scenery.placements:
 				Ice.landmark(self,point(a),int(a[2]),camera_pos)
+		elif reef_art:
+			for a in scenery.placements:
+				Reef.landmark(self,point(a),int(a[2]),camera_pos)
 		else:
 			scenery.draw_landmarks(self,camera_pos,water_rects)
 	for a in data.get("decor",[]):
@@ -840,23 +848,25 @@ func _draw() -> void:
 			Desert.prop(self,point(a),str(a[2]),camera_pos)
 		elif ice_art:
 			Ice.prop(self,point(a),str(a[2]),camera_pos)
+		elif reef_art:
+			Reef.prop(self,point(a),str(a[2]),camera_pos)
 		else:
 			var tex: Texture2D = Art.tex("rocky/Deco/"+str(a[2])+".png")
 			var s: Vector2 = tex.get_size()
 			draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
-	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else (Art.tex(Desert.TILES) if desert_art else (Art.tex(Ice.TILES) if ice_art else Art.tex("rocky/Tilesets/tileset_"+theme+".png")))
+	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else (Art.tex(Desert.TILES) if desert_art else (Art.tex(Ice.TILES) if ice_art else (Art.tex(Reef.TILES) if reef_art else Art.tex("rocky/Tilesets/tileset_"+theme+".png"))))
 	for r in ground_rects:
 		var cols: int = int(r.size.x/T)
 		var rows: int = int(r.size.y/T)
 		if rows > 1:
 			# Keep the visual silhouette solid where the collider is solid.
-			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else (Desert.ground_color(desert_masonry) if desert_art else (Ice.ground_color(Ice.masonry(data)) if ice_art else Art.ground_color(theme))))
+			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else (Desert.ground_color(desert_masonry) if desert_art else (Ice.ground_color(Ice.masonry(data)) if ice_art else (Reef.ground_color(Reef.masonry(data)) if reef_art else Art.ground_color(theme)))))
 		for x in range(cols):
 			var xx: float = r.position.x + x*T
 			if xx < camera_pos.x-290 or xx > camera_pos.x+290:
 				continue
 			for y in range(rows):
-				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else (Desert.terrain(x,y,cols,rows,desert_masonry) if desert_art else (Ice.terrain(x,y,cols,rows,Ice.masonry(data)) if ice_art else Art.terrain_region(theme,x,y,cols,rows)))
+				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else (Desert.terrain(x,y,cols,rows,desert_masonry) if desert_art else (Ice.terrain(x,y,cols,rows,Ice.masonry(data)) if ice_art else (Reef.terrain(x,y,cols,rows,Reef.masonry(data)) if reef_art else Art.terrain_region(theme,x,y,cols,rows))))
 				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),region)
 	for r in danger_rects:
 		for i in range(int(r.size.x/16.0)):

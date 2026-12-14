@@ -1,6 +1,7 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+const Reef = preload("res://scripts/reef_art.gd")
 const Ice = preload("res://scripts/ice_art.gd")
 const Desert = preload("res://scripts/desert_art.gd")
 const Medieval = preload("res://scripts/medieval_art.gd")
@@ -104,6 +105,9 @@ func _ready() -> void:
 		faces_right = true
 	elif world.ice_art and kind in ["penguin","bird"]:
 		sprite.sprite_frames = Ice.mob_frames(kind)
+		faces_right = true
+	elif world.reef_art and kind in ["fish","shark"]:
+		sprite.sprite_frames = Reef.mob_frames(kind)
 		faces_right = true
 	configure_forest_combat()
 	add_child(sprite)

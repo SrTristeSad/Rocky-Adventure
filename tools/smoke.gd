@@ -1015,6 +1015,28 @@ func test_ice_art(w) -> void:
 	var temple: Rect2 = art.terrain(2,0,5,3,true)
 	expect(temple.position.y-plain.position.y==64.0,"Masonry row mapping")
 
+func test_reef_art(w) -> void:
+	var art = preload("res://scripts/reef_art.gd")
+	var source = preload("res://scripts/art.gd")
+	expect(w.reef_art==(str(w.data["theme"])=="water"),"Reef art region")
+	if not w.reef_art:
+		return
+	for asset in [[art.TILES,Vector2(80,128)],[art.RUINS,Vector2(640,112)],[art.DECOR,Vector2(144,64)],[art.BACKGROUND,Vector2(512,398)],[art.MOBS,Vector2(128,16)],["medieval/reef_shark.svg",Vector2(256,32)],[art.SENTINEL,Vector2(256,128)]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Reef atlas size")
+	for platform in w.platforms:
+		expect(platform.reef and platform.reef_masonry==art.masonry(w.data),"Reef platform art")
+		expect(platform.collider.shape.size==platform.bounds,"Reef platform geometry")
+	for enemy in w.enemy_nodes:
+		if enemy.kind in ["fish","shark"]:
+			var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("move",0)
+			expect(frame.atlas==source.tex(art.MOBS if enemy.kind=="fish" else "medieval/reef_shark.svg") and enemy.faces_right,"Reef creature mapping")
+	if is_instance_valid(w.boss_node):
+		var boss = w.boss_node
+		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
+		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Reef guardian mapping")
+		expect(boss.body_radius==24.0 and boss.body_height==30.0 and boss.max_hp==5,"Reef guardian rules")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1061,6 +1083,7 @@ func run() -> void:
 		test_medieval_art(w)
 		test_desert_art(w)
 		test_ice_art(w)
+		test_reef_art(w)
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)
