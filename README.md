@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.14
+# Rocky Adventure — protótipo 0.15
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -22,7 +22,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 ### Região 1 — Floresta
 - 1-1: **Bosque dos Saltos** — Use a corrente, procure o caminho alto e cuidado com os saltos.
 - 1-2: **Copas Suspensas** — Suba pelas copas; as molas vencem saltos altos.
-- 1-3: **Vale dos Espinhos** — Salte sobre os espinhos; escolha a rota superior.
+- 1-3: **Vale dos Espinhos** — Derrube a árvore rachada com a corrente para criar uma ponte.
 - 1-4: **Trilha dos Canhões** — Use as plataformas para escapar dos disparos.
 - 1-5: **Portão da Floresta** — Derrote todos os guardas para liberar o portal.
 
@@ -34,7 +34,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 - 2-5: **Pirâmide do Selo** — Recupere a chave no topo da pirâmide.
 
 ### Região 3 — Montanhas de Gelo
-- 3-1: **Picos de Vidro** — Controle a inércia. As pontes frágeis duram pouco; os pinguins investem.
+- 3-1: **Picos de Vidro** — Atravesse as pontes antes que o gelo desabe. Não há inimigos.
 - 3-2: **Lago Congelado** — Não pare: o gelo fino quebra sob seus pés.
 - 3-3: **Teleféricos do Pico** — Espere os teleféricos e use as molas para subir.
 - 3-4: **Descida da Geada** — Desça com cuidado: gelo, velocidade e armadilhas.
@@ -181,3 +181,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - 5-3: desligue os dois circuitos identificados por A e B. Cada um desliga duas zonas de descarga e altera os indicadores do cenário. A chave continua necessária, e a saída também exige os dois circuitos. As serras permanecem perigosas.
 - `scripts/machines.gd` centraliza a sequência e os circuitos. `machines` contém `lever`, `cart_start`, `cart_end`, `barricade` e `lift` (índice de elevatória, começando em zero). `relays` contém `lever`, `label` e `pulses` (índices, começando em zero). Coordenadas de mapas em tiles de 16 pixels. Checkpoints preservam mecanismos completos e reiniciam os incompletos.
 - Verificação geométrica estática e testes de máquina de estados adicionados ao smoke test. Teste no Godot ainda pendente.
+
+## Mudanças 0.15 — cenário transformável
+
+- 1-3: primeiro abismo ampliado; a corrente derruba uma árvore marcada, cujo tronco vira uma ponte com colisão ao pousar. Copa e queda são visuais e não causam dano. O primeiro cristal foi reposicionado; os três permanecem acessíveis.
+- 3-1: fase sem inimigos. Dez trechos de gelo racham ao sustentar o robô, perdem colisão e desabam visualmente. Não reaparecem na tentativa; o reinício ou checkpoint recupera as estruturas. As outras fases preservam seu comportamento original.
+- `tree_bridges` define `root` e `length` em tiles; `collapse_fragile` ativa o gelo permanente. Checkpoints preservam árvores já caídas. A campanha e o formato do save não mudam.
+- Geometria e rotas aproximadas verificadas; validador e smoke test atualizados, ainda não executados no motor.

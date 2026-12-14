@@ -38,7 +38,8 @@ def validate_level(index, d):
     # Approximate jump connectivity: surface edges and idealized ballistic travel.
     # Includes moving platform endpoints but does not simulate timing or collisions.
     if d['theme']!='water':
-        spans=[(a[0]*16,(a[0]+a[2])*16,a[1]*16) for a in d['ground']+d.get('fragile',[])]
+        tree_surfaces=[[t['root'][0],t['root'][1],t['length'],1] for t in d.get('tree_bridges',[])]
+        spans=[(a[0]*16,(a[0]+a[2])*16,a[1]*16) for a in d['ground']+d.get('fragile',[])+tree_surfaces]
         rides=[]
         for a in d.get('moving',[]):
             rides.append((len(spans),len(spans)+1))
@@ -234,7 +235,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.14.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.15.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -458,3 +459,22 @@ assert 'machines.restore(snapshot.get("machines",{}))' in world_src
 assert "and machines.all_done()" in world_src and "machines.pulse_disabled(" in world_src
 assert "test_machines(w)" in smoke
 print("PASS: two non-combat stages, clear overhead cart route, barricade/elevator geometry, supported circuit levers and complete pulse coverage; motor test pending.")
+
+# Transformable terrain.
+assert [i for i,d in enumerate(levels,1) if d.get("tree_bridges")]==[3]
+assert [i for i,d in enumerate(levels,1) if d.get("collapse_fragile")]==[11]
+d=levels[2]
+for t in d["tree_bridges"]:
+    x,y=t["root"]; length=t["length"]; end=x+length
+    left=next(g for g in d["ground"] if g[1]==y and g[0]<=x<g[0]+g[2] and g[3]>1)
+    right=next(g for g in d["ground"] if g[1]==y and x<g[0]<end and g[3]>1)
+    assert left[0]+left[2]-x>=.5 and end-right[0]>=.5
+    assert (right[0]-left[0]-left[2])*16>115*(2*258/540+.11)+14
+    swept=[x-.375,y+.375-length,length+.75,length-.375]
+    assert not any(rect_overlap(swept,g) for g in d["ground"])
+d=levels[10]
+assert not d["enemies"] and len(d["fragile"])==10
+assert not any(rect_overlap(a,b) for a in d["fragile"] for b in d["ground"])
+assert 'tree_bridges.restore(snapshot.get("trees",[]))' in world_src
+assert "test_environment(w)" in smoke
+print("PASS: tree bridge geometry, ten irreversible ice spans, checkpoint integration; runtime pending.")

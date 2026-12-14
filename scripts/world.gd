@@ -11,8 +11,10 @@ const StageEvents = preload("res://scripts/stage_events.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const Puzzles = preload("res://scripts/puzzles.gd")
 const Machines = preload("res://scripts/machines.gd")
+const TreeBridges = preload("res://scripts/tree_bridges.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
+var tree_bridges = TreeBridges.new()
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -125,6 +127,7 @@ func _ready() -> void:
 	for a in data.get("fragile",[]):
 		var platform = Platform.new()
 		platform.setup(area(a),str(data["theme"]),hero,true)
+		platform.permanent_collapse = bool(data.get("collapse_fragile",false))
 		add_child(platform)
 		platforms.append(platform)
 	for a in data.get("moving",[]):
@@ -148,6 +151,7 @@ func _ready() -> void:
 		gate_body = body_for(area(data["gate"]))
 	puzzles.setup(self)
 	machines.setup(self)
+	tree_bridges.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -271,7 +275,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
@@ -453,6 +457,7 @@ func restore_checkpoint() -> void:
 		if is_instance_valid(platform):
 			platform.reset_platform()
 	machines.restore(snapshot.get("machines",{}))
+	tree_bridges.restore(snapshot.get("trees",[]))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -480,6 +485,7 @@ func _physics_process(delta: float) -> void:
 	update_bonus()
 	puzzles.step(delta)
 	machines.step(delta)
+	tree_bridges.step(delta)
 	var p: Vector2 = hero.position
 	if stage_events.update(delta):
 		return
@@ -773,6 +779,7 @@ func _draw() -> void:
 				draw_rect(Rect2(at-Vector2(3,24),Vector2(6,2)),Color("81f0b7"))
 	puzzles.draw()
 	machines.draw()
+	tree_bridges.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)

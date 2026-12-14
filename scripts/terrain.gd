@@ -9,6 +9,9 @@ var period: float = 3.0
 var age: float = 0.0
 var powered: bool = true
 var fragile: bool = false
+var permanent_collapse: bool = false
+const COLLAPSE_LOAD: float = 0.52
+const DEBRIS_TIME: float = 0.95
 var broken: bool = false
 var crack: float = 0.0
 var down: float = 0.0
@@ -42,24 +45,62 @@ func _physics_process(delta: float) -> void:
 	if travel != Vector2.ZERO and powered:
 		position = origin + travel * (0.5 - 0.5 * cos(age * TAU / period))
 	if fragile:
+		if permanent_collapse and is_instance_valid(player) and (player.frozen or player.dying or player.world.in_bonus):
+			return
 		if broken:
-			down += delta
-			if down >= 2.8:
-				broken = false
-				crack = 0.0
-				visible = true
-				collider.set_deferred("disabled", false)
-		elif is_instance_valid(player) and player.is_on_floor() and absf(player.position.y - position.y) < 3.0 and player.position.x >= position.x - 4 and player.position.x <= position.x + bounds.x + 4:
+			advance_broken(delta)
+		elif is_loaded():
 			crack += delta
-			if crack > 0.32:
-				broken = true
-				down = 0.0
-				visible = false
-				collider.set_deferred("disabled", true)
-		queue_redraw()
+			if crack >= (COLLAPSE_LOAD if permanent_collapse else 0.32):
+				break_platform()
+	queue_redraw()
+
+func is_loaded() -> bool:
+	if not is_instance_valid(player) or not player.is_on_floor():
+		return false
+	if permanent_collapse:
+		for i in range(player.get_slide_collision_count()):
+			var hit: KinematicCollision2D = player.get_slide_collision(i)
+			if hit.get_collider() == self and hit.get_normal().y < -0.7:
+				return true
+		return false
+	return absf(player.position.y-position.y)<3.0 and player.position.x>=position.x-4.0 and player.position.x<=position.x+bounds.x+4.0
+
+func break_platform() -> void:
+	if broken:
+		return
+	broken = true
+	down = 0.0
+	visible = permanent_collapse
+	collider.set_deferred("disabled",true)
+	if permanent_collapse and is_instance_valid(player):
+		player.world.burst(position+Vector2(bounds.x*0.5,4),Color("b8e6f1"))
+
+func advance_broken(delta: float) -> void:
+	down += delta
+	if permanent_collapse:
+		if down >= DEBRIS_TIME:
+			visible = false
+	elif down >= 2.8:
+		broken = false
+		crack = 0.0
+		visible = true
+		collider.set_deferred("disabled",false)
+
+func draw_debris() -> void:
+	var tiles: Texture2D = Art.tex("rocky/Tilesets/tileset_"+theme+".png")
+	var count: int = int(bounds.x/16.0)
+	var alpha: float = clampf(1.0-maxf(0.0,down-0.55)/0.4,0.0,1.0)
+	for i in range(count):
+		var t: float = maxf(0.0,down-float(i%3)*0.04)
+		var shift: Vector2 = Vector2(float(i%3-1)*12.0*t,200.0*t*t)
+		var src: Rect2 = Art.terrain_region(theme,i,0,count,1)
+		draw_texture_rect_region(tiles,Rect2(Vector2(i*16,0)+shift,Vector2(16,16)),src,Color(1,1,1,alpha))
 
 func _draw() -> void:
 	if broken:
+		if permanent_collapse and down<DEBRIS_TIME:
+			draw_debris()
 		return
 	var tiles: Texture2D = Art.tex("rocky/Tilesets/tileset_" + theme + ".png")
 	var count: int = int(bounds.x / 16.0)
@@ -71,6 +112,12 @@ func _draw() -> void:
 		draw_line(Vector2(2,2), Vector2(bounds.x-2,2), color, 1.0)
 		if crack > 0.05:
 			draw_polyline(PackedVector2Array([Vector2(bounds.x/2,0),Vector2(bounds.x/2-3,6),Vector2(bounds.x/2+3,10),Vector2(bounds.x/2,15)]),Color("26324b"),1.0)
+		if permanent_collapse and crack>0.2:
+			for i in range(int(bounds.x/16.0)):
+				var xx: float = i*16.0+5.0
+				draw_polyline(PackedVector2Array([Vector2(xx,1),Vector2(xx+3,5),Vector2(xx-2,10),Vector2(xx+2,15)]),Color("26324b"),1.0)
+			if crack>0.4:
+				draw_rect(Rect2(0,0,bounds.x,2),Color("f3bb74"))
 	else:
 		draw_rect(Rect2(0,1,bounds.x,2),Color("f3c76a") if powered else Color("697680"))
 

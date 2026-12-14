@@ -287,6 +287,39 @@ func test_machines(w) -> void:
 	if not system.relays.is_empty():
 		expect(w.pulse_phase(w.data["pulse"][0])>=0.0 and not w.gate_open,"Rollback left circuit disabled or gate open")
 
+func test_environment(w) -> void:
+	if not w.tree_bridges.trees.is_empty():
+		var system = w.tree_bridges
+		var tree: Dictionary = system.trees[0]
+		var original: Dictionary = w.snapshot.duplicate(true)
+		var col: CollisionShape2D = tree["bridge"].get_child(0)
+		expect(tree["state"]=="upright" and col.disabled,"Tree initial collision")
+		system.activate(0)
+		system.advance(0,0.4)
+		expect(tree["state"]=="falling","Tree skipped fall")
+		system.advance(0,0.6)
+		expect(tree["state"]=="fallen","Tree did not complete bridge")
+		w.capture_checkpoint()
+		w.restore_checkpoint()
+		expect(tree["state"]=="fallen","Checkpoint lost fallen tree")
+		w.snapshot = original
+		w.restore_checkpoint()
+		expect(tree["state"]=="upright","Tree rollback failed")
+	if bool(w.data.get("collapse_fragile",false)):
+		expect(w.enemy_nodes.is_empty(),"Ice stage has enemies")
+		var count: int = 0
+		for platform in w.platforms:
+			if platform.permanent_collapse:
+				count += 1
+				platform.break_platform()
+				platform.advance_broken(3.0)
+				expect(platform.broken,"Ice rebuilt itself")
+		expect(count==w.data["fragile"].size(),"Collapse count mismatch")
+		w.restore_checkpoint()
+		for platform in w.platforms:
+			if platform.permanent_collapse:
+				expect(not platform.broken and platform.crack==0.0,"Ice reset failed")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -330,6 +363,7 @@ func run() -> void:
 		test_enemy_patrol(w)
 		test_puzzles(w)
 		test_machines(w)
+		test_environment(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)
