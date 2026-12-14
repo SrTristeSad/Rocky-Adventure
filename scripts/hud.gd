@@ -62,6 +62,20 @@ func _draw() -> void:
 	var recovery: float = p.attack_timer+p.recovery_timer
 	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
 	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
+	# Show the approximate horizontal journey, not a percentage of objectives.
+	var progress: float = clampf(p.position.x/(float(w.data["width"])*16.0),0.0,1.0)
+	draw_rect(Rect2(0,27,480,2),Color("293d49"))
+	draw_rect(Rect2(0,27,480*progress,2),Color("a9cbb0"))
+	if age < 2.8 and game.state == "play":
+		var title: String = str(w.data["name"])
+		var tw: float = ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
+		draw_rect(Rect2((480-tw)*0.5-13,55,tw+26,28),Color(0.07,0.13,0.18,0.90))
+		text_at(title,Vector2((480-tw)*0.5,74),17,Color("f8e4a7"))
+	if game.state == "play" and p.hook_candidate >= 0 and age >= 2.8:
+		var caption: String = "C / Y  ·  PUXAR CORRENTE"
+		var tw: float = ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		draw_rect(Rect2((480-tw)*0.5-5,218,tw+10,17),Color(0.07,0.13,0.18,0.9))
+		text_at(caption,Vector2((480-tw)*0.5,230),10,Color("ffdf8d"))
 	# The hint disappears; the scene is no longer permanently covered by a footer.
 	if age < 7.0 and game.state == "play":
 		draw_rect(Rect2(0,247,480,23),Color(0.07,0.13,0.18,0.88))

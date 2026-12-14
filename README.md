@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.5
+# Rocky Adventure — protótipo 0.6
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -10,8 +10,8 @@ Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball an
 ## Controles
 - A/D ou setas: mover; Espaço/Z: pular (segure para alcançar maior altura).
 - W/S ou setas para cima/baixo: nadar. Espaço também faz subir.
-- X/J: atacar com a corrente; R: reiniciar a fase; Esc: pausar.
-- Controle: direcional, A para pular e X para atacar.
+- X/J: atacar com a corrente; C/F: puxar-se até um anel iluminado; R: reiniciar a fase; Esc: pausar.
+- Controle: direcional, A para pular, X para atacar e Y para usar os anéis.
 - Mapa: Q/E ou LB/RB alternam regiões; setas/WASD movem o robô nos caminhos, Enter/Espaço ou A entra na fase. Clique nas abas ou nos marcadores para navegar.
 
 ## Campanha — 30 fases, um objetivo
@@ -99,3 +99,13 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Novas mecânicas nos arquivos JSON: `springs` ([x,y]), `pulse` ([x,y,largura,altura,periodo,desfase]), `air_pockets` ([x,y,largura,altura]), `time_limit` (segundos), `clear_enemies` (booleano). Portões podem exigir múltiplas condições simultaneamente.
 - HUD adapta os indicadores de tempo, ar, guardas e interruptores; o mapa avança para a próxima fase incompleta acessível quando uma fase termina.
 - Validação estática: `python tools/validate.py`. Teste de instanciação no motor (após importar): `godot --headless --path . --script res://tools/smoke.gd`. O teste Godot foi incluído, mas não executado neste ambiente. As rotas estáticas não simulam colisões, tempos de salto ou combate.
+
+## Mudanças 0.6 — identidade da corrente e qualidade das fases
+
+- O Ball and Chain Bot pode puxar-se até anéis de tração destacados em sete fases (1-2, 2-2, 3-2, 3-3, 5-2, 6-1 e 6-3). C/F ou Y inicia a tração; C/F novamente ou pulo libera a corrente. O alcance é de 132 pixels, há recuperação e no máximo dois usos por salto. A corrente de tração não atravessa terreno sólido nem portões. Plataformas de mão única podem ser atravessadas por baixo. A pose de corrida original é reutilizada durante a tração; não existe animação própria de gancho no pacote.
+- Três fases receberam plataformas altas adicionais e cristais reposicionados; o trajeto principal e os objetivos originais continuam válidos.
+- Serras em trilhos nas fases 2-3, 5-3 e 6-4, usando três quadros de 34x34 do sprite original.
+- Efeitos animados dos pacotes para passos, pousos, moedas, cristais e entrada/saída da água. Neve, areia, brasas e poeira ambiente, câmera com antecipação horizontal e decoração adicional nas fases terrestres iniciais. O HUD mostra a posição horizontal aproximada, título de fase e comando de tração quando disponível.
+- Medalhas opcionais: 1 pela conclusão, +1 pelos três cristais na mesma tentativa de fase, +1 por concluir sem perder tentativa. O melhor resultado fica salvo e a medalha completa aparece no mapa. O save `user://rocky_campaign.cfg` e a progressão de 30 fases são mantidos; registros antigos não recebem retroativamente as medalhas de desempenho.
+- Campos JSON: `anchors` lista `[x,y]` em tiles; `saws` lista `[x,y,dx,dy,periodo,desfase]` em tiles e segundos. Os anéis e serras são componentes do mundo, não arquivos gráficos independentes.
+- Validação estática ampliada para os anéis, trilhos, atlas de efeitos e preservação das dependências; teste de execução no Godot permanece pendente.

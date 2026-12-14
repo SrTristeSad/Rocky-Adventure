@@ -163,3 +163,40 @@ world_src=(ROOT/'scripts'/'world.gd').read_text(encoding='utf-8')
 assert 'var attempts: int = 3' in world_src and 'func restore_checkpoint()' in world_src
 assert 'snapshot["taken"]' in world_src and 'snapshot["defeated"]' in world_src and 'snapshot["switches"]' in world_src
 print('PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, six region boards, campaign prerequisites, springs, pulse timing, checkpoint restore structure.')
+
+# v0.6: mechanical anchors and saw rails. This models clear placement, not runtime input.
+assert [i for i,d in enumerate(levels,1) if d.get('anchors')]==[2,7,12,13,22,26,28]
+assert [i for i,d in enumerate(levels,1) if d.get('saws')]==[8,23,29]
+for d in levels:
+    anchors=d.get('anchors',[])
+    assert len({tuple(a) for a in anchors})==len(anchors)
+    for x,y in anchors:
+        assert 1<=x<d['width']-1 and 1<=y<d['height']-1
+        assert not any(a[0]<=x<a[0]+a[2] and a[1]<=y<a[1]+a[3] for a in d['ground']), (d['name'],x,y,'anchor inside terrain')
+        # A player chest on a nearby surface must be able to get within range.
+        surfaces=d['ground']+d.get('fragile',[])+d.get('moving',[])
+        possible=[]
+        for a in surfaces:
+            px=max(a[0]+0.5,min(a[0]+a[2]-0.5,x))
+            dy=a[1]-0.75-y
+            if dy>0.625 and math.hypot(px-x,dy)*16<=132:
+                possible.append(a)
+        assert possible, (d['name'],x,y,'anchor has no nearby standing surface')
+    for x,y,dx,dy,period,offset in d.get('saws',[]):
+        assert (dx==0)!=(dy==0) and period>=2.0 and offset>=0
+        radius=13/16
+        x1,x2=min(x,x+dx)-radius,max(x,x+dx)+radius
+        y1,y2=min(y,y+dy)-radius,max(y,y+dy)+radius
+        assert 0<=x1<x2<=d['width'] and 0<=y1<y2<=d['height']
+        for a in d['ground']+([d['gate']] if d.get('gate') else []):
+            assert not (x1<a[0]+a[2] and x2>a[0] and y1<a[1]+a[3] and y2>a[1]), (d['name'],'saw rail intersects terrain',a)
+assert png_size(ROOT/'assets'/'rocky'/'Enemies'/'saw.png')==(68,68)
+for name,w,h,count in [('walk_dust',16,16,8),('dust',48,48,8),('coin_collect',16,16,10),('shine',16,16,5),('splash',16,16,18)]:
+    iw,ih=png_size(ROOT/'assets'/'rocky'/'FX'/f'{name}.png')
+    assert iw>=w*count and ih>=h, ('FX atlas',name)
+assert 'func find_anchor(' in world_src and 'func grapple_clear(' in world_src and '1 if one_way else 5' in world_src
+assert 'func grapple_step(' in hero and 'move_and_slide()' in hero and 'air_hooks < 2' in hero
+assert 'hook_index = -1' in hero.split('func reset_at(',1)[1]
+assert 'bind_key("grapple"' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
+assert 'medals' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
+print('PASS: seven anchor maps, anchor clearance and standing range, three saw maps with unobstructed rails, original FX atlases, grapple reset/input and medal structure.')

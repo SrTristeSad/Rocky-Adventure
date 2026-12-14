@@ -201,6 +201,9 @@ func _draw() -> void:
 		if complete:
 			for j in range(clampi(int(game.records[str(index)].get("gems",0)),0,3)):
 				draw_rect(Rect2(p+Vector2(-7+j*6,16),Vector2(4,4)),Color("f4df9b"))
+			if int(game.records[str(index)].get("medals",1)) == 3:
+				draw_circle(p+Vector2(13,-13),5.0,Color("ffd77e"))
+				draw_circle(p+Vector2(13,-13),2.0,Color("fff3c0"))
 		elif not available:
 			draw_texture_rect_region(Art.tex("rocky/Objects/lock.png"),Rect2(p+Vector2(8,-19),Vector2(12,12)),Rect2(0,0,16,16))
 		if i == 4:

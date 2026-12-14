@@ -43,6 +43,16 @@ var snapshot: Dictionary = {}
 var platforms: Array = []
 var time_left: float = -1.0
 var spring_cooldown: float = 0.0
+var anchors: Array[Vector2] = []
+var fx_events: Array = []
+# Original sheet cells: width, height, frames and frames per second.
+const FX: Dictionary = {
+	"step": ["walk_dust",16,16,8,24.0],
+	"land": ["dust",48,48,8,22.0],
+	"coin": ["coin_collect",16,16,10,24.0],
+	"spark": ["shine",16,16,5,18.0],
+	"splash": ["splash",16,16,18,30.0]
+}
 
 func point(a: Array) -> Vector2:
 	return Vector2(float(a[0]),float(a[1])) * T
@@ -53,7 +63,8 @@ func area(a: Array) -> Rect2:
 func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
 	var b := StaticBody2D.new()
 	b.position = rect.position + rect.size / 2.0
-	b.collision_layer = 1
+	# Layer 4 contains only solid terrain and gates. Grappling through one-way platforms is intentional.
+	b.collision_layer = 1 if one_way else 5
 	b.collision_mask = 2
 	var shape := RectangleShape2D.new()
 	shape.size = rect.size
@@ -80,6 +91,8 @@ func _ready() -> void:
 		lava_rects.append(area(a))
 	for a in data.get("hazards",[]):
 		danger_rects.append(area(a))
+	for a in data.get("anchors",[]):
+		anchors.append(point(a))
 	checkpoint = point(data["spawn"])
 	hero = Hero.new()
 	hero.world = self
@@ -166,6 +179,37 @@ func chain_clear(from: Vector2, to: Vector2) -> bool:
 		return true
 	var query := PhysicsRayQueryParameters2D.create(from, to, 1)
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func anchor_at(index: int) -> Vector2:
+	return anchors[index]
+
+func grapple_clear(from: Vector2, to: Vector2) -> bool:
+	if from.distance_squared_to(to) < 1.0:
+		return true
+	var query := PhysicsRayQueryParameters2D.create(from,to,4)
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func find_anchor(origin: Vector2, aim: float, previous: int, reach: float) -> int:
+	var selected: int = -1
+	var best: float = INF
+	for i in range(anchors.size()):
+		var offset: Vector2 = anchors[i]-origin
+		var distance: float = offset.length()
+		if i == previous or offset.y > -10.0 or distance > reach or distance < 14.0:
+			continue
+		var score: float = distance + (45.0 if offset.x*aim < -8.0 else 0.0)
+		if score < best and grapple_clear(origin,anchors[i]):
+			selected = i
+			best = score
+	return selected
+
+func saw_at(a: Array) -> Vector2:
+	var phase: float = (clock+float(a[5]))*TAU/float(a[4])
+	return point(a)+Vector2(float(a[2]),float(a[3]))*T*(0.5-0.5*cos(phase))
+
+func add_fx(kind: String, at: Vector2) -> void:
+	if FX.has(kind) and fx_events.size() < 40:
+		fx_events.append({"kind":kind,"p":at,"age":0.0})
 
 func has_air(p: Vector2) -> bool:
 	for a in data.get("air_pockets",[]):
@@ -266,6 +310,7 @@ func restore_checkpoint() -> void:
 	spawn_enemies()
 	shots.clear()
 	particles.clear()
+	fx_events.clear()
 	for platform in platforms:
 		if is_instance_valid(platform):
 			platform.reset_platform()
@@ -311,6 +356,12 @@ func _physics_process(delta: float) -> void:
 			hero.hurt(-signf(hero.velocity.x)*120.0)
 			break
 	update_shots(delta)
+	for a in data.get("saws",[]):
+		var center: Vector2 = saw_at(a)
+		# A solid wall must protect the player, even at the edge of the rail.
+		if (p-Vector2(0,12)).distance_to(center) < 20.0 and grapple_clear(center,p-Vector2(0,12)):
+			hero.hurt((1.0 if p.x >= center.x else -1.0)*155.0)
+			break
 	if p.y > float(data["height"])*T + 30.0:
 		respawn()
 		return
@@ -333,7 +384,9 @@ func _physics_process(delta: float) -> void:
 				"key":
 					has_key = true
 					update_gate()
-			burst(item["p"],Color("f9d779") if item["kind"] == "coin" else Color("81f0b7"))
+			add_fx("coin" if item["kind"] == "coin" else "spark",item["p"])
+			if item["kind"] != "coin":
+				burst(item["p"],Color("81f0b7"))
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var c: Vector2 = point(checks[i])
@@ -374,6 +427,12 @@ func _physics_process(delta: float) -> void:
 		particle["v"] += Vector2(0,85)*delta
 		if particle["t"] <= 0.0:
 			particles.remove_at(i)
+	for i in range(fx_events.size()-1,-1,-1):
+		var effect: Dictionary = fx_events[i]
+		effect["age"] += delta
+		var cfg: Array = FX[effect["kind"]]
+		if effect["age"]*float(cfg[4]) >= int(cfg[3]):
+			fx_events.remove_at(i)
 	queue_redraw()
 
 func draw_frame(path: String, pos: Vector2, cell: Vector2, index: int = 0, tint: Color = Color.WHITE) -> void:
@@ -386,6 +445,52 @@ func background_layer(path: String, factor: float, y: float, size: Vector2, came
 	var start: float = floorf((camera_x*factor-300.0)/size.x)*size.x + camera_x*(1.0-factor)
 	for i in range(5):
 		draw_texture_rect(texture,Rect2(start+size.x*i,y,size.x,size.y),false,tint)
+
+func draw_anchor(index: int) -> void:
+	var at: Vector2 = anchors[index]
+	var selected: bool = is_instance_valid(hero) and hero.hook_candidate == index
+	var attached: bool = is_instance_valid(hero) and hero.hook_index == index
+	var gold: Color = Color("ffdf8d") if selected or attached else Color("a4aeb5")
+	# The hook socket has a fixed silhouette; the glowing ring indicates range and visibility.
+	draw_circle(at,9.0,Color(0.09,0.16,0.20,0.85))
+	draw_rect(Rect2(at-Vector2(7,4),Vector2(14,8)),Color("414955"))
+	draw_circle(at,6.0,gold,false,2.0)
+	draw_circle(at,2.0,Color("e4eee4"))
+	if selected:
+		draw_circle(at,10.0+sin(clock*7.0),Color(1.0,0.87,0.48,0.65),false,1.0)
+	if attached:
+		var from: Vector2 = hero.position-Vector2(0,12)
+		draw_line(from,at,Color("253747"),3.0)
+		draw_dashed_line(from,at,Color("e0c68b"),1.0,4.0)
+
+func draw_saw(a: Array) -> void:
+	var start: Vector2 = point(a)
+	var end: Vector2 = start+Vector2(float(a[2]),float(a[3]))*T
+	draw_line(start,end,Color("293440"),5.0)
+	draw_line(start,end,Color("b09573"),1.0)
+	for terminal in [start,end]:
+		draw_rect(Rect2(terminal-Vector2(3,3),Vector2(6,6)),Color("777e89"))
+	var at: Vector2 = saw_at(a)
+	var frame: int = int(clock*18.0)%3
+	var source: Vector2 = [Vector2(0,0),Vector2(0,34),Vector2(34,34)][frame]
+	draw_texture_rect_region(Art.tex("rocky/Enemies/saw.png"),Rect2(at-Vector2(13,13),Vector2(26,26)),Rect2(source,Vector2(34,34)))
+
+func draw_atmosphere(theme: String, center: Vector2) -> void:
+	# Deterministic screen-space drift. No random allocation each physics tick.
+	if theme not in ["snow","desert","dirt","lava"]:
+		return
+	var drift: float = 25.0 if theme == "desert" else 7.0
+	var fall: float = -18.0 if theme == "lava" else (17.0 if theme == "snow" else 4.0)
+	var tint: Color = Color(1.0,0.89,0.64,0.35)
+	if theme == "snow":
+		tint = Color(0.93,0.98,1.0,0.72)
+	elif theme == "lava":
+		tint = Color(1.0,0.51,0.23,0.65)
+	elif theme == "dirt":
+		tint = Color(0.85,0.79,0.70,0.22)
+	for i in range(22):
+		var at: Vector2 = center-Vector2(240,135)+Vector2(fposmod(i*71.0+clock*drift-center.x*0.25,480.0),fposmod(i*43.0+clock*fall-center.y*0.18,270.0))
+		draw_rect(Rect2(at,Vector2(1+(i%2),1+(i%2))),tint)
 
 func _draw() -> void:
 	if data.is_empty():
@@ -475,6 +580,10 @@ func _draw() -> void:
 		for i in range(12):
 			var p := r.position + Vector2(fposmod(i*47.0+clock*direction*42.0,r.size.x),fposmod(i*23.0,r.size.y))
 			draw_line(p,p+Vector2(10*direction,0),Color(1,0.98,0.8,0.55),1.0)
+	for i in range(anchors.size()):
+		draw_anchor(i)
+	for a in data.get("saws",[]):
+		draw_saw(a)
 	for item in pickups:
 		if item["taken"]:
 			continue
@@ -519,3 +628,12 @@ func _draw() -> void:
 		draw_frame(path,shot["p"]-Vector2(8,8),Vector2(16,16))
 	for particle in particles:
 		draw_rect(Rect2(particle["p"],Vector2(2,2)),particle["c"])
+	for effect in fx_events:
+		var cfg: Array = FX[effect["kind"]]
+		var cell := Vector2(float(cfg[1]),float(cfg[2]))
+		var index: int = mini(int(float(effect["age"])*float(cfg[4])),int(cfg[3])-1)
+		var at: Vector2 = effect["p"]-cell*0.5
+		if effect["kind"] == "step" or effect["kind"] == "land":
+			at.y -= cell.y*0.20
+		draw_frame("rocky/FX/"+str(cfg[0])+".png",at,cell,index)
+	draw_atmosphere(theme,camera_pos)

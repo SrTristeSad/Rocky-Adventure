@@ -1,13 +1,13 @@
 {
   "name": "Poço das Elevatórias",
   "theme": "dirt",
-  "hint": "Use elevatórias para subir e depois descer ao túnel.",
+  "hint": "Suba pelas elevatórias ou puxe a corrente nos anéis (C/Y).",
   "width": 75,
   "height": 29,
   "spawn": [3, 22],
   "goal": [72, 19],
   "ground": [[0, 22, 13, 7], [24, 18, 10, 11], [45, 14, 9, 15], [64, 19, 11, 10], [8, 19, 4, 1], [28, 15, 4, 1], [49, 11, 4, 1], [60, 15, 4, 1], [68, 16, 4, 1]],
-  "coins": [[8, 20], [27, 16], [32, 16], [48, 12], [67, 17], [10, 17], [30, 13], [51, 9], [62, 13], [70, 14]],
+  "coins": [[8, 20], [27, 16], [32, 16], [48, 12], [67, 17], [10, 17], [30, 13], [51, 9], [62, 13], [70, 14], [16, 16], [23, 13], [40, 12], [58, 9]],
   "gems": [[10, 17], [51, 9], [70, 14]],
   "enemies": [[27, 18, 25, 32, "slime_blue"], [50, 14, 50, 50, "cannon"], [60, 12, 56, 64, "bat"]],
   "hazards": [],
@@ -18,5 +18,6 @@
   "springs": [[7, 22]],
   "region": 5,
   "stage": 2,
-  "objective": "Alcance a saída"
+  "objective": "Alcance a saída",
+  "anchors": [[16, 15], [23, 12], [40, 11], [58, 8]]
 }

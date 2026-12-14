@@ -1,7 +1,7 @@
 {
   "name": "Última Linha de Defesa",
   "theme": "lava",
-  "hint": "Elimine a defesa final para entrar na forja.",
+  "hint": "Derrote os guardas; cuidado com as serras sobre a rota alta.",
   "width": 95,
   "height": 24,
   "spawn": [3, 16],
@@ -20,5 +20,6 @@
   "gate": [90, 0, 1, 16],
   "region": 6,
   "stage": 4,
-  "objective": "Derrote os guardas"
+  "objective": "Derrote os guardas",
+  "saws": [[19, 8, 5, 0, 3.0, 0.5], [46, 9, 5, 0, 3.4, 1.2], [72, 9, 5, 0, 3.0, 0.8]]
 }

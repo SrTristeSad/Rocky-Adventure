@@ -12,7 +12,7 @@
   "enemies": [[24, 18, 24, 24, "cactus"], [45, 16, 43, 52, "snake"], [68, 19, 68, 68, "cannon"]],
   "hazards": [],
   "checkpoints": [[42, 16]],
-  "decor": [[2, 19, "rock"], [23, 18, "rock"], [43, 16, "rock"], [63, 19, "rock"]],
+  "decor": [[2, 19, "rock"], [23, 18, "rock"], [43, 16, "rock"], [63, 19, "rock"], [13, 19, "rock"], [33, 18, "rock"], [53, 16, "rock"], [78, 19, "rock"]],
   "crates": [[5, 19, "coin"], [43, 16, "repair"]],
   "springs": [[8, 19], [27, 18]],
   "key": [40, 7],

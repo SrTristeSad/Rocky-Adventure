@@ -28,6 +28,16 @@ const ATTACK_RANGE: float = 57.0
 const RECOVERY: float = 0.30
 var recovery_timer: float = 0.0
 var spring_launch_timer: float = 0.0
+# The chain can pull the bot to clearly marked anchors. It is not an unlimited flight ability.
+const GRAPPLE_RANGE: float = 132.0
+const GRAPPLE_SPEED: float = 235.0
+var hook_index: int = -1
+var hook_candidate: int = -1
+var hook_cooldown: float = 0.0
+var hook_age: float = 0.0
+var last_hook: int = -1
+var air_hooks: int = 0
+var dust_timer: float = 0.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -77,6 +87,32 @@ func _physics_process(delta: float) -> void:
 		return
 	hurt_timer = maxf(0.0, hurt_timer - delta)
 	spring_launch_timer = maxf(0.0,spring_launch_timer-delta)
+	var move: float = Input.get_axis("left", "right")
+	var submerged: bool = world.is_water(position + Vector2(0,-1))
+	var was_on_floor: bool = is_on_floor()
+	var old_swim: bool = swim
+	swim = submerged
+	invulnerable = maxf(0.0, invulnerable - delta)
+	hook_cooldown = maxf(0.0,hook_cooldown-delta)
+	dust_timer = maxf(0.0,dust_timer-delta)
+	if was_on_floor and hook_index < 0:
+		last_hook = -1
+		air_hooks = 0
+	# Look into the upcoming terrain, while keeping the original camera bounds.
+	camera.position.x = move_toward(camera.position.x, move*38.0, 120.0*delta)
+	if old_swim != submerged:
+		world.add_fx("splash",position)
+	if hook_index >= 0:
+		grapple_step(delta)
+		return
+	hook_candidate = -1
+	if not submerged and hurt_timer <= 0.0 and hook_cooldown <= 0.0 and air_hooks < 2 and attack_timer <= 0.0 and recovery_timer <= 0.0:
+		var aim: float = signf(move) if absf(move) > 0.1 else facing
+		hook_candidate = world.find_anchor(position-Vector2(0,12),aim,last_hook,GRAPPLE_RANGE)
+	if Input.is_action_just_pressed("grapple") and hook_candidate >= 0:
+		start_grapple(hook_candidate)
+		grapple_step(delta)
+		return
 	var was_attacking: bool = attack_timer > 0.0
 	attack_timer = maxf(0.0, attack_timer - delta)
 	recovery_timer = maxf(0.0, recovery_timer - delta)
@@ -88,11 +124,7 @@ func _physics_process(delta: float) -> void:
 		var aim: float = Input.get_axis("left", "right")
 		if absf(aim) > 0.1:
 			facing = signf(aim)
-	var move: float = Input.get_axis("left", "right")
-	var submerged: bool = world.is_water(position + Vector2(0,-1))
-	swim = submerged
 	var in_sand: bool = world.is_sand(position + Vector2(0,-2))
-	invulnerable = maxf(0.0, invulnerable - delta)
 	if Input.is_action_just_pressed("jump"):
 		jump_buffer = 0.13
 	else:
@@ -144,6 +176,13 @@ func _physics_process(delta: float) -> void:
 	falling_speed = velocity.y
 	move_and_slide()
 	position.x = clampf(position.x, 7.0, float(world.data["width"]) * 16.0 - 7.0)
+	if not submerged and is_on_floor():
+		if not was_on_floor and falling_speed > 115.0:
+			world.add_fx("land",position)
+			dust_timer = 0.18
+		elif absf(velocity.x) > 65.0 and dust_timer <= 0.0:
+			world.add_fx("step",position-Vector2(facing*6,0))
+			dust_timer = 0.16
 	if absf(move) > 0.1 and attack_timer <= 0.0:
 		facing = signf(move)
 	sprite.flip_h = facing < 0.0
@@ -167,8 +206,67 @@ func _physics_process(delta: float) -> void:
 		sprite.frame = 2
 	sprite.modulate.a = 0.55 if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0 else 1.0
 
+func start_grapple(index: int) -> void:
+	hook_index = index
+	last_hook = index
+	hook_candidate = -1
+	hook_age = 0.0
+	air_hooks += 1
+	jump_buffer = 0.0
+	coyote = 0.0
+	spring_launch_timer = 0.0
+	attack_timer = 0.0
+	recovery_timer = 0.0
+	world.add_fx("spark",world.anchor_at(index))
+
+func end_grapple(launch_forward: bool) -> void:
+	if hook_index < 0:
+		return
+	hook_index = -1
+	hook_candidate = -1
+	hook_cooldown = 0.55
+	hook_age = 0.0
+	if launch_forward:
+		var steer: float = Input.get_axis("left","right")
+		if absf(steer) > 0.1:
+			facing = signf(steer)
+		velocity = Vector2(facing*145.0,-155.0)
+	else:
+		velocity = velocity.limit_length(SPEED)
+
+func grapple_step(delta: float) -> void:
+	var anchor: Vector2 = world.anchor_at(hook_index)
+	var origin: Vector2 = position-Vector2(0,12)
+	var offset: Vector2 = anchor-origin
+	hook_age += delta
+	if Input.is_action_just_pressed("jump") or (hook_age > 0.1 and Input.is_action_just_pressed("grapple")):
+		end_grapple(true)
+		return
+	if swim or hook_age > 0.8 or not world.grapple_clear(origin,anchor):
+		end_grapple(false)
+		return
+	if offset.length() <= 11.0:
+		world.add_fx("spark",anchor)
+		end_grapple(true)
+		return
+	if absf(offset.x) > 3.0:
+		facing = signf(offset.x)
+	velocity = offset.normalized()*GRAPPLE_SPEED
+	falling_speed = velocity.y
+	var before: Vector2 = position
+	move_and_slide()
+	position.x = clampf(position.x,7.0,float(world.data["width"])*16.0-7.0)
+	# Abort instead of dragging the player against a wall or ceiling.
+	if before.distance_to(position) < 0.5 and hook_age > 0.12:
+		end_grapple(false)
+	sprite.flip_h = facing < 0.0
+	sprite.play("run")
+	sprite.pause()
+	sprite.frame = 2
+	sprite.modulate.a = 0.55 if invulnerable > 0.0 and int(invulnerable*12.0)%2 == 0 else 1.0
+
 func can_hit(target: Vector2) -> bool:
-	if dying or frozen or sprite.animation != "attack" or attack_timer <= 0.0:
+	if dying or frozen or hook_index >= 0 or sprite.animation != "attack" or attack_timer <= 0.0:
 		return false
 	# The original sheet has two visible sweeps, on frames 0 and 4.
 	if sprite.frame not in [0, 1, 4, 5]:
@@ -179,11 +277,12 @@ func can_hit(target: Vector2) -> bool:
 	return world.chain_clear(position - Vector2(0,12), target - Vector2(0,12))
 
 func chain_ready() -> bool:
-	return not dying and not frozen and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0
+	return not dying and not frozen and hook_index < 0 and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0
 
 func hurt(push: float) -> void:
 	if invulnerable > 0.0 or frozen or dying:
 		return
+	end_grapple(false)
 	hp -= 1
 	attack_timer = 0.0
 	recovery_timer = RECOVERY
@@ -212,6 +311,15 @@ func bounce() -> void:
 func reset_at(p: Vector2) -> void:
 	spring_launch_timer = 0.0
 	position = p
+	hook_index = -1
+	hook_candidate = -1
+	hook_cooldown = 0.0
+	hook_age = 0.0
+	last_hook = -1
+	air_hooks = 0
+	dust_timer = 0.0
+	camera.position.x = 0.0
+	swim = false
 	dying = false
 	death_timer = 0.0
 	attack_timer = 0.0

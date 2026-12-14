@@ -1,7 +1,7 @@
 {
   "name": "Câmara das Faíscas",
   "theme": "dirt",
-  "hint": "Observe o aviso amarelo antes das descargas.",
+  "hint": "Desvie das serras e espere as descargas apagarem.",
   "width": 83,
   "height": 23,
   "spawn": [3, 15],
@@ -19,5 +19,6 @@
   "gate": [78, 0, 1, 15],
   "region": 5,
   "stage": 3,
-  "objective": "Encontre a chave"
+  "objective": "Encontre a chave",
+  "saws": [[17, 8, 6, 0, 3.2, 0.5], [54, 9, 5, 0, 3.8, 1.3]]
 }

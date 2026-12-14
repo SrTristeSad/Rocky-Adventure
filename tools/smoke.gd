@@ -33,6 +33,16 @@ func run() -> void:
 			break
 		expect(is_instance_valid(game.world.hero),"Player creation failed: %d" % (i+1))
 		expect(game.world.data.get("stage",0)==i%5+1,"Stage metadata mismatch")
+		var w = game.world
+		expect(w.anchors.size()==w.data.get("anchors",[]).size(),"Anchor count mismatch")
+		if not w.anchors.is_empty():
+			var bot = w.hero
+			bot.start_grapple(0)
+			expect(bot.hook_index==0 and bot.air_hooks==1,"Grapple state did not initialize")
+			bot.end_grapple(false)
+			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
+			bot.reset_at(w.checkpoint)
+			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
 		# Mark synthetic records in memory only. Do not call on_finish/save_progress.
 		game.records[str(i)] = {"gems":0,"coins":0,"time":0.0}
 		if i%5==0:

@@ -12,7 +12,7 @@
   "enemies": [[12, 15, 8, 16, "penguin"], [29, 15, 26, 33, "penguin"], [38, 15, 35, 42, "penguin"], [54, 15, 51, 58, "penguin"], [61, 10, 57, 65, "bird"]],
   "hazards": [],
   "checkpoints": [[25, 15]],
-  "decor": [[2, 15, "tree_b"], [26, 15, "tree_b"], [51, 15, "tree_b"]],
+  "decor": [[2, 15, "tree_b"], [26, 15, "tree_b"], [51, 15, "tree_b"], [16, 15, "rock"], [41, 15, "tree_b"], [68, 15, "rock"]],
   "crates": [[5, 15, "coin"], [26, 15, "repair"]],
   "pulse": [[17, 14, 2, 1, 3.6, 0], [42, 14, 2, 1, 3.1, 1.1]],
   "clear_enemies": true,
