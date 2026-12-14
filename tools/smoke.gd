@@ -640,6 +640,55 @@ func test_campaign_menu(game) -> void:
 	game.current = 0
 	game.show_menu()
 
+func test_hero_motion(w) -> void:
+	var motion = preload("res://scripts/hero_motion.gd")
+	var bot = w.hero
+	bot.reset_at(w.checkpoint)
+	expect(motion.air_phase(-100.0,"ground")=="rise","Jump phase")
+	expect(motion.air_phase(0.0,"rise")=="apex","Jump apex")
+	expect(motion.air_phase(5.0,"fall")=="fall","Fall hysteresis")
+	expect(motion.air_phase(80.0,"apex")=="fall","Descent phase")
+	expect(motion.pose_frame(1,0.75)==0 and motion.pose_frame(4,1.0)==3,"Pose clamp")
+	expect(is_equal_approx(motion.run_rate(115.0,115.0),1.0),"Normal run cadence")
+	bot.velocity = Vector2(57.5,0)
+	bot.update_motion_animation(true)
+	expect(bot.sprite.animation=="run" and is_equal_approx(bot.sprite.speed_scale,0.65),"Slow run cadence")
+	bot.velocity = Vector2(0,-150)
+	bot.update_motion_animation(false)
+	expect(bot.motion_phase=="rise" and bot.sprite.animation==("jump" if bot.knight else "run"),"Air rise animation")
+	bot.velocity.y = 0.0
+	bot.update_motion_animation(false)
+	expect(bot.motion_phase=="apex" and bot.visual_held and not bot.sprite.is_playing(),"Apex pose")
+	bot.velocity.y = 120.0
+	bot.update_motion_animation(false)
+	expect(bot.motion_phase=="fall" and bot.sprite.animation==("fall" if bot.knight else "run"),"Fall animation")
+	bot.swim = true
+	bot.update_motion_animation(false)
+	expect(bot.motion_phase=="swim" and bot.visual_held and not bot.sprite.is_playing(),"Swim held pose")
+	bot.swim = false
+	bot.velocity = Vector2(115,0)
+	bot.update_motion_animation(true)
+	expect(bot.sprite.animation=="run" and bot.sprite.is_playing() and not bot.visual_held,"Run did not resume after held pose")
+	bot.update_grapple_animation()
+	expect(bot.motion_phase=="hook" and bot.sprite.animation==("ledge" if bot.knight else "run"),"Grapple pose")
+	bot.velocity.y = -155.0
+	bot.update_motion_animation(false)
+	expect(bot.motion_phase=="rise" and bot.sprite.animation==("jump" if bot.knight else "run"),"Grapple exit pose")
+	bot.begin_attack(-1.0)
+	expect(bot.sprite.flip_h and is_equal_approx(bot.sprite.speed_scale,1.0) and not bot.visual_held,"Attack facing/rate/hold")
+	if bot.knight:
+		bot.sprite.frame = 2
+		bot.update_motion_animation(false)
+		expect(bot.active_swing() and bot.sprite.frame==2,"Motion update restarted sword swing")
+	else:
+		bot.attack_timer = 0.5
+		bot.update_motion_animation(false)
+		bot.sprite.frame = 1
+		bot.update_motion_animation(false)
+		expect(bot.active_swing() and bot.sprite.frame==1,"Motion update restarted chain swing")
+	bot.reset_at(w.checkpoint)
+	expect(bot.sprite.animation=="idle" and bot.sprite.frame==0 and not bot.visual_held and bot.motion_phase=="ground","Checkpoint visual reset")
+
 func test_fantasy(game) -> void:
 	var art = preload("res://scripts/fantasy_art.gd")
 	# CI uses synthetic sheets to exercise the licensed-art branch without sharing the source files.
@@ -654,6 +703,7 @@ func test_fantasy(game) -> void:
 	var w = game.world
 	var bot = w.hero
 	expect(bot.knight and w.fantasy_forest,"Fantasy art branch not installed")
+	test_hero_motion(w)
 	expect(bot.sprite.sprite_frames.get_frame_count("attack3")==8 and bot.sprite.sprite_frames.get_frame_count("block_idle")==8 and bot.sprite.sprite_frames.get_frame_count("death")==10,"Knight atlas mapping")
 	for index in range(3):
 		bot.begin_attack(1.0)
@@ -1179,6 +1229,8 @@ func run() -> void:
 		expect(is_instance_valid(game.world.hero),"Player creation failed: %d" % (i+1))
 		expect(game.world.data.get("stage",0)==i%5+1,"Stage metadata mismatch")
 		var w = game.world
+		if i==0:
+			test_hero_motion(w)
 		expect(w.anchors.size()==w.data.get("anchors",[]).size(),"Anchor count mismatch")
 		if not w.anchors.is_empty():
 			var bot = w.hero

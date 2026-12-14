@@ -298,3 +298,7 @@ O atlas original `assets/medieval/ground_strata.svg` possui 12 materiais de 128�
 ## Plataformas e mecanismos — v0.37
 
 Três novos atlas SVG editáveis: 48 células de plataformas móveis e frágeis (seis regiões, peças de extremidade, meio e peça única), quatro sprites de dispositivos mecânicos e um conjunto para a árvore que se transforma em ponte. Os destroços reutilizam o material quebradiço; os elevadores e pontes suspensas usam o acabamento regional e uma luz indicadora de estado. Engrenagens, alavancas e carrinhos recebem sprites próprios. A física, as regras de ativação, os tempos e as colisões existentes são preservados. A galeria automatizada deve ser comparada com a versão anterior.
+
+## Animação do protagonista — v0.38
+
+Controlador visual compartilhado pelo personagem antigo e pelo Hero Knight local: fases de subida, ápice e queda com histerese, cadência de corrida ligada à velocidade, retomada de animações pausadas, poses distintas de natação e gancho, recuperação visual imediata após soltar o gancho, orientação imediata ao atacar, e reset visual no checkpoint. As animações de ataque não recebem ajuste de velocidade e mantêm os quadros de contato originais. Não há novos sprites de natação ou salto do personagem antigo nesta atualização; os movimentos usam poses existentes. Os arquivos licenciados permanecem locais. A física e os tempos de combate não foram modificados intencionalmente. Os testes de regressão cobrem o caminho legado e o Hero Knight com atlas sintético; a qualidade visual com o atlas real ainda deve ser conferida.

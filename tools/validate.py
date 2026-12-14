@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.37.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.38.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -842,3 +842,16 @@ assert "Mechanism.device(world,1" in machine_src
 assert "Mechanism.tree(world,length)" in (ROOT/"scripts"/"tree_bridges.gd").read_text(encoding="utf-8")
 assert "test_mechanism_art(w)" in smoke
 print("PASS: regional moving/fragile deck atlas, machine devices, suspended decks and tree bridge art.")
+
+# Locomotion presentation must not change combat contact frames or physics constants.
+motion_src=(ROOT/"scripts"/"hero_motion.gd").read_text(encoding="utf-8")
+assert 'func air_phase(' in motion_src and 'func run_rate(' in motion_src
+assert 'func present_animation(' in hero and 'func update_motion_animation(' in hero
+assert 'elif visual_held and hold_frame<0:' in hero
+assert 'update_motion_animation(is_on_floor() and not launch_forward)' in hero
+assert 'return sprite.frame in ([3,4,5] if combo_step==2 else [2,3,4])' in hero
+assert 'return sprite.animation=="attack" and sprite.frame in [0,1,4,5]' in hero
+assert 'const ATTACK_LENGTHS: Array[float] = [0.60,0.60,0.80]' in hero
+assert 'const ATTACK_RANGE: float = 57.0' in hero
+assert 'test_hero_motion(w)' in smoke
+print("PASS: locomotion phase controller, held pose transitions, preserved contact frames and attack timing.")

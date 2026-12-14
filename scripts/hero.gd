@@ -3,6 +3,7 @@ extends CharacterBody2D
 const Art = preload("res://scripts/art.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
+const Motion = preload("res://scripts/hero_motion.gd")
 const SPEED: float = 115.0
 const JUMP: float = -258.0
 const GRAVITY: float = 540.0
@@ -43,6 +44,9 @@ var dust_timer: float = 0.0
 var shield_time: float = 0.0
 var overclock_time: float = 0.0
 var knight: bool = false
+var motion_phase: String = "ground"
+var visual_held: bool = false
+var landing_pose_timer: float = 0.0
 var combo_step: int = -1
 var combo_window: float = 0.0
 var guarding: bool = false
@@ -134,6 +138,7 @@ func setup_legacy_frames() -> void:
 func begin_attack(aim: float) -> void:
 	if absf(aim)>0.1:
 		facing = signf(aim)
+	sprite.flip_h = facing < 0.0
 	swing_id += 1
 	counter_swing = knight and counter_window>0.0
 	counter_window = 0.0
@@ -147,11 +152,10 @@ func begin_attack(aim: float) -> void:
 		combo_step = (combo_step+1)%3 if combo_window>0.0 else 0
 		attack_timer = ATTACK_LENGTHS[combo_step]
 		combo_window = 1.30
-		sprite.play(ATTACK_NAMES[combo_step])
-		sprite.frame = 0
-		sprite.frame_progress = 0.0
+		present_animation(ATTACK_NAMES[combo_step],1.0,-1,true)
 	else:
 		attack_timer = WINDUP+SWING
+		present_animation("transition to charge",1.0,-1,true)
 	world.cue("chain",position)
 
 func begin_roll() -> bool:
@@ -160,7 +164,8 @@ func begin_roll() -> bool:
 	roll_timer = 0.34
 	roll_cooldown = 0.90
 	jump_buffer = 0.0
-	sprite.play("roll")
+	sprite.flip_h = facing < 0.0
+	present_animation("roll",1.0,-1,true)
 	world.add_fx("step",position)
 	return true
 
@@ -185,6 +190,7 @@ func _physics_process(delta: float) -> void:
 	shield_time = maxf(0.0,shield_time-delta)
 	overclock_time = maxf(0.0,overclock_time-delta)
 	hurt_timer = maxf(0.0, hurt_timer - delta)
+	landing_pose_timer = maxf(0.0,landing_pose_timer-delta)
 	spring_launch_timer = maxf(0.0,spring_launch_timer-delta)
 	var move: float = TouchInput.axis("left", "right")
 	var submerged: bool = world.is_water(position + Vector2(0,-1))
@@ -306,54 +312,102 @@ func _physics_process(delta: float) -> void:
 			world.add_fx("land",position)
 			world.cue("impact",position,0.65 if falling_speed>230.0 else 0.0)
 			dust_timer = 0.18
+			landing_pose_timer = 0.10
 		elif absf(velocity.x) > 65.0 and dust_timer <= 0.0:
 			world.add_fx("step",position-Vector2(facing*6,0))
 			dust_timer = 0.16
 	if absf(move) > 0.1 and attack_timer <= 0.0 and roll_timer<=0.0:
 		facing = signf(move)
 	sprite.flip_h = facing < 0.0
-	sprite.speed_scale = 1.0
-	if knight:
-		update_knight_animation()
-	elif hurt_timer > 0.0:
-		sprite.play("hit")
-	elif attack_timer > SWING + 0.12:
-		sprite.play("transition to charge")
-	elif attack_timer > SWING:
-		sprite.play("charge")
-	elif attack_timer > 0.0:
-		sprite.play("attack")
-	elif swim or absf(velocity.x) > 10.0:
-		sprite.play("run")
-	else:
-		sprite.play("idle")
-	# No jump or swim animation was supplied: use the closest original pose.
-	if not knight and not is_on_floor() and not swim and attack_timer <= 0.0 and hurt_timer <= 0.0:
-		sprite.play("run")
-		sprite.pause()
-		sprite.frame = 2
+	update_motion_animation(is_on_floor())
 	sprite.modulate.a = 0.55 if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0 else 1.0
 
+func present_animation(name: String, rate: float = 1.0, hold_frame: int = -1, restart: bool = false) -> void:
+	# A finished non-looping animation stays on its last frame until the state changes.
+	# A previously held pose can resume even if the next state uses the same atlas row.
+	sprite.speed_scale = rate
+	var changed: bool = sprite.animation!=StringName(name)
+	if changed or restart:
+		sprite.play(name)
+		if restart:
+			sprite.set_frame_and_progress(0,0.0)
+	elif visual_held and hold_frame<0:
+		sprite.play(name)
+	if hold_frame>=0:
+		var index: int = clampi(hold_frame,0,sprite.sprite_frames.get_frame_count(name)-1)
+		sprite.pause()
+		if changed or sprite.frame!=index:
+			sprite.set_frame_and_progress(index,0.0)
+	visual_held = hold_frame>=0
+
+func hold_motion_pose(name: String, fraction: float) -> void:
+	var count: int = sprite.sprite_frames.get_frame_count(name)
+	present_animation(name,1.0,Motion.pose_frame(count,fraction))
+
 func update_knight_animation() -> void:
-	if hurt_timer>0.0:
-		sprite.play("hit")
-	elif roll_timer>0.0:
-		sprite.play("roll")
-	elif guard_flash>0.0:
-		sprite.play("block")
-	elif guarding:
-		sprite.play("block_idle")
-	elif attack_timer>0.0 and combo_step>=0:
-		sprite.play(ATTACK_NAMES[combo_step])
-	elif not is_on_floor() and not swim:
-		sprite.play("jump" if velocity.y<0.0 else "fall")
-	elif swim:
-		# The provided sheet has no swim; use a suspended airborne pose.
-		sprite.play("fall")
-	elif absf(velocity.x)>10.0:
-		sprite.play("run")
+	update_motion_animation(is_on_floor())
+
+func update_motion_animation(grounded: bool) -> void:
+	if dying:
+		return
+	# Track locomotion independently of the combat animation so leaving an attack
+	# in midair selects the correct pose without replaying the windup.
+	if swim:
+		motion_phase = "swim"
+	elif grounded:
+		motion_phase = "ground"
 	else:
-		sprite.play("idle")
+		motion_phase = Motion.air_phase(velocity.y,motion_phase)
+	if hurt_timer>0.0:
+		present_animation("hit")
+	elif knight and roll_timer>0.0:
+		present_animation("roll")
+	elif knight and guard_flash>0.0:
+		present_animation("block")
+	elif knight and guarding:
+		present_animation("block_idle")
+	elif attack_timer>0.0:
+		if knight and combo_step>=0:
+			present_animation(ATTACK_NAMES[combo_step])
+		elif not knight:
+			if attack_timer>SWING+0.12:
+				present_animation("transition to charge")
+			elif attack_timer>SWING:
+				present_animation("charge")
+			else:
+				present_animation("attack")
+	elif hook_index>=0:
+		update_grapple_animation()
+	elif swim:
+		# Neither supplied sheet has dedicated swimming frames: use distinct held
+		# ascent/descent poses instead of playing a land-running cycle underwater.
+		hold_motion_pose("fall" if knight else "run",Motion.swim_fraction(velocity.y))
+	elif motion_phase=="rise":
+		if knight:
+			present_animation("jump")
+		else:
+			hold_motion_pose("run",0.25)
+	elif motion_phase=="apex":
+		hold_motion_pose("jump" if knight else "run",1.0 if knight else 0.50)
+	elif motion_phase=="fall":
+		if knight:
+			present_animation("fall")
+		else:
+			hold_motion_pose("run",0.75)
+	elif absf(velocity.x)>10.0:
+		present_animation("run",Motion.run_rate(velocity.x,SPEED))
+	elif landing_pose_timer>0.0:
+		hold_motion_pose("fall" if knight else "run",1.0)
+	else:
+		present_animation("idle")
+
+func update_grapple_animation() -> void:
+	motion_phase = "hook"
+	sprite.flip_h = facing < 0.0
+	if knight:
+		present_animation("ledge")
+	else:
+		hold_motion_pose("run",0.25)
 
 func _draw() -> void:
 	if not knight or not active_swing():
@@ -377,6 +431,8 @@ func start_grapple(index: int) -> void:
 	counter_window = 0.0
 	parry_left = 0.0
 	recovery_timer = 0.0
+	landing_pose_timer = 0.0
+	update_grapple_animation()
 	world.add_fx("spark",world.anchor_at(index))
 	world.cue("chain",world.anchor_at(index))
 
@@ -394,6 +450,7 @@ func end_grapple(launch_forward: bool) -> void:
 		velocity = Vector2(facing*145.0,-155.0)
 	else:
 		velocity = velocity.limit_length(SPEED)
+	update_motion_animation(is_on_floor() and not launch_forward)
 
 func grapple_step(delta: float) -> void:
 	var anchor: Vector2 = world.anchor_at(hook_index)
@@ -421,13 +478,8 @@ func grapple_step(delta: float) -> void:
 	# Abort instead of dragging the player against a wall or ceiling.
 	if before.distance_to(position) < 0.5 and hook_age > 0.12:
 		end_grapple(false)
-	sprite.flip_h = facing < 0.0
-	if knight:
-		sprite.play("ledge")
-	else:
-		sprite.play("run")
-		sprite.pause()
-		sprite.frame = 2
+	if hook_index>=0:
+		update_grapple_animation()
 	sprite.modulate.a = 0.55 if invulnerable > 0.0 and int(invulnerable*12.0)%2 == 0 else 1.0
 
 func can_hit(target: Vector2) -> bool:
@@ -458,8 +510,7 @@ func hurt(push: float, blockable: bool = false) -> String:
 				guard_energy = maxf(0.0,guard_energy-0.34)
 			guard_flash = 0.20
 			invulnerable = 0.35 if precise else 0.27
-			sprite.play("block")
-			sprite.frame = 0
+			present_animation("block",1.0,-1,true)
 			var tint: Color = Color("f5d38a") if precise else Color("b7def0")
 			world.cue("impact",position-Vector2(0,12),0.5,tint)
 			world.add_fx("spark",position+Vector2(facing*10,-12))
@@ -491,11 +542,12 @@ func hurt(push: float, blockable: bool = false) -> String:
 		death_timer = 0.5
 		velocity = Vector2.ZERO
 		sprite.modulate.a = 1.0
-		sprite.play("death")
+		present_animation("death",1.0,-1,true)
 		return "hit"
 	hurt_timer = 0.2
 	invulnerable = 1.15
 	velocity = Vector2(push,-135)
+	present_animation("hit",1.0,-1,true)
 	return "hit"
 
 func launch() -> void:
@@ -545,7 +597,9 @@ func reset_at(p: Vector2, keep_module: bool = false) -> void:
 	facing = 1.0
 	sprite.flip_h = false
 	sprite.modulate.a = 1.0
-	sprite.play("idle")
+	motion_phase = "ground"
+	landing_pose_timer = 0.0
+	present_animation("idle",1.0,-1,true)
 	velocity = Vector2.ZERO
 	hp = 3
 	air = 12.0
