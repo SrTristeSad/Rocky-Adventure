@@ -1,0 +1,382 @@
+extends Node2D
+
+signal finished
+const Art = preload("res://scripts/art.gd")
+const Hero = preload("res://scripts/hero.gd")
+const Enemy = preload("res://scripts/enemy.gd")
+const Boss = preload("res://scripts/boss.gd")
+const Platform = preload("res://scripts/terrain.gd")
+const T: float = 16.0
+var data: Dictionary
+var hero
+var coins: int = 0
+var gems: int = 0
+var deaths: int = 0
+var elapsed: float = 0.0
+var clock: float = 0.0
+var checkpoint: Vector2
+var active_checkpoint: int = -1
+var pickups: Array = []
+var crates: Array = []
+var switch_states: Array[bool] = []
+var has_key: bool = false
+var boss_beaten: bool = false
+var boss_node
+var gate_body: StaticBody2D
+var gate_open: bool = false
+var won: bool = false
+var particles: Array = []
+var status: String = ""
+var status_time: float = 0.0
+var ground_rects: Array[Rect2] = []
+var water_rects: Array[Rect2] = []
+var sand_rects: Array[Rect2] = []
+var lava_rects: Array[Rect2] = []
+var danger_rects: Array[Rect2] = []
+
+func point(a: Array) -> Vector2:
+	return Vector2(float(a[0]),float(a[1])) * T
+
+func area(a: Array) -> Rect2:
+	return Rect2(point(a),Vector2(float(a[2]),float(a[3]))*T)
+
+func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
+	var b := StaticBody2D.new()
+	b.position = rect.position + rect.size / 2.0
+	b.collision_layer = 1
+	b.collision_mask = 2
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	col.one_way_collision = one_way
+	col.one_way_collision_margin = 2.0
+	b.add_child(col)
+	add_child(b)
+	return b
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for a in data["ground"]:
+		var r: Rect2 = area(a)
+		ground_rects.append(r)
+		body_for(r, int(a[3]) == 1)
+	for a in data.get("water",[]):
+		water_rects.append(area(a))
+	for a in data.get("sand",[]):
+		sand_rects.append(area(a))
+	for a in data.get("lava",[]):
+		lava_rects.append(area(a))
+	for a in data.get("hazards",[]):
+		danger_rects.append(area(a))
+	checkpoint = point(data["spawn"])
+	hero = Hero.new()
+	hero.world = self
+	hero.position = checkpoint
+	add_child(hero)
+	hero.z_index = 3
+	for a in data.get("fragile",[]):
+		var platform = Platform.new()
+		platform.setup(area(a),str(data["theme"]),hero,true)
+		add_child(platform)
+	for a in data.get("moving",[]):
+		var platform = Platform.new()
+		platform.setup(area(a),str(data["theme"]),hero,false,Vector2(float(a[4]),float(a[5]))*T,float(a[6]))
+		add_child(platform)
+	for a in data.get("enemies",[]):
+		var enemy = Enemy.new()
+		enemy.setup(a,self)
+		enemy.z_index = 2
+		add_child(enemy)
+	if data.has("boss"):
+		boss_node = Boss.new()
+		boss_node.setup(data["boss"],self)
+		boss_node.z_index = 2
+		add_child(boss_node)
+	for a in data.get("coins",[]):
+		pickups.append({"kind":"coin","p":point(a),"taken":false})
+	for a in data.get("gems",[]):
+		pickups.append({"kind":"gem","p":point(a),"taken":false})
+	if data.has("key"):
+		pickups.append({"kind":"key","p":point(data["key"]),"taken":false})
+	for a in data.get("crates",[]):
+		crates.append({"p":point(a),"reward":str(a[2]),"broken":false})
+	for a in data.get("switches",[]):
+		switch_states.append(false)
+	if data.has("gate"):
+		gate_body = body_for(area(data["gate"]))
+
+func chain_clear(from: Vector2, to: Vector2) -> bool:
+	if from.distance_squared_to(to) < 1.0:
+		return true
+	var query := PhysicsRayQueryParameters2D.create(from, to, 1)
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func is_water(p: Vector2) -> bool:
+	for r in water_rects:
+		if r.has_point(p):
+			return true
+	return false
+
+func surface_y(p: Vector2) -> float:
+	for r in water_rects:
+		if r.has_point(p):
+			return r.position.y
+	return -1000.0
+
+func is_sand(p: Vector2) -> bool:
+	for r in sand_rects:
+		if r.has_point(p):
+			return true
+	return false
+
+func wind_at(p: Vector2) -> float:
+	var wind: float = 0.0
+	for a in data.get("wind",[]):
+		if area(a).has_point(p):
+			wind += float(a[4]) * (0.45 + 0.95 * sin(clock * 1.5 + float(a[0])*0.1))
+	return wind
+
+func add_score(amount: int) -> void:
+	coins += amount
+
+func announce(message: String) -> void:
+	status = message
+	status_time = 2.6
+
+func burst(at: Vector2, tint: Color) -> void:
+	for i in range(9):
+		var angle: float = i * TAU / 9.0
+		particles.append({"p":at,"v":Vector2(cos(angle),sin(angle))*45.0,"t":0.42,"c":tint})
+
+func update_gate() -> void:
+	if gate_open or not data.has("gate"):
+		return
+	var open: bool = false
+	if data.has("key"):
+		open = has_key
+	elif data.has("boss"):
+		open = boss_beaten
+	else:
+		open = not switch_states.has(false)
+	if open:
+		gate_open = true
+		if is_instance_valid(gate_body):
+			gate_body.queue_free()
+		announce("Passagem aberta!")
+
+func respawn() -> void:
+	if won:
+		return
+	deaths += 1
+	hero.reset_at(checkpoint)
+	announce("De volta ao ponto de controle")
+
+func _physics_process(delta: float) -> void:
+	if won or not is_instance_valid(hero) or hero.frozen:
+		return
+	elapsed += delta
+	clock += delta
+	status_time = maxf(0.0,status_time-delta)
+	if hero.dying:
+		return
+	var p: Vector2 = hero.position
+	if p.y > float(data["height"])*T + 30.0:
+		respawn()
+		return
+	for r in lava_rects:
+		if r.has_point(p - Vector2(0,2)):
+			respawn()
+			return
+	for r in danger_rects:
+		if r.grow(-2.0).has_point(p-Vector2(0,5)):
+			hero.hurt(-signf(hero.velocity.x)*110.0)
+			break
+	for item in pickups:
+		if not item["taken"] and (p-Vector2(0,8)).distance_to(item["p"]) < 15.0:
+			item["taken"] = true
+			match item["kind"]:
+				"coin": coins += 1
+				"gem":
+					gems += 1
+					announce("Cristal %d/3" % gems)
+				"key":
+					has_key = true
+					update_gate()
+			burst(item["p"],Color("f9d779") if item["kind"] == "coin" else Color("81f0b7"))
+	var checks: Array = data.get("checkpoints",[])
+	for i in range(checks.size()):
+		var c: Vector2 = point(checks[i])
+		if i > active_checkpoint and p.distance_to(c) < 21.0:
+			checkpoint = c
+			active_checkpoint = i
+			hero.hp = 3
+			hero.air = 12.0
+			announce("Ponto de controle!")
+	for crate in crates:
+		if not crate["broken"] and hero.can_hit(crate["p"]):
+			crate["broken"] = true
+			burst(crate["p"] - Vector2(0,10),Color("d8a66b"))
+			if crate["reward"] == "repair" and hero.hp < 3:
+				hero.hp += 1
+				announce("Reparo +1")
+			else:
+				coins += 3
+				announce("Caixa: +3 moedas")
+	var switches: Array = data.get("switches",[])
+	for i in range(switches.size()):
+		var s: Vector2 = point(switches[i])
+		if not switch_states[i] and hero.can_hit(s):
+			switch_states[i] = true
+			burst(s-Vector2(0,12),Color("81f0b7"))
+			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])
+			update_gate()
+	var goal: Vector2 = point(data["goal"])
+	if p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open):
+		won = true
+		hero.frozen = true
+		finished.emit()
+	for i in range(particles.size()-1,-1,-1):
+		var particle: Dictionary = particles[i]
+		particle["t"] -= delta
+		particle["p"] += particle["v"] * delta
+		particle["v"] += Vector2(0,85)*delta
+		if particle["t"] <= 0.0:
+			particles.remove_at(i)
+	queue_redraw()
+
+func draw_frame(path: String, pos: Vector2, cell: Vector2, index: int = 0, tint: Color = Color.WHITE) -> void:
+	var texture: Texture2D = Art.tex(path)
+	var src := Rect2(Vector2(index*cell.x,0),cell)
+	draw_texture_rect_region(texture,Rect2(pos,cell),src,tint)
+
+func background_layer(path: String, factor: float, y: float, size: Vector2, camera_x: float, tint: Color = Color.WHITE) -> void:
+	var texture: Texture2D = Art.tex(path)
+	var start: float = floorf((camera_x*factor-300.0)/size.x)*size.x + camera_x*(1.0-factor)
+	for i in range(5):
+		draw_texture_rect(texture,Rect2(start+size.x*i,y,size.x,size.y),false,tint)
+
+func _draw() -> void:
+	if data.is_empty():
+		return
+	var theme: String = str(data["theme"])
+	var width: float = float(data["width"])*T
+	var height: float = float(data["height"])*T
+	var camera_pos: Vector2 = hero.camera.get_screen_center_position() if is_instance_valid(hero) else Vector2(240,135)
+	var sky: Color = Color("93cbd0")
+	match theme:
+		"desert": sky = Color("f4c88f")
+		"snow": sky = Color("b8d2e8")
+		"water": sky = Color("78c4d3")
+		"dirt": sky = Color("3b3a4d")
+		"lava": sky = Color("44283e")
+	draw_rect(Rect2(-64,-64,width+128,height+128),sky)
+	if theme == "desert":
+		background_layer("rocky/Backgrounds/desert_a.png",0.08,camera_pos.y-135,Vector2(512,270),camera_pos.x)
+		background_layer("rocky/Backgrounds/mountains_b.png",0.28,camera_pos.y-40,Vector2(512,256),camera_pos.x,Color("a87967"))
+	elif theme == "dirt" or theme == "lava":
+		background_layer("rocky/Backgrounds/mountains_b.png",0.18,camera_pos.y-135,Vector2(512,270),camera_pos.x,Color("b4899f") if theme == "lava" else Color("b1b8ca"))
+	else:
+		background_layer("rocky/Backgrounds/clouds.png",0.10,camera_pos.y-150,Vector2(512,256),camera_pos.x,Color(1,1,1,0.65))
+		background_layer("rocky/Backgrounds/mountains_a.png",0.22,camera_pos.y-38,Vector2(512,256),camera_pos.x,Color("9eb1c1"))
+		if theme != "snow":
+			background_layer("rocky/Backgrounds/trees.png",0.42,camera_pos.y-8,Vector2(512,256),camera_pos.x,Color("9cb6ac"))
+	for r in water_rects:
+		draw_rect(r,Color("247eaf"))
+		draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
+		for i in range(int(r.size.x/32.0)):
+			draw_frame("rocky/Deco/water_a_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*6.0)%8)
+		for i in range(int(r.size.x/24.0)):
+			var bx: float = r.position.x+i*24+10
+			var by: float = r.position.y+fposmod(i*37.0-clock*12.0,r.size.y)
+			draw_circle(Vector2(bx,by),2,Color(0.8,0.95,1,0.45),false,1.0)
+	for r in sand_rects:
+		draw_rect(r,Color("ca864d"))
+		for i in range(int(r.size.x/32.0)):
+			draw_frame("rocky/Enemies/quicksand_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*7)%8)
+	for r in lava_rects:
+		draw_rect(r,Color("e56a44"))
+		for i in range(int(r.size.x/48.0)+1):
+			draw_frame("rocky/Deco/lava.png",r.position+Vector2(i*48,-8),Vector2(48,48),int(clock*7)%8)
+	for a in data.get("decor",[]):
+		var tex: Texture2D = Art.tex("rocky/Deco/"+str(a[2])+".png")
+		var s: Vector2 = tex.get_size()
+		draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
+	var tiles: Texture2D = Art.tex("rocky/Tilesets/tileset_"+theme+".png")
+	for r in ground_rects:
+		var cols: int = int(r.size.x/T)
+		var rows: int = int(r.size.y/T)
+		for x in range(cols):
+			var xx: float = r.position.x + x*T
+			if xx < camera_pos.x-290 or xx > camera_pos.x+290:
+				continue
+			for y in range(rows):
+				var col: int = 3
+				var row: int = 3
+				if rows == 1:
+					col = 8 if x == 0 else (10 if x == cols-1 else 9)
+					row = 3
+					if theme == "lava":
+						col = 11 if x == 0 else (13 if x == cols-1 else 12)
+						row = 1
+				elif y == 0:
+					col = 2 if x == 0 else (5 if x == cols-1 else 3+x%2)
+					if theme == "lava" and x == cols-1:
+						col = 4
+					row = 1
+				elif y == rows-1:
+					col = 1 if x == 0 else (6 if x == cols-1 else 3+x%2)
+					if theme == "lava" and x == cols-1:
+						col = 5
+					row = 4
+				else:
+					col = 1 if x == 0 else (6 if x == cols-1 else 3+x%2)
+					if theme == "lava" and x == cols-1:
+						col = 5
+					row = 3
+				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),Rect2(col*T,row*T,T,T))
+	for r in danger_rects:
+		for i in range(int(r.size.x/16.0)):
+			draw_frame("rocky/Enemies/spikes.png",r.position+Vector2(i*16,0),Vector2(16,16))
+	for a in data.get("wind",[]):
+		var r: Rect2 = area(a)
+		var direction: float = signf(wind_at(r.get_center()))
+		for i in range(12):
+			var p := r.position + Vector2(fposmod(i*47.0+clock*direction*42.0,r.size.x),fposmod(i*23.0,r.size.y))
+			draw_line(p,p+Vector2(10*direction,0),Color(1,0.98,0.8,0.55),1.0)
+	for item in pickups:
+		if item["taken"]:
+			continue
+		var kind: String = str(item["kind"])
+		var p: Vector2 = item["p"] + Vector2(-8,-8+sin(clock*4.0+float(item["p"].x)*0.03)*2.0)
+		var path: String = "rocky/Objects/coin_gold.png"
+		var count: int = 8
+		if kind != "coin":
+			path = "rocky/Objects/"+kind+".png"
+			count = 5
+		draw_frame(path,p,Vector2(16,16),int(clock*8.0)%count)
+	for crate in crates:
+		if not crate["broken"]:
+			var at: Vector2 = crate["p"]
+			draw_frame("rocky/Objects/crate.png",at-Vector2(16,32),Vector2(32,32))
+			if crate["reward"] == "repair":
+				draw_rect(Rect2(at-Vector2(3,24),Vector2(6,2)),Color("81f0b7"))
+	var checks: Array = data.get("checkpoints",[])
+	for i in range(checks.size()):
+		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)
+		draw_frame("rocky/Objects/flag.png",point(checks[i])-Vector2(8,32),Vector2(32,32),int(clock*7)%9,tint)
+	var switches: Array = data.get("switches",[])
+	for i in range(switches.size()):
+		draw_frame("rocky/Objects/button.png",point(switches[i])-Vector2(8,16),Vector2(16,16),3 if switch_states[i] else 0)
+		if switch_states[i]:
+			draw_circle(point(switches[i])-Vector2(0,18),3,Color("81f0b7"))
+	if data.has("gate") and not gate_open:
+		var gate: Rect2 = area(data["gate"])
+		draw_rect(gate,Color("47394d"))
+		for y in range(int(gate.size.y/16.0)):
+			draw_rect(Rect2(gate.position+Vector2(2,y*16),Vector2(12,14)),Color("78788d"))
+		draw_frame("rocky/Objects/lock.png",gate.get_center()-Vector2(8,8),Vector2(16,16))
+	var flag: Vector2 = point(data["goal"])
+	draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
+	for particle in particles:
+		draw_rect(Rect2(particle["p"],Vector2(2,2)),particle["c"])
