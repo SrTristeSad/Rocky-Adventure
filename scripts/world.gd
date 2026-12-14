@@ -17,6 +17,7 @@ const Suspension = preload("res://scripts/suspension.gd")
 const Breaches = preload("res://scripts/breaches.gd")
 const CollapseChain = preload("res://scripts/collapse_chain.gd")
 const Feedback = preload("res://scripts/feedback.gd")
+const SecretRules = preload("res://scripts/secret_rules.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
@@ -25,6 +26,7 @@ var suspension = Suspension.new()
 var breaches = Breaches.new()
 var collapse_chain = CollapseChain.new()
 var feedback = Feedback.new()
+var secrets = SecretRules.new()
 var sound_enabled: bool = true
 var shake_enabled: bool = true
 var scenery = Scenery.new()
@@ -173,6 +175,7 @@ func _ready() -> void:
 	suspension.setup(self)
 	breaches.setup(self)
 	collapse_chain.setup(self)
+	secrets.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -225,10 +228,12 @@ func travel_bonus(enter: bool) -> void:
 	queue_redraw()
 
 func reveal_bonus() -> void:
-	if bonus.is_empty() or bonus_unlocked or in_bonus:
+	if bonus.is_empty() or bonus_unlocked or in_bonus or not secrets.ready():
 		return
 	bonus_unlocked = true
-	burst(point(bonus["entry"])-Vector2(0,12),Color("e7bd80"))
+	var entrance: Vector2 = point(bonus["entry"])-Vector2(0,12)
+	burst(entrance,Color("e7bd80"))
+	cue("confirm",entrance)
 	announce("Passagem secreta revelada!")
 
 func claim_treasure() -> void:
@@ -253,7 +258,7 @@ func bonus_hint() -> String:
 		return "ENCONTRE O BAÚ E USE A CORRENTE"
 	if bonus_unlocked and hero.position.distance_to(point(bonus["entry"])) < 25.0:
 		return "V / LB · ENTRAR NA PASSAGEM"
-	return ""
+	return secrets.hint()
 
 func update_bonus() -> void:
 	if bonus.is_empty():
@@ -265,7 +270,7 @@ func update_bonus() -> void:
 			travel_bonus(false)
 	else:
 		var entrance: Vector2 = point(bonus["entry"])
-		if not bonus_unlocked and hero.can_hit(entrance):
+		if not bonus_unlocked and secrets.mode=="panel" and hero.can_hit(entrance):
 			reveal_bonus()
 		if bonus_unlocked and hero.position.distance_to(entrance) < 25.0 and Input.is_action_just_pressed("interact"):
 			travel_bonus(true)
@@ -298,7 +303,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
@@ -500,6 +505,7 @@ func restore_checkpoint() -> void:
 	waterworks.restore(snapshot.get("waterworks",[]))
 	suspension.restore(snapshot.get("suspension",[]))
 	breaches.restore(snapshot.get("breaches",[]))
+	secrets.restore(snapshot.get("secrets",{}))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -533,6 +539,7 @@ func _physics_process(delta: float) -> void:
 	waterworks.step(delta)
 	suspension.step(delta)
 	collapse_chain.step(delta)
+	secrets.step()
 	var p: Vector2 = hero.position
 	if stage_events.update(delta):
 		return
@@ -718,6 +725,7 @@ func draw_bonus() -> void:
 		draw_frame("rocky/Objects/treasure_chest.png",chest-Vector2(16,32),Vector2(32,32),3 if treasure_claimed else 0)
 	else:
 		draw_bonus_door(point(bonus["entry"]),bonus_unlocked)
+		secrets.draw()
 
 func _draw() -> void:
 	if data.is_empty():

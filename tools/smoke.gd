@@ -52,6 +52,65 @@ func test_guardian(w, stage: int) -> void:
 	expect(is_instance_valid(w.boss_node) and not w.boss_beaten and not w.gate_open,"Checkpoint did not restore guardian")
 	expect(w.boss_node.hp == w.boss_node.max_hp,"Checkpoint did not restore HP")
 
+func unlock_secret(w) -> void:
+	var rule = w.secrets
+	match rule.mode:
+		"symbols":
+			for i in range(rule.order.size()):
+				rule.strike(rule.order[i],100+i)
+		"bridge":
+			var bridge: Dictionary = w.suspension.bridges[rule.index]
+			for i in range(bridge["locks"].size()):
+				w.suspension.release_lock(rule.index,i,100+i)
+			w.suspension.advance(rule.index,10.0)
+		"plate":
+			var at: Vector2 = w.puzzles.items[rule.index]["plate"]
+			w.puzzles.move_weight(rule.index,at.x)
+	if rule.mode=="panel":
+		w.reveal_bonus()
+	else:
+		rule.step()
+
+func test_secret_rules(w) -> void:
+	var rule = w.secrets
+	if rule.mode=="panel":
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	expect(not rule.ready(),"Secret started solved")
+	w.reveal_bonus()
+	expect(not w.bonus_unlocked,"Direct panel strike bypassed secret mechanism")
+	if rule.mode=="symbols":
+		expect(rule.strike(rule.order[0],1) and rule.progress==1,"First symbol rejected")
+		expect(not rule.strike(rule.order[1],1) and rule.progress==1,"One attack activated multiple symbols")
+		w.capture_checkpoint()
+		rule.strike(rule.order[2],2)
+		expect(rule.progress==0 and not rule.ready(),"Wrong symbol did not reset")
+		w.restore_checkpoint()
+		expect(rule.progress==1 and not w.bonus_unlocked,"Partial secret sequence not restored")
+		for i in range(1,rule.order.size()):
+			rule.strike(rule.order[i],10+i)
+	elif rule.mode=="bridge":
+		w.suspension.release_lock(rule.index,0,1)
+		rule.step()
+		expect(not w.bonus_unlocked,"Single cable revealed bridge secret")
+		w.suspension.release_lock(rule.index,1,2)
+		w.suspension.advance(rule.index,0.1)
+		rule.step()
+		expect(not w.bonus_unlocked,"Secret revealed before bridge landed")
+		w.suspension.advance(rule.index,10.0)
+	else:
+		expect(w.puzzles.all_solved(),"Optional secret blocked required objectives")
+		var at: Vector2 = w.puzzles.items[rule.index]["plate"]
+		w.puzzles.move_weight(rule.index,at.x)
+	rule.step()
+	expect(rule.ready() and w.bonus_unlocked,"Secret mechanism did not reveal passage")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	expect(w.bonus_unlocked and rule.ready(),"Completed secret lost at checkpoint")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(not rule.ready() and not w.bonus_unlocked,"Secret rollback failed")
+
 func test_bonus(w, stage: int) -> void:
 	var bot = w.hero
 	var original_position: Vector2 = w.point(w.data["spawn"])
@@ -61,7 +120,7 @@ func test_bonus(w, stage: int) -> void:
 	expect(not w.bonus_unlocked and not w.treasure_claimed and not w.in_bonus,"Secret initial state: %d" % stage)
 	w.travel_bonus(true)
 	expect(not w.in_bonus,"Unrevealed passage admitted hero")
-	w.reveal_bonus()
+	unlock_secret(w)
 	bot.hp = 2
 	bot.air = 5.0
 	bot.shield_time = 6.0
@@ -83,7 +142,7 @@ func test_bonus(w, stage: int) -> void:
 	expect(not w.in_bonus and not w.treasure_claimed and not w.bonus_unlocked,"Secret checkpoint rollback")
 	expect(w.coins == initial_coins and bot.position == original_position,"Bonus rollback lost position/coins")
 	expect(bot.shield_time==0.0,"Checkpoint retained shield")
-	w.reveal_bonus()
+	unlock_secret(w)
 	w.travel_bonus(true)
 	w.claim_treasure()
 	w.travel_bonus(false)
@@ -597,6 +656,7 @@ func run() -> void:
 		test_breaches(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
+			test_secret_rules(w)
 			test_bonus(w,i+1)
 		if i%5 == 4:
 			test_guardian(w,i+1)

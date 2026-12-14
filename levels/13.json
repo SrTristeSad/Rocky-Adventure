@@ -304,7 +304,11 @@
         1
       ]
     ],
-    "reward": 8
+    "reward": 8,
+    "unlock": {
+      "mode": "bridge",
+      "index": 1
+    }
   },
   "suspended_bridges": [
     {

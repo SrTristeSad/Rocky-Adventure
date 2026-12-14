@@ -126,11 +126,11 @@ func _draw() -> void:
 		puzzle_message = w.breaches.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.collapse_chain.hint()
-	if game.state == "play" and not puzzle_message.is_empty() and age >= 7.0:
+	var bonus_message: String = w.bonus_hint()
+	if game.state == "play" and bonus_message.is_empty() and not puzzle_message.is_empty() and age >= 7.0:
 		var pw: float = ThemeDB.fallback_font.get_string_size(puzzle_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-pw)*0.5-6,247,pw+12,23),Color(0.07,0.13,0.18,0.96))
 		text_at(puzzle_message,Vector2((480-pw)*0.5,262),10,Color("ffdf8d"))
-	var bonus_message: String = w.bonus_hint()
 	if game.state == "play" and not bonus_message.is_empty():
 		var bw: float = ThemeDB.fallback_font.get_string_size(bonus_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-bw)*0.5-6,247,bw+12,23),Color(0.07,0.13,0.18,0.96))

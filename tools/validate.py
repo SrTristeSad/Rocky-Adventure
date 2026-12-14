@@ -239,7 +239,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.21.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.22.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -633,3 +633,27 @@ assert 'config.set_value("feedback","sound",sound_enabled)' in game_src
 assert 'config.set_value("feedback","shake",shake_enabled)' in game_src
 assert "test_feedback(game)" in smoke
 print("PASS: original procedural SFX, bounded audio/particle pools, local camera feedback, independent settings and runtime test.")
+
+# Existing bonus rooms, now with distinct environmental discovery conditions.
+rules=[(i,d,d["bonus"]["unlock"]) for i,d,b in bonus_levels if "unlock" in b]
+assert [i for i,d,r in rules]==[8,13,27]
+assert [r["mode"] for i,d,r in rules]==["symbols","bridge","plate"]
+for i,d,r in rules:
+    if r["mode"]=="symbols":
+        assert sorted(r["order"])==list(range(len(r["nodes"])))==[0,1,2]
+        assert all(support(a,d["ground"]) for a in r["nodes"])
+        assert all(math.hypot(a[0]-d["bonus"]["entry"][0],a[1]-d["bonus"]["entry"][1])>=1.5 for a in r["nodes"])
+        assert all(not any(g[0]<=a[0]<=g[0]+g[2] and g[1]<a[1]<=g[1]+g[3] for g in d.get("pulse",[])) for a in r["nodes"])
+    elif r["mode"]=="bridge":
+        assert len(d["suspended_bridges"][r["index"]]["locks"])==2
+        assert not d.get("gate") and not d.get("clear_enemies")
+    else:
+        assert d["puzzles"][r["index"]]["required"] is False
+secret_src=(ROOT/"scripts/secret_rules.gd").read_text(encoding="utf-8")
+assert 'func strike(symbol: int, swing: int)' in secret_src
+assert 'world.reveal_bonus()' in secret_src
+assert 'secrets.mode=="panel"' in world_src and 'not secrets.ready()' in world_src
+assert 'secrets.restore(snapshot.get("secrets",{}))' in world_src
+assert 'secrets.setup(self)' in world_src and 'secrets.step()' in world_src
+assert 'test_secret_rules(w)' in smoke
+print("PASS: three distinct environmental secret rules, supported symbols, optional dependencies, checkpoint state and preserved twelve bonus rooms.")

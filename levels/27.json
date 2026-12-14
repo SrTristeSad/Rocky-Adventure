@@ -305,7 +305,11 @@
         1
       ]
     ],
-    "reward": 8
+    "reward": 8,
+    "unlock": {
+      "mode": "plate",
+      "index": 0
+    }
   },
   "collapse_fragile": true,
   "puzzles": [

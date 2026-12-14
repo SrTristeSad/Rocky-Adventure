@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.21
+# Rocky Adventure — protótipo 0.22
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -227,3 +227,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Impactos próximos acionam tremor curto (0,24 s, amplitude máxima de 3 pixels) e até 72 partículas de poeira ou fragmentos com cor contextual. A intensidade decai com a distância. Não há alteração da física, tempo de reação, sprites, mapas ou regras. Destroços não têm colisão.
 - Alavancas, contrapesos, disparos, pontes, árvores, reservatórios, plataformas quebráveis, colapsos, guardiões, coleta e movimentos de Rocky emitem sinais específicos. Pausar, morrer ou mudar de área interrompe efeitos anteriores. O menu de pausa oferece controles independentes de som e tremor, persistidos na seção `feedback` do save existente, sem alterar os registros de progresso.
 - CI da v0.20 (49353090832) aprovado. Smoke test da v0.21 inclui geração e cache dos dez sons, limites de partículas, decaimento e alcance do tremor, reset e persistência das opções. A audição real e o balanceamento visual precisam de teste humano. Resultado do CI da v0.21 pendente no momento deste commit.
+
+## Mudanças 0.22 — segredos ambientais
+
+- 2-3, Arquivo do Templo: três símbolos gravados em pedestais. Observe os desenhos acima da entrada e use a corrente na ordem indicada. Um golpe só ativa um símbolo; errar reinicia a sequência, sem penalidade de vida. O progresso parcial fica no checkpoint.
+- 3-3, Mirante Esquecido: a porta se conecta por um cabo à ponte B. Soltar as duas travas e esperar a ponte apoiar revela a passagem, mesmo que Rocky use os anéis para atravessar.
+- 6-2, Câmara de Basalto: o contrapeso opcional energiza o mecanismo da porta além do guincho. As outras nove entradas continuam reveladas por painéis rachados. As doze salas, recompensas, moedas, cristais, geometria e requisitos de campanha permanecem. Nenhum segredo é obrigatório para concluir o mapa.
+- `bonus.unlock` aceita `symbols` (`nodes`, `order`), `bridge` (`index`) e `plate` (`index`); sem esse campo, preserva a interação original. Os índices são inteiros normalizados. O HUD prioriza a mensagem da passagem, evitando sobreposição de dicas. Smoke test ampliado para impedir revelação direta, repetição de golpe, sequência incorreta, dependência da ponte e restauração do checkpoint. CI da v0.21 aprovado (49356753229); v0.22 sujeita à nova validação.
