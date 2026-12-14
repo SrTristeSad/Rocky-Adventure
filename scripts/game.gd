@@ -1,7 +1,7 @@
 extends Node2D
 
 const World = preload("res://scripts/world.gd")
-const Overworld = preload("res://scripts/overworld.gd")
+const CampaignMenu = preload("res://scripts/campaign_menu.gd")
 const HUD = preload("res://scripts/hud.gd")
 # Separate campaign save: the six-stage prototype remains intact.
 const SAVE: String = "user://rocky_campaign.cfg"
@@ -30,6 +30,7 @@ var level_cache: Dictionary = {}
 var layer: CanvasLayer
 var root: Control
 var hud: Control
+var campaign_menu: Control
 var overlay: Control
 var state: String = "menu"
 
@@ -152,7 +153,7 @@ func show_workshop() -> void:
 	button(box,"Sem módulo",choose_module.bind("none"),selected_module=="none")
 	if not shop_notice.is_empty():
 		label(box,shop_notice,10,Color("f0ba82"))
-	var back: Button = button(box,"Voltar ao mapa",show_menu)
+	var back: Button = button(box,"Voltar às fases",show_menu)
 	back.grab_focus()
 
 func choose_module(id: String) -> void:
@@ -212,6 +213,7 @@ func clear_ui() -> void:
 		child.queue_free()
 	overlay = null
 	hud = null
+	campaign_menu = null
 
 func clear_world() -> void:
 	if is_instance_valid(world):
@@ -301,7 +303,11 @@ func next_unfinished() -> int:
 			return i
 	return LEVELS-1
 
-func advance_map() -> void:
+func continue_campaign() -> void:
+	if records.size()<LEVELS:
+		start_level(next_unfinished())
+
+func return_to_campaign() -> void:
 	current = next_unfinished()
 	show_menu()
 
@@ -309,10 +315,11 @@ func show_menu() -> void:
 	state = "menu"
 	clear_world()
 	clear_ui()
-	var map := Overworld.new()
-	map.setup(self,current)
-	root.add_child(map)
-	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var menu := CampaignMenu.new()
+	menu.setup(self,current)
+	root.add_child(menu)
+	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	campaign_menu = menu
 
 func start_level(index: int) -> void:
 	if not map_available(index):
@@ -376,7 +383,7 @@ func pause_game() -> void:
 	shake_button = button(settings,"Tremor: ligado" if shake_enabled else "Tremor: desligado",toggle_feedback.bind("shake"))
 	shake_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(box,"Reiniciar fase",start_level.bind(current))
-	button(box,"Voltar ao mapa",show_menu)
+	button(box,"Voltar às fases",show_menu)
 
 func toggle_feedback(kind: String) -> void:
 	if kind=="sound":
@@ -424,11 +431,14 @@ func on_finish() -> void:
 		text = "Núcleo de Energia recuperado!\nCampanha: %d/%d fases\n" % [records.size(),LEVELS] + text
 	var title: String = "NÚCLEO RECUPERADO!" if current == LEVELS-1 else ("REGIÃO CONCLUÍDA!" if current%REGION_SIZE == 4 else "FASE CONCLUÍDA!")
 	var box: VBoxContainer = panel(title,text)
+	if records.size()<LEVELS:
+		var next: Button = button(box,"Próxima fase",continue_campaign)
+		next.grab_focus()
 	button(box,"Jogar novamente",start_level.bind(current))
-	button(box,"Voltar ao mapa",advance_map)
+	button(box,"Voltar às fases",return_to_campaign)
 
 func on_failed() -> void:
 	state = "failed"
 	var box: VBoxContainer = panel("FIM DAS TENTATIVAS","A fase não foi concluída. O progresso das outras fases permanece.")
 	button(box,"Tentar novamente",start_level.bind(current))
-	button(box,"Voltar ao mapa",show_menu)
+	button(box,"Voltar às fases",show_menu)

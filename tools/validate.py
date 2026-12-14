@@ -131,9 +131,6 @@ for level in levels:
             assert any(g[0]<=left<=right<=g[0]+g[2] and g[1]==y for g in level['ground']), f'Enemy patrol outside ground: {level["name"]} {kind} {left,right,y}'
 assert profiles['snake'][2] is False and profiles['shark'][2] is False and profiles['penguin'][2] is True
 assert profiles['cactus'][7]=='turret' and profiles['cannon'][7]=='turret'
-assert png_size(ROOT/'assets'/'ui'/'overworld.png')==(240,135)
-for i in range(1,7):
-    assert png_size(ROOT/'assets'/'ui'/f'region_{i:02}.png')==(240,135)
 def requirements(i):
     base=i//5*5
     return ([] if base==0 else [base-1]) if i%5==0 else ([base] if i%5 in (1,2) else ([base+1,base+2] if i%5==3 else [base+3]))
@@ -164,7 +161,7 @@ for d in levels:
 world_src=(ROOT/'scripts'/'world.gd').read_text(encoding='utf-8')
 assert 'var attempts: int = 3' in world_src and 'func restore_checkpoint()' in world_src
 assert 'snapshot["taken"]' in world_src and 'snapshot["defeated"]' in world_src and 'snapshot["switches"]' in world_src
-print('PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, six region boards, campaign prerequisites, springs, pulse timing, checkpoint restore structure.')
+print('PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, campaign prerequisites, springs, pulse timing, checkpoint restore structure.')
 
 # v0.6: mechanical anchors and saw rails. This models clear placement, not runtime input.
 assert [i for i,d in enumerate(levels,1) if d.get('anchors')]==[2,7,12,13,22,26,28]
@@ -239,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.22.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.23.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -317,7 +314,7 @@ print('PASS: twelve optional bonus rooms, two per region, supported entrances an
 # Workshop economy and module integration: static structure and reference model.
 workshop = (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
 hud_src = (ROOT/'scripts'/'hud.gd').read_text(encoding='utf-8')
-map_src = (ROOT/'scripts'/'overworld.gd').read_text(encoding='utf-8')
+map_src = (ROOT/'scripts'/'campaign_menu.gd').read_text(encoding='utf-8')
 smoke = (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
 assert all(f'"{id}": {{"name":' in workshop for id in ['none','repair','shield','overclock'])
 assert all(f'"price":{price}' in workshop for price in [0,5,8,6])
@@ -338,7 +335,7 @@ assert 'hero.reset_at(destination,true)' in world_src
 assert 'if not keep_module:' in hero and 'shield_time = 0.0' in hero
 assert 'shield_time = 12.0' in hero and 'overclock_time = 12.0' in hero
 assert 'if shield_time > 0.0:' in hero and 'delta*recovery_rate()' in hero
-assert 'SHOP_RECT' in map_src and 'open_workshop' in map_src and 'game.wallet()' in map_src
+assert 'open_workshop' in map_src and 'game.wallet()' in map_src and 'Button.new()' in map_src
 assert 'module_text' in hud_src and 'p.shield_time' in hud_src and 'p.overclock_time' in hud_src
 assert 'func test_workshop(' in smoke and 'rocky_smoke_%d.cfg' in smoke
 # Reference arithmetic: legacy results, three debits, replay without farming.
@@ -657,3 +654,14 @@ assert 'secrets.restore(snapshot.get("secrets",{}))' in world_src
 assert 'secrets.setup(self)' in world_src and 'secrets.step()' in world_src
 assert 'test_secret_rules(w)' in smoke
 print("PASS: three distinct environmental secret rules, supported symbols, optional dependencies, checkpoint state and preserved twelve bonus rooms.")
+
+# The campaign uses native buttons rather than an animated world map.
+assert 'preload("res://scripts/campaign_menu.gd")' in workshop
+assert 'preload("res://scripts/overworld.gd")' not in workshop
+assert not (ROOT/'scripts'/'overworld.gd').exists()
+assert 'func continue_campaign()' in workshop and 'start_level(next_unfinished())' in workshop
+assert 'play_button.disabled = not available' in map_src
+assert 'game.map_available(index)' in map_src and 'game.map_requirement(index)' in map_src
+assert 'game.records.size()>=game.LEVELS' in map_src
+assert 'test_campaign_menu(game)' in smoke
+print("PASS: native campaign menu, locked-stage guards, direct progression, workshop and original campaign save.")

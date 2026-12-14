@@ -604,6 +604,42 @@ func test_feedback(game) -> void:
 	game.shake_enabled = true
 	game.save_progress()
 
+func test_campaign_menu(game) -> void:
+	var menu = game.campaign_menu
+	expect(is_instance_valid(menu) and menu.stage_buttons.size()==5,"Campaign stage list missing")
+	expect(not menu.play_button.disabled and menu.region==0 and menu.selected==0,"New campaign selection")
+	menu.choose_stage(3)
+	expect(menu.play_button.disabled and not menu.detail.text.is_empty(),"Locked stage selectable for play")
+	menu.play_selected()
+	expect(game.state=="menu" and not is_instance_valid(game.world),"Locked stage launched")
+	menu.change_region(1)
+	expect(menu.region==1 and menu.play_button.disabled,"Locked region launched")
+	menu.change_region(-1)
+	expect(menu.region==0 and menu.selected==0,"Region return failed")
+	game.records["0"] = {"gems":2,"coins":5,"time":10.0,"medals":2}
+	menu.refresh()
+	expect(menu.stage_status[0].text.begins_with("OK"),"Completed stage status missing")
+	menu.choose_stage(1)
+	expect(not menu.play_button.disabled,"Unlocked branch unavailable in menu")
+	menu.choose_stage(2)
+	expect(not menu.play_button.disabled,"Second branch unavailable in menu")
+	menu.choose_stage(3)
+	expect(menu.play_button.disabled,"Junction bypassed unfinished branches")
+	game.continue_campaign()
+	expect(game.state=="play" and game.current==1,"Continue did not launch next unfinished phase")
+	game.records.clear()
+	game.current = 0
+	game.show_menu()
+	for i in range(game.LEVELS):
+		game.records[str(i)] = {"gems":0,"coins":0,"time":1.0}
+	menu = game.campaign_menu
+	menu.refresh()
+	expect(menu.continue_button.disabled,"Completed campaign still offered next phase")
+	expect(not menu.play_button.disabled,"Completed stage cannot be replayed")
+	game.records.clear()
+	game.current = 0
+	game.show_menu()
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -622,6 +658,7 @@ func run() -> void:
 	await process_frame
 	expect(game.map_available(0),"Stage 1 must be available")
 	expect(not game.map_available(29),"Final stage must be locked")
+	test_campaign_menu(game)
 	for i in range(30):
 		expect(game.map_available(i),"Progression blocked at stage %d" % (i+1))
 		if not game.map_available(i):

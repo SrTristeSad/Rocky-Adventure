@@ -17,3 +17,5 @@ v0.19 CI 49351588077: validacao estatica e importacao aprovadas, 30 fases instan
 v0.20 CI 49353090832: aprovado. v0.21: efeitos de audio sintetizados e cache, camera e particulas limitadas, controles de pausa e persistencia. Smoke test ampliado; resultado do novo CI pendente. Nenhum mapa alterado.
 
 v0.21 CI 49356753229: aprovado. v0.22: checagem estatica das tres regras ambientais, simbolos apoiados, dependencias opcionais, todos os outros campos dos tres mapas preservados. Smoke test ampliado; novo CI pendente.
+
+v0.22 CI 49358259841: aprovado. v0.23: substituicao do mapa-mundi por selecao de fases nativa; testes de bloqueio, progresso, oficina e continuacao. Todos os mapas e saves preservados; novo CI pendente.

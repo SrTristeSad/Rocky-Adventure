@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.22
+# Rocky Adventure — protótipo 0.23
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -11,9 +11,9 @@ Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball an
 - A/D ou setas: mover; Espaço/Z: pular (segure para alcançar maior altura).
 - W/S ou setas para cima/baixo: nadar. Espaço também faz subir.
 - X/J: atacar com a corrente; C/F: puxar-se até um anel iluminado; V: entrar/sair de passagem secreta; R: reiniciar a fase; Esc: pausar.
-- B: abrir a oficina no mapa ou ativar o módulo equipado durante a fase.
+- B: abrir a oficina na seleção de fases ou ativar o módulo equipado durante a fase.
 - Controle: direcional, A para pular, X para atacar, Y para usar os anéis, LB para atravessar passagens secretas e B para oficina/módulo.
-- Mapa: Q/E ou LB/RB alternam regiões; setas/WASD movem o robô nos caminhos, Enter/Espaço ou A entra na fase. Clique nas abas ou nos marcadores para navegar.
+- Seleção de fases: Q/E ou LB/RB alternam regiões; use os botões, o mouse ou a navegação de foco por teclado/controle. Escolha uma fase disponível e pressione Jogar fase, ou use Continuar campanha. Após vencer uma fase, Próxima fase abre diretamente a próxima fase incompleta acessível.
 
 ## Campanha — 30 fases, um objetivo
 
@@ -66,7 +66,7 @@ Três cristais opcionais por fase (90 ao todo). Três tentativas por fase. A mor
 ## Editar
 `levels/01.json` até `30.json` são mapas com geometrias próprias. Todas as coordenadas são medidas em tiles de 16 pixels; os pontos de spawn e inimigos usam os pés como referência. `ground` contém retângulos `[x,y,largura,altura]`. Retângulos de altura 1 são plataformas unidirecionais. `moving` adiciona `[deslocamento_x,deslocamento_y,periodo_em_segundos]`; `enemies` usa `[x,y,limite_esquerdo,limite_direito,tipo]`; `wind` adiciona força horizontal. `coins`, `gems`, `checkpoints` e `switches` contêm pontos. `boss` usa `[x,y,limite_esquerdo,limite_direito,perfil,início_da_arena,fim_da_arena]`; `boss_name` é o nome exibido no HUD.
 
-Scripts separados em controlador do jogo, mundo, personagem, plataformas, inimigos, chefe e utilidades de arte. As fases são construídas na execução a partir dos JSONs, sem TileMap editável visualmente no editor. O mapa-múndi é um Control interativo com seis mapas regionais em `assets/ui/region_01.png` a `region_06.png`, regeneráveis por `tools/build_regions.py` (Pillow). A ilha da v0.4 permanece no projeto como referência. A arte é mantida como arquivos PNG e o robô inclui o fonte Aseprite.
+Scripts separados em controlador do jogo, mundo, personagem, plataformas, inimigos, chefe e utilidades de arte. As fases são construídas na execução a partir dos JSONs, sem TileMap editável visualmente no editor. A seleção de fases agora utiliza controles nativos do Godot, sem mapa-múndi ou deslocamento de personagem entre marcadores. Os antigos PNGs regionais permanecem apenas como referências artísticas, sem uso na interface. A arte é mantida como arquivos PNG e o robô inclui o fonte Aseprite.
 
 ## Licenças e testes
 Os dois pacotes foram fornecidos pelo usuário: Rocky Roads e Ball and Chain Bot. Os arquivos ZIP recebidos não continham termos de licença. Confirme a licença com os autores antes de distribuir, publicar ou comercializar. Este é um protótipo para uso privado; nenhuma licença adicional é atribuída à arte.
@@ -234,3 +234,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - 3-3, Mirante Esquecido: a porta se conecta por um cabo à ponte B. Soltar as duas travas e esperar a ponte apoiar revela a passagem, mesmo que Rocky use os anéis para atravessar.
 - 6-2, Câmara de Basalto: o contrapeso opcional energiza o mecanismo da porta além do guincho. As outras nove entradas continuam reveladas por painéis rachados. As doze salas, recompensas, moedas, cristais, geometria e requisitos de campanha permanecem. Nenhum segredo é obrigatório para concluir o mapa.
 - `bonus.unlock` aceita `symbols` (`nodes`, `order`), `bridge` (`index`) e `plate` (`index`); sem esse campo, preserva a interação original. Os índices são inteiros normalizados. O HUD prioriza a mensagem da passagem, evitando sobreposição de dicas. Smoke test ampliado para impedir revelação direta, repetição de golpe, sequência incorreta, dependência da ponte e restauração do checkpoint. CI da v0.21 aprovado (49356753229); v0.22 sujeita à nova validação.
+
+## Mudanças 0.23 — seleção de fases sem mapa-múndi
+
+- Removido o antigo script de navegação animada. A interface mostra uma região por vez, cinco fases, estado de bloqueio/conclusão, cristais, detalhes do registro, baús e saldo. Botões nativos substituem o desenho manual e os cliques por coordenadas.
+- Continuar campanha e Próxima fase entram diretamente na primeira fase incompleta acessível; fases concluídas podem ser rejogadas. Os requisitos ramificados da campanha, a oficina, as configurações e o arquivo de progresso permanecem intactos. A seleção de regiões não desbloqueia níveis.
+- Alteração limitada à interface; os 30 mapas, protagonista e demais artes não foram substituídos. Os recursos gráficos antigos do mapa ficaram como referências sem uso. A reformulação para Hero Knight/High Forest será uma etapa distinta.
+- CI da v0.22 aprovado (49358259841). Testes da nova seleção adicionados, incluindo bloqueios, avanço, retorno e campanha concluída. Resultado da v0.23 pendente.
