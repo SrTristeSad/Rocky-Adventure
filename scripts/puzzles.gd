@@ -2,6 +2,7 @@ extends RefCounted
 # Authored horizontal rails keep counterweights recoverable. They are solid for
 # the robot, but not part of the terrain ray mask used by the chain.
 const Art = preload("res://scripts/art.gd")
+const TouchInput = preload("res://scripts/touch_input.gd")
 const HALF: float = 12.0
 const SEPARATION: float = 20.0
 const PUSH_SPEED: float = 76.0
@@ -79,7 +80,7 @@ func step(delta: float) -> void:
 	var p = world.hero
 	if p.dying or p.frozen:
 		return
-	var axis: float = Input.get_axis("left","right")
+	var axis: float = TouchInput.axis("left","right")
 	for i in range(items.size()):
 		var item: Dictionary = items[i]
 		if item["solved"]:

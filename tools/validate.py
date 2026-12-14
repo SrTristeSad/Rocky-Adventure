@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.26.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.27.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -713,3 +713,18 @@ assert 'const PARRY_TIME: float = 0.18' in hero and 'counter_window = COUNTER_TI
 assert 'return "parry" if precise else "blocked"' in hero and 'maxi(2,amount) if counter_swing' in hero
 assert 'test_forest_combat(w)' in smoke
 print("PASS: three forest combat roles independent of local art, telegraphs, locked dive, single hit, parry, counter and checkpoint rewards.")
+
+# Touch controls share gameplay rules but own their InputMap actions.
+touch_src=(ROOT/"scripts/touch_controls.gd").read_text(encoding="utf-8")
+touch_input_src=(ROOT/"scripts/touch_input.gd").read_text(encoding="utf-8")
+assert 'StringName("touch_"+action)' in touch_input_src
+assert 'Input.get_action_strength(virtual_action(action))' in touch_input_src
+assert 'InputEventScreenTouch' in touch_src and 'InputEventScreenDrag' in touch_src and 'event.canceled' in touch_src
+assert 'for finger in fingers.values()' in touch_src and 'Input.action_release(id)' in touch_src
+assert 'TouchInput.axis("left", "right")' in hero and 'TouchInput.just_pressed("defend")' in hero
+assert 'TouchInput.axis("left","right")' in (ROOT/"scripts/puzzles.gd").read_text(encoding="utf-8")
+assert 'TouchInput.just_pressed("interact")' in world_src and 'reset_controls.emit()' in world_src
+assert 'config.set_value("input","touch_mode",touch_mode)' in game_src
+assert 'Input.emulate_mouse_from_touch = not active' in game_src and 'NOTIFICATION_APPLICATION_FOCUS_OUT' in game_src
+assert 'await test_touch_controls(game)' in smoke
+print("PASS: independent touch action names, multitouch ownership, drag/cancel, menus and persisted Android controls.")

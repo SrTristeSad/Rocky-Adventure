@@ -24,11 +24,35 @@ func text_at(text: String, at: Vector2, font_size: int = 12, tint: Color = Color
 func icon_at(path: String, at: Vector2, frame: int = 0, tint: Color = Color.WHITE) -> void:
 	draw_texture_rect_region(Art.tex("rocky/UI/"+path+".png"),Rect2(at,Vector2(16,16)),Rect2(frame*16,0,16,16),tint)
 
+func mobile_hint(value: String) -> void:
+	if value.is_empty():
+		return
+	value = value.replace("V / LB","USAR").replace("C / Y","GANCHO").replace("C/Y","GANCHO").replace("K ESCUDO","ESCUDO")
+	var lines: Array[String] = []
+	var line: String = ""
+	for word in value.split(" ",false):
+		var candidate: String = word if line.is_empty() else line+" "+word
+		if not line.is_empty() and ThemeDB.fallback_font.get_string_size(candidate,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x>158.0:
+			lines.append(line)
+			line = word
+		else:
+			line = candidate
+	if not line.is_empty():
+		lines.append(line)
+	var height: float = float(lines.size())*13.0+8.0
+	var top: float = 264.0-height
+	draw_rect(Rect2(140,top,172,height),Color(0.07,0.13,0.18,0.88))
+	for i in range(lines.size()):
+		var text: String = lines[i]
+		var width: float = ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		text_at(text,Vector2(226-width*0.5,top+14.0+i*13.0),10,Color("ffdf8d"))
+
 func _draw() -> void:
 	if not is_instance_valid(game) or not is_instance_valid(game.world) or size.x < 1.0 or size.y < 1.0:
 		return
 	var w = game.world
 	var p = w.hero
+	var touch: bool = game.touch_visible()
 	draw_set_transform(Vector2.ZERO,0.0,size/DESIGN)
 	draw_rect(Rect2(0,0,480,27),Color("182735"))
 	draw_rect(Rect2(0,26,480,1),Color("7d9c9b"))
@@ -68,7 +92,7 @@ func _draw() -> void:
 	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
 	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
 	if p.knight:
-		var guard_label: String = "CONTRA-ATAQUE!" if p.counter_window>0.0 else ("DEFESA PERFEITA" if p.parry_left>0.0 else "K ESCUDO")
+		var guard_label: String = "CONTRA-ATAQUE!" if p.counter_window>0.0 else ("DEFESA PERFEITA" if p.parry_left>0.0 else ("ESCUDO" if touch else "K ESCUDO"))
 		var guard_tint: Color = Color("f5d38a") if p.counter_window>0.0 or p.parry_left>0.0 else Color("c5d9d8")
 		text_at(guard_label,Vector2(381,40),9,guard_tint)
 		draw_rect(Rect2(381,43,89,5),Color("394852"))
@@ -76,7 +100,7 @@ func _draw() -> void:
 	# Compact module indicator, separate from objectives and guardian bar.
 	if w.module_id != "none" and game.state == "play":
 		var info: Dictionary = game.module_info(w.module_id)
-		var module_text: String = "B · %s (%d)" % [info["name"],info["price"]]
+		var module_text: String = ("ITEM · %s (%d)" if touch else "B · %s (%d)") % [info["name"],info["price"]]
 		var module_tint: Color = Color("f4dc9f")
 		if w.module_used:
 			if p.shield_time > 0.0:
@@ -119,19 +143,19 @@ func _draw() -> void:
 		var title_y: float = 70.0 if w.module_id != "none" else 55.0
 		draw_rect(Rect2((480-tw)*0.5-13,title_y,tw+26,28),Color(0.07,0.13,0.18,0.90))
 		text_at(title,Vector2((480-tw)*0.5,title_y+19),17,Color("f8e4a7"))
-	if game.state == "play" and p.hook_candidate >= 0 and age >= 2.8:
+	if not touch and game.state == "play" and p.hook_candidate >= 0 and age >= 2.8:
 		var caption: String = "C / Y  ·  PUXAR CORRENTE"
 		var tw: float = ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-tw)*0.5-5,218,tw+10,17),Color(0.07,0.13,0.18,0.9))
 		text_at(caption,Vector2((480-tw)*0.5,230),10,Color("ffdf8d"))
 	# The hint disappears; the scene is no longer permanently covered by a footer.
-	if age < 7.0 and game.state == "play":
+	if not touch and age < 7.0 and game.state == "play":
 		draw_rect(Rect2(0,247,480,23),Color(0.07,0.13,0.18,0.88))
 		var value: String = str(w.data["hint"])
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		text_at(value,Vector2(maxf(6.0,(480.0-tw)*0.5),262),10,Color("d4e3de"))
 	var event_message: String = w.stage_events.hint()
-	if game.state == "play" and not event_message.is_empty():
+	if not touch and game.state == "play" and not event_message.is_empty():
 		var ew: float = ThemeDB.fallback_font.get_string_size(event_message,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 		draw_rect(Rect2(7,224,ew+12,18),Color(0.16,0.10,0.12,0.93))
 		text_at(event_message,Vector2(13,237),11,Color("ffd18c"))
@@ -149,27 +173,39 @@ func _draw() -> void:
 	if puzzle_message.is_empty():
 		puzzle_message = w.collapse_chain.hint()
 	var bonus_message: String = w.bonus_hint()
-	if game.state == "play" and bonus_message.is_empty() and not puzzle_message.is_empty() and age >= 7.0:
+	if not touch and game.state == "play" and bonus_message.is_empty() and not puzzle_message.is_empty() and age >= 7.0:
 		var pw: float = ThemeDB.fallback_font.get_string_size(puzzle_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-pw)*0.5-6,247,pw+12,23),Color(0.07,0.13,0.18,0.96))
 		text_at(puzzle_message,Vector2((480-pw)*0.5,262),10,Color("ffdf8d"))
-	if game.state == "play" and not bonus_message.is_empty():
+	if not touch and game.state == "play" and not bonus_message.is_empty():
 		var bw: float = ThemeDB.fallback_font.get_string_size(bonus_message,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
 		draw_rect(Rect2((480-bw)*0.5-6,247,bw+12,23),Color(0.07,0.13,0.18,0.96))
 		text_at(bonus_message,Vector2((480-bw)*0.5,262),10,Color("ffdf8d"))
+	if touch and game.state=="play":
+		var message: String = event_message
+		if message.is_empty():
+			message = bonus_message
+		if message.is_empty():
+			message = str(w.data["hint"]) if age<7.0 else puzzle_message
+		if message.is_empty() and p.hook_candidate>=0:
+			message = "GANCHO · alcançar o anel"
+		mobile_hint(message)
 	# Dedicated guardian HUD leaves the existing key/switch/oxygen indicators intact.
 	if game.state == "play" and is_instance_valid(w.boss_node) and w.boss_node.active and not w.boss_beaten:
 		var guardian = w.boss_node
 		var tone: Color = Color("7de6bc") if guardian.phase == "recover" else Color("ffd18c")
-		draw_rect(Rect2(78,222,324,25),Color(0.07,0.13,0.18,0.94))
-		draw_rect(Rect2(78,222,324,25),Color("687f88"),false,1.0)
-		text_at(guardian.display_name,Vector2(85,232),10,Color("f6e3b0"))
+		var gx: float = 104.0 if touch else 78.0
+		var gy: float = 111.0 if touch else 222.0
+		var gw: float = 272.0 if touch else 324.0
+		draw_rect(Rect2(gx,gy,gw,25),Color(0.07,0.13,0.18,0.94))
+		draw_rect(Rect2(gx,gy,gw,25),Color("687f88"),false,1.0)
+		text_at(guardian.display_name,Vector2(gx+7,gy+10),10,Color("f6e3b0"))
 		var cue: String = guardian.cue()
 		var cw: float = ThemeDB.fallback_font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
-		text_at(cue,Vector2(395-cw,232),10,tone)
-		var step: float = 308.0/float(guardian.max_hp)
+		text_at(cue,Vector2(gx+gw-7-cw,gy+10),10,tone)
+		var step: float = (gw-16.0)/float(guardian.max_hp)
 		for i in range(guardian.max_hp):
-			draw_rect(Rect2(86+i*step,236,step-2,6),Color("ec805f") if i < guardian.hp else Color("354550"))
+			draw_rect(Rect2(gx+8+i*step,gy+14,step-2,6),Color("ec805f") if i < guardian.hp else Color("354550"))
 	if w.status_time > 0.0 and game.state == "play":
 		var value: String = w.status
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x

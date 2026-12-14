@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.26
+# Rocky Adventure — protótipo 0.27
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, Hero Knight e High Forest são a nova direção artística, quando o pacote local de arte está instalado. O protótipo antigo continua como fallback em uma cópia limpa do GitHub.
 
@@ -10,7 +10,8 @@ Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, He
 ## Controles
 - A/D ou setas: mover; Espaço/Z: pular (segure para alcançar maior altura).
 - W/S ou setas para cima/baixo: nadar. Espaço também faz subir.
-- X/J: atacar com a corrente; C/F: puxar-se até um anel iluminado; V: entrar/sair de passagem secreta; R: reiniciar a fase; Esc: pausar.
+- X/J: atacar; K/Ctrl: defender; L/Shift: esquivar (Hero Knight); C/F: puxar-se até um anel iluminado; V: entrar/sair de passagem secreta; R: reiniciar a fase; Esc: pausar.
+- Celular: direcional de toque com diagonais para natação; botões independentes de ataque, salto, defesa, esquiva, gancho, interação, item e pausa. Gancho, interação e item aparecem conforme a fase e equipamento; defesa/esquiva exigem o Hero Knight. Modo automático em Android/iOS. No PC, Esc > Toque: ligado permite testar com o mouse e teclado simultaneamente.
 - B: abrir a oficina na seleção de fases ou ativar o módulo equipado durante a fase.
 - Controle: direcional, A para pular, X para atacar, Y para usar os anéis, LB para atravessar passagens secretas e B para oficina/módulo.
 - Seleção de fases: Q/E ou LB/RB alternam regiões; use os botões, o mouse ou a navegação de foco por teclado/controle. Escolha uma fase disponível e pressione Jogar fase, ou use Continuar campanha. Após vencer uma fase, Próxima fase abre diretamente a próxima fase incompleta acessível.
@@ -262,3 +263,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - A patrulha e a recuperação não causam dano de contato nesses três perfis. Cada investida ou mergulho pode atingir apenas uma vez; a checagem de segmento e linha de visão evita atravessar obstáculos. A abelha não persegue o alvo depois de marcar o mergulho. Canhões, guardiões e inimigos das outras regiões mantêm seus comportamentos. Não há dano ao pisar sobre inimigos.
 - Hero Knight: iniciar a defesa até 0,18 s antes do impacto frontal consome menos resistência (0,12 em vez de 0,34) e abre 1 s para iniciar um contra-ataque de dano 2. O ataque dourado consome a oportunidade; não acumula com a poção de força. Bloqueios interrompem ataques das novas criaturas, e a defesa perfeita deixa uma abertura de 1,6 s. Escudo comum, esquiva e poções mantêm as regras anteriores. Indicador no HUD e aviso visual de ataque/recuperação.
 - Recompensas são creditadas diretamente, uma vez por inimigo derrotado; a morte antes de um checkpoint restaura tanto criaturas quanto moedas, sem duplicar pagamento. Nenhum mapa, save, segredo ou pacote de arte foi alterado. A versão 0.25 passou no CI (49377376211); novos testes de estados, defesa, dano e recompensas adicionados. Balanceamento e arte real ainda exigem uma partida.
+
+## Mudanças 0.27 — controles para celular
+
+- Camada multitouch em tela cheia com coordenadas de referência 480×270: direcional com arrasto e diagonais, ataque/salto/defesa/esquiva à direita, gancho e interação contextuais, item de oficina e pausa. Cada dedo possui identidade própria, com união de ações para impedir que soltar um dedo solte outro. A movimentação, natação, contrapesos, combate, gancho e passagem secreta usam as mesmas regras físicas do PC. Teclado e controle continuam ativos, e o mouse pode testar o layout no computador.
+- Ações virtuais `touch_*` são independentes das ações físicas. Toques cancelados, mudança de fase, morte/checkpoint, pausa, perda de foco e troca de tela liberam os comandos virtuais. O toque que abre a pausa é processado ao soltar, evitando clicar também no menu seguinte. Menus usam os botões nativos com emulação de mouse; partidas desativam essa emulação. Orientação horizontal; proporção de tela preservada. Configuração `input/touch_mode` no save existente: automático, ligado ou desligado.
+- Dicas de fase, eventos e segredos são quebradas em linhas na área central inferior, sem cobrir os botões. Barra de guardião deslocada na interface de toque. Nenhum mapa, arte licenciada, save de progresso ou regra de combate foi substituído.
+- CI do último ajuste 0.26 aprovado (49378405000). Testes sintéticos adicionados para três dedos, diagonais, mudança de direção, dois dedos na mesma ação, teclado junto ao toque, cancelamento, coordenadas de viewport, pausa, persistência e reset. Não é um teste físico em Android nem uma exportação APK. Novo CI pendente.

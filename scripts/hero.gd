@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const Art = preload("res://scripts/art.gd")
+const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 const SPEED: float = 115.0
 const JUMP: float = -258.0
@@ -185,7 +186,7 @@ func _physics_process(delta: float) -> void:
 	overclock_time = maxf(0.0,overclock_time-delta)
 	hurt_timer = maxf(0.0, hurt_timer - delta)
 	spring_launch_timer = maxf(0.0,spring_launch_timer-delta)
-	var move: float = Input.get_axis("left", "right")
+	var move: float = TouchInput.axis("left", "right")
 	var submerged: bool = world.is_water(position + Vector2(0,-1))
 	var was_on_floor: bool = is_on_floor()
 	var old_swim: bool = swim
@@ -196,16 +197,16 @@ func _physics_process(delta: float) -> void:
 	counter_window = maxf(0.0,counter_window-delta)
 	roll_timer = maxf(0.0,roll_timer-delta)
 	roll_cooldown = maxf(0.0,roll_cooldown-delta)
-	guarding = knight and Input.is_action_pressed("defend") and not submerged and attack_timer<=0.0 and roll_timer<=0.0 and hook_index<0 and hurt_timer<=0.0 and guard_energy>=0.25
-	if guarding and Input.is_action_just_pressed("defend"):
+	guarding = knight and TouchInput.pressed("defend") and not submerged and attack_timer<=0.0 and roll_timer<=0.0 and hook_index<0 and hurt_timer<=0.0 and guard_energy>=0.25
+	if guarding and TouchInput.just_pressed("defend"):
 		parry_left = PARRY_TIME
 	if not guarding:
 		parry_left = 0.0
 	if guarding and absf(move)>0.1:
 		facing = signf(move)
-	if not guarding and guard_flash<=0.0 and not Input.is_action_pressed("defend"):
+	if not guarding and guard_flash<=0.0 and not TouchInput.pressed("defend"):
 		guard_energy = minf(1.0,guard_energy+0.48*delta)
-	if knight and Input.is_action_just_pressed("roll"):
+	if knight and TouchInput.just_pressed("roll"):
 		if absf(move)>0.1:
 			facing = signf(move)
 		begin_roll()
@@ -227,7 +228,7 @@ func _physics_process(delta: float) -> void:
 	if not submerged and not guarding and roll_timer<=0.0 and hurt_timer <= 0.0 and hook_cooldown <= 0.0 and air_hooks < 2 and attack_timer <= 0.0 and recovery_timer <= 0.0:
 		var aim: float = signf(move) if absf(move) > 0.1 else facing
 		hook_candidate = world.find_anchor(position-Vector2(0,12),aim,last_hook,GRAPPLE_RANGE)
-	if Input.is_action_just_pressed("grapple") and hook_candidate >= 0:
+	if TouchInput.just_pressed("grapple") and hook_candidate >= 0:
 		start_grapple(hook_candidate)
 		grapple_step(delta)
 		return
@@ -237,10 +238,10 @@ func _physics_process(delta: float) -> void:
 	if was_attacking and attack_timer <= 0.0:
 		counter_swing = false
 		recovery_timer = 0.16 if knight else RECOVERY
-	if Input.is_action_just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0 and not guarding and roll_timer<=0.0:
+	if TouchInput.just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0 and not guarding and roll_timer<=0.0:
 		begin_attack(move)
 	var in_sand: bool = world.is_sand(position + Vector2(0,-2))
-	if Input.is_action_just_pressed("jump") and roll_timer<=0.0 and not guarding:
+	if TouchInput.just_pressed("jump") and roll_timer<=0.0 and not guarding:
 		jump_buffer = 0.13
 	else:
 		jump_buffer = maxf(0.0, jump_buffer - delta)
@@ -252,8 +253,8 @@ func _physics_process(delta: float) -> void:
 		var breathing_point: Vector2 = position-Vector2(0,12)
 		var can_breathe: bool = not world.is_water(breathing_point) or world.has_air(breathing_point)
 		air = minf(12.0,air+delta*9.0) if can_breathe else maxf(0.0, air - delta)
-		var vertical: float = Input.get_axis("up", "down")
-		if Input.is_action_pressed("jump"):
+		var vertical: float = TouchInput.axis("up", "down")
+		if TouchInput.pressed("jump"):
 			vertical = -1.0
 		velocity.x = move_toward(velocity.x, move * 92.0, 420.0 * delta)
 		velocity.y = move_toward(velocity.y, vertical * 93.0 + 8.0, 400.0 * delta)
@@ -294,7 +295,7 @@ func _physics_process(delta: float) -> void:
 				jump_buffer = 0.0
 				coyote = 0.0
 		velocity.x = move_toward(velocity.x, target, accel * delta)
-		if Input.is_action_just_released("jump") and velocity.y < -95.0 and spring_launch_timer <= 0.0:
+		if TouchInput.just_released("jump") and velocity.y < -95.0 and spring_launch_timer <= 0.0:
 			velocity.y = -95.0
 	falling_speed = velocity.y
 	move_and_slide()
@@ -387,7 +388,7 @@ func end_grapple(launch_forward: bool) -> void:
 	hook_cooldown = 0.55
 	hook_age = 0.0
 	if launch_forward:
-		var steer: float = Input.get_axis("left","right")
+		var steer: float = TouchInput.axis("left","right")
 		if absf(steer) > 0.1:
 			facing = signf(steer)
 		velocity = Vector2(facing*145.0,-155.0)
@@ -399,7 +400,7 @@ func grapple_step(delta: float) -> void:
 	var origin: Vector2 = position-Vector2(0,12)
 	var offset: Vector2 = anchor-origin
 	hook_age += delta
-	if Input.is_action_just_pressed("jump") or (hook_age > 0.1 and Input.is_action_just_pressed("grapple")):
+	if TouchInput.just_pressed("jump") or (hook_age > 0.1 and TouchInput.just_pressed("grapple")):
 		end_grapple(true)
 		return
 	if swim or hook_age > 0.8 or not world.grapple_clear(origin,anchor):

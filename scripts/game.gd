@@ -3,6 +3,8 @@ extends Node2D
 const World = preload("res://scripts/world.gd")
 const CampaignMenu = preload("res://scripts/campaign_menu.gd")
 const HUD = preload("res://scripts/hud.gd")
+const TouchInput = preload("res://scripts/touch_input.gd")
+const TouchControls = preload("res://scripts/touch_controls.gd")
 # Separate campaign save: the six-stage prototype remains intact.
 const SAVE: String = "user://rocky_campaign.cfg"
 # Modules are optional, paid only when activated during a stage.
@@ -20,6 +22,10 @@ var sound_enabled: bool = true
 var shake_enabled: bool = true
 var sound_button: Button
 var shake_button: Button
+# 0 = automatic on mobile, 1 = show (desktop preview too), 2 = hide.
+var touch_mode: int = 0
+var touch_button: Button
+var touch_controls: Control
 const LEVELS: int = 30
 const REGION_SIZE: int = 5
 const REGIONS: Array[String] = ["Floresta","Deserto","Montanhas de Gelo","Costa Submersa","Minas Abandonadas","Fortaleza Vulcânica"]
@@ -55,6 +61,7 @@ func bind_key(action: String, keys: Array) -> void:
 		InputMap.action_add_event(action,e)
 
 func install_input() -> void:
+	TouchInput.install()
 	bind_key("left",[KEY_A,KEY_LEFT])
 	bind_key("right",[KEY_D,KEY_RIGHT])
 	bind_key("up",[KEY_W,KEY_UP])
@@ -94,7 +101,9 @@ func load_progress() -> void:
 	selected_module = "none"
 	sound_enabled = true
 	shake_enabled = true
+	touch_mode = 0
 	if config.load(save_path) == OK:
+		touch_mode = clampi(int(config.get_value("input","touch_mode",0)),0,2)
 		sound_enabled = bool(config.get_value("feedback","sound",true))
 		shake_enabled = bool(config.get_value("feedback","shake",true))
 		var stored = config.get_value("progress","records",{})
@@ -114,6 +123,7 @@ func save_progress() -> bool:
 	config.set_value("workshop","selected",selected_module)
 	config.set_value("feedback","sound",sound_enabled)
 	config.set_value("feedback","shake",shake_enabled)
+	config.set_value("input","touch_mode",touch_mode)
 	var result: Error = config.save(save_path)
 	if result != OK:
 		push_warning("Não foi possível salvar o progresso: %s" % error_string(result))
@@ -212,6 +222,10 @@ func level_data(index: int) -> Dictionary:
 	return {}
 
 func clear_ui() -> void:
+	if is_instance_valid(touch_controls):
+		touch_controls.configure(false)
+	touch_controls = null
+	Input.emulate_mouse_from_touch = true
 	for child in root.get_children():
 		root.remove_child(child)
 		child.queue_free()
@@ -220,6 +234,7 @@ func clear_ui() -> void:
 	campaign_menu = null
 
 func clear_world() -> void:
+	release_touch()
 	if is_instance_valid(world):
 		remove_child(world)
 		world.queue_free()
@@ -343,8 +358,10 @@ func start_level(index: int) -> void:
 	world.shake_enabled = shake_enabled
 	world.finished.connect(on_finish)
 	world.failed.connect(on_failed)
+	world.reset_controls.connect(release_touch)
 	add_child(world)
 	make_hud()
+	make_touch_controls()
 
 func make_hud() -> void:
 	var view := HUD.new()
@@ -352,6 +369,48 @@ func make_hud() -> void:
 	root.add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = view
+
+func touch_requested() -> bool:
+	return touch_mode==1 or (touch_mode==0 and OS.has_feature("mobile"))
+
+func touch_visible() -> bool:
+	return is_instance_valid(touch_controls) and touch_controls.enabled
+
+func make_touch_controls() -> void:
+	var controls := TouchControls.new()
+	controls.setup(self)
+	root.add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch_controls = controls
+	sync_touch_controls()
+
+func release_touch() -> void:
+	if is_instance_valid(touch_controls):
+		touch_controls.release_all()
+
+func sync_touch_controls() -> void:
+	var active: bool = state=="play" and touch_requested() and is_instance_valid(touch_controls)
+	if is_instance_valid(touch_controls):
+		touch_controls.configure(active)
+	# Native Buttons in menus still accept touch as mouse clicks. During play
+	# use only real screen events so one finger never creates two actions.
+	Input.emulate_mouse_from_touch = not active
+
+func touch_label() -> String:
+	return "Toque: "+["automático","ligado","desligado"][touch_mode]
+
+func cycle_touch_mode() -> void:
+	touch_mode = (touch_mode+1)%3
+	if is_instance_valid(touch_button):
+		touch_button.text = touch_label()
+	sync_touch_controls()
+	save_progress()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
+		release_touch()
+		if OS.has_feature("mobile") and state=="play":
+			pause_game.call_deferred()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == "play" and event.is_action_pressed("module"):
@@ -371,9 +430,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func pause_game() -> void:
-	if not is_instance_valid(world):
+	if state!="play" or not is_instance_valid(world):
 		return
 	state = "pause"
+	sync_touch_controls()
 	world.feedback.reset()
 	world.hero.frozen = true
 	world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -386,6 +446,7 @@ func pause_game() -> void:
 	sound_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shake_button = button(settings,"Tremor: ligado" if shake_enabled else "Tremor: desligado",toggle_feedback.bind("shake"))
 	shake_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	touch_button = button(box,touch_label(),cycle_touch_mode)
 	button(box,"Reiniciar fase",start_level.bind(current))
 	button(box,"Voltar às fases",show_menu)
 
@@ -414,9 +475,11 @@ func resume_game() -> void:
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.hero.frozen = false
 	state = "play"
+	sync_touch_controls()
 
 func on_finish() -> void:
 	state = "win"
+	sync_touch_controls()
 	var key: String = str(current)
 	var old: Dictionary = records.get(key,{"gems":0,"coins":0,"time":999999.0})
 	var earned: int = maxi(0,world.coins-int(old.get("coins",0)))
@@ -443,6 +506,7 @@ func on_finish() -> void:
 
 func on_failed() -> void:
 	state = "failed"
+	sync_touch_controls()
 	var box: VBoxContainer = panel("FIM DAS TENTATIVAS","A fase não foi concluída. O progresso das outras fases permanece.")
 	button(box,"Tentar novamente",start_level.bind(current))
 	button(box,"Voltar às fases",show_menu)

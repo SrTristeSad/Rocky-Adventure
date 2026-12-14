@@ -844,6 +844,81 @@ func test_forest_combat(w) -> void:
 	w.restore_checkpoint()
 	expect(w.coins==int(original["coins"]) and w.defeated.size()==original["defeated"].size(),"Creature reward rollback failed")
 
+func test_touch_controls(game) -> void:
+	var input = preload("res://scripts/touch_input.gd")
+	var old_mode: int = game.touch_mode
+	expect(old_mode==0,"Legacy save did not get automatic touch mode")
+	game.touch_mode = 1
+	game.start_level(0)
+	await process_frame
+	var touch = game.touch_controls
+	expect(is_instance_valid(touch) and touch.enabled and touch.visible,"Desktop touch preview not enabled")
+	expect(not Input.emulate_mouse_from_touch,"Play still emulated mouse clicks")
+	var right: Vector2 = touch.PAD_CENTER+Vector2(36,0)
+	var diagonal: Vector2 = touch.PAD_CENTER+Vector2(36,-34)
+	var left: Vector2 = touch.PAD_CENTER+Vector2(-36,0)
+	var jump: Vector2 = touch.BUTTONS["jump"].get_center()
+	var attack: Vector2 = touch.BUTTONS["attack"].get_center()
+	var pause: Vector2 = touch.BUTTONS["pause"].get_center()
+	touch.finger_down(0,right)
+	touch.finger_down(1,jump)
+	touch.finger_down(2,attack)
+	expect(input.axis("left","right")==1.0 and input.pressed("jump") and input.pressed("attack"),"Three simultaneous fingers failed")
+	touch.finger_drag(0,diagonal)
+	expect(input.pressed("right") and input.pressed("up"),"Diagonal swimming direction failed")
+	touch.finger_drag(0,left)
+	expect(input.axis("left","right")==-1.0 and not input.pressed("up") and input.pressed("jump"),"Direction slide released another finger")
+	touch.finger_down(3,jump)
+	touch.finger_up(1,jump)
+	expect(input.pressed("jump"),"First of two fingers released shared jump")
+	Input.action_press("jump")
+	touch.finger_up(3,jump)
+	expect(Input.is_action_pressed("jump") and input.pressed("jump") and not Input.is_action_pressed(input.virtual_action("jump")),"Touch release also released keyboard action")
+	Input.action_release("jump")
+	touch.finger_drag(2,Vector2(200,140))
+	expect(not input.pressed("attack") and input.pressed("left"),"Leaving button failed to release only that action")
+	touch.finger_up(2,Vector2(200,140),true)
+	touch.finger_up(0,left,true)
+	expect(touch.held.is_empty() and touch.fingers.is_empty() and not input.pressed("left"),"Canceled touches stuck")
+	# The actual Godot ScreenTouch path uses viewport coordinates, including stretch.
+	var event := InputEventScreenTouch.new()
+	event.index = 7
+	event.position = touch.get_global_transform_with_canvas()*(jump*touch.size/touch.DESIGN)
+	event.pressed = true
+	touch._input(event)
+	expect(input.pressed("jump"),"Viewport touch conversion failed")
+	event.pressed = false
+	event.canceled = true
+	touch._input(event)
+	expect(not input.pressed("jump"),"ScreenTouch cancellation failed")
+	touch.finger_down(0,right)
+	touch.finger_down(1,pause)
+	touch.finger_up(1,pause)
+	await process_frame
+	expect(game.state=="pause" and not touch.enabled and not input.pressed("right"),"Pause button did not release and hide controls")
+	expect(Input.emulate_mouse_from_touch,"Native menu touch clicks not restored")
+	game.cycle_touch_mode()
+	expect(game.touch_mode==2,"Touch mode did not cycle")
+	game.cycle_touch_mode()
+	expect(game.touch_mode==0,"Touch mode did not return to automatic")
+	game.cycle_touch_mode()
+	expect(game.touch_mode==1 and game.save_progress(),"Touch mode save failed")
+	game.load_progress()
+	expect(game.touch_mode==1,"Touch mode not persistent")
+	game.resume_game()
+	expect(touch.enabled and touch.fingers.is_empty(),"Resume left stale touches")
+	touch.finger_down(0,right)
+	game.world.restore_checkpoint()
+	expect(not input.pressed("right") and touch.fingers.is_empty(),"Checkpoint kept movement pressed")
+	touch.finger_down(0,jump)
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	expect(not input.pressed("jump"),"Focus loss kept touch pressed")
+	touch.finger_down(0,attack)
+	game.show_menu()
+	expect(not input.pressed("attack") and not game.touch_visible() and Input.emulate_mouse_from_touch,"Leaving stage kept touch actions")
+	game.touch_mode = old_mode
+	game.save_progress()
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -864,6 +939,7 @@ func run() -> void:
 	expect(not game.map_available(29),"Final stage must be locked")
 	test_campaign_menu(game)
 	test_fantasy(game)
+	await test_touch_controls(game)
 	for i in range(30):
 		expect(game.map_available(i),"Progression blocked at stage %d" % (i+1))
 		if not game.map_available(i):

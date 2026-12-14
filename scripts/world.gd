@@ -2,7 +2,9 @@ extends Node2D
 
 signal finished
 signal failed
+signal reset_controls
 const Art = preload("res://scripts/art.gd")
+const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var fantasy_forest: bool = false
 const Hero = preload("res://scripts/hero.gd")
@@ -272,13 +274,13 @@ func update_bonus() -> void:
 	if in_bonus:
 		if not treasure_claimed and hero.can_hit(bonus_point(bonus["chest"])):
 			claim_treasure()
-		if hero.position.distance_to(bonus_point(bonus["spawn"])) < 25.0 and Input.is_action_just_pressed("interact"):
+		if hero.position.distance_to(bonus_point(bonus["spawn"])) < 25.0 and TouchInput.just_pressed("interact"):
 			travel_bonus(false)
 	else:
 		var entrance: Vector2 = point(bonus["entry"])
 		if not bonus_unlocked and secrets.mode=="panel" and hero.can_hit(entrance):
 			reveal_bonus()
-		if bonus_unlocked and hero.position.distance_to(entrance) < 25.0 and Input.is_action_just_pressed("interact"):
+		if bonus_unlocked and hero.position.distance_to(entrance) < 25.0 and TouchInput.just_pressed("interact"):
 			travel_bonus(true)
 
 func spawn_enemies() -> void:
@@ -467,6 +469,7 @@ func respawn() -> void:
 	deaths += 1
 	attempts -= 1
 	hero.frozen = true
+	reset_controls.emit()
 	feedback.reset()
 	if attempts <= 0:
 		call_deferred("emit_signal", "failed")
@@ -474,6 +477,7 @@ func respawn() -> void:
 	restore_checkpoint.call_deferred()
 
 func restore_checkpoint() -> void:
+	reset_controls.emit()
 	coins = int(snapshot["coins"])
 	gems = int(snapshot["gems"])
 	has_key = bool(snapshot["key"])

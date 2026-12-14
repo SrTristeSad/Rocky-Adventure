@@ -25,3 +25,5 @@ v0.23 CI 49364966796: aprovado. v0.24: migracao opcional Hero Knight/High Forest
 v0.24 CI 49367072753: aprovado. v0.25: doze pocoes em cinco mapas, quatro tipos, geometria verificada, temporizadores, protecao contra combate, restauração e testes adicionados. Demais dados dos mapas preservados; CI pendente.
 
 v0.25 CI 49377376211: aprovado. v0.26: perfis da floresta independentes dos sprites, aviso/ataque/recuperacao, parry de 0,18s, contra-ataque, recompensas sem duplicacao. Nenhum mapa ou arte alterados; novo CI pendente.
+
+v0.26 fix CI 49378405000: aprovado. v0.27: controles multitouch, acoes isoladas, direcional diagonal, botoes contextuais, pausa, persistencia e HUD movel. Smoke test ampliado; CI pendente. Nenhum APK ou aparelho Android testado.
