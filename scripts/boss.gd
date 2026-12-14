@@ -1,6 +1,7 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+const Medieval = preload("res://scripts/medieval_art.gd")
 # Sprite profiles use only occupied cells from the supplied atlases.
 # sheet, cell width, cell height, scale, faces right, HP, body radius, body height
 const PROFILES: Dictionary = {
@@ -95,6 +96,11 @@ func _ready() -> void:
 			add_anim(frames,"move",path,cell,0,[0,1,2,3,4,5],9.0)
 			add_anim(frames,"charge",path,cell,0,[1,3,4],9.0)
 			add_anim(frames,"attack",path,cell,0,[0,1,2,3,4,5],14.0)
+	if kind=="forest_bear":
+		frames = Medieval.guardian_frames()
+		cell = Vector2i(64,48)
+		scale_factor = 1.0
+		faces_right = true
 	sprite = AnimatedSprite2D.new()
 	sprite.sprite_frames = frames
 	sprite.scale = Vector2.ONE*scale_factor

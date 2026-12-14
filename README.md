@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.27
+# Rocky Adventure — protótipo 0.28
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, Hero Knight e High Forest são a nova direção artística, quando o pacote local de arte está instalado. O protótipo antigo continua como fallback em uma cópia limpa do GitHub.
 
@@ -270,3 +270,9 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Ações virtuais `touch_*` são independentes das ações físicas. Toques cancelados, mudança de fase, morte/checkpoint, pausa, perda de foco e troca de tela liberam os comandos virtuais. O toque que abre a pausa é processado ao soltar, evitando clicar também no menu seguinte. Menus usam os botões nativos com emulação de mouse; partidas desativam essa emulação. Orientação horizontal; proporção de tela preservada. Configuração `input/touch_mode` no save existente: automático, ligado ou desligado.
 - Dicas de fase, eventos e segredos são quebradas em linhas na área central inferior, sem cobrir os botões. Barra de guardião deslocada na interface de toque. Nenhum mapa, arte licenciada, save de progresso ou regra de combate foi substituído.
 - CI do último ajuste 0.26 aprovado (49378405000). Testes sintéticos adicionados para três dedos, diagonais, mudança de direção, dois dedos na mesma ação, teclado junto ao toque, cancelamento, coordenadas de viewport, pausa, persistência e reset. Não é um teste físico em Android nem uma exportação APK. Novo CI pendente.
+
+## Mudanças 0.28 — arte complementar da floresta
+
+- Três atlases SVG originais editáveis (80 células, incluindo estados estáticos repetidos), importados como texturas pelo Godot: ícones, objetos e Guardião do Bosque. Moedas, cristais, chaves, corações, espinhos, molas, caixas, contrapesos, baús, estandartes, portas e grades recebem a paleta medieval; os lançadores passam a ter aparência de bestas fixas e disparam virotes. O chefe recebe visual de urso de pedra encantado, com musgo e runa, e quatro animações. Os pontos de colisão, velocidade de disparo, vida e regras permanecem intactos.
+- Os novos recursos da floresta estão no GitHub, inclusive na cópia sem os pacotes locais licenciados. Não é preciso substituir o ZIP de arte v0.24. As demais regiões ainda conservam parte da direção artística anterior; não foi feita uma troca completa de todos os biomas.
+- CI da v0.27 aprovado (49381937469). Validação da v0.28 verifica dimensões, células não vazias após importação, seleção de atlas, perfil do chefe e regressão das 30 fases. Teste visual com o Hero Knight/High Forest reais ainda necessário.

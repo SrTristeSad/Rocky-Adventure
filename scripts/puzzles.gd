@@ -2,6 +2,7 @@ extends RefCounted
 # Authored horizontal rails keep counterweights recoverable. They are solid for
 # the robot, but not part of the terrain ray mask used by the chain.
 const Art = preload("res://scripts/art.gd")
+const Medieval = preload("res://scripts/medieval_art.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
 const HALF: float = 12.0
 const SEPARATION: float = 20.0
@@ -138,11 +139,18 @@ func draw() -> void:
 		world.draw_line(Vector2(float(item["left"]),feet.y-2),Vector2(float(item["right"]),feet.y-2),Color("a7adb2"),2.0)
 		world.draw_rect(Rect2(plate-Vector2(10,3),Vector2(20,3)),tint)
 		world.draw_rect(Rect2(plate-Vector2(11,6),Vector2(22,3)),Color("293943"))
-		world.draw_texture_rect_region(Art.tex("rocky/Objects/crate.png"),Rect2(feet-Vector2(HALF,HALF*2.0),Vector2(HALF*2.0,HALF*2.0)),Rect2(0,0,32,32))
+		var dest := Rect2(feet-Vector2(HALF,HALF*2.0),Vector2(HALF*2.0,HALF*2.0))
+		if world.medieval_props:
+			Medieval.object_rect(world,"weight",dest)
+		else:
+			world.draw_texture_rect_region(Art.tex("rocky/Objects/crate.png"),dest,Rect2(0,0,32,32))
 		world.draw_rect(Rect2(feet-Vector2(8,15),Vector2(16,5)),tint)
 		if is_instance_valid(item["gate"]) and not item["solved"]:
 			var door: Rect2 = item["door"]
-			world.draw_rect(door,Color("263744"))
-			for y in range(int(door.size.y/16.0)):
-				world.draw_rect(Rect2(door.position+Vector2(2,y*16+2),Vector2(maxf(door.size.x-4,2),11)),tint.darkened(0.2))
+			if world.medieval_props:
+				Medieval.gate(world,door)
+			else:
+				world.draw_rect(door,Color("263744"))
+				for y in range(int(door.size.y/16.0)):
+					world.draw_rect(Rect2(door.position+Vector2(2,y*16+2),Vector2(maxf(door.size.x-4,2),11)),tint.darkened(0.2))
 			world.draw_rect(Rect2(door.position+Vector2(0,door.size.y-20),Vector2(door.size.x,4)),tint)

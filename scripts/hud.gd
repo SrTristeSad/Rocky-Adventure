@@ -1,6 +1,7 @@
 extends Control
 
 const Art = preload("res://scripts/art.gd")
+const Medieval = preload("res://scripts/medieval_art.gd")
 const Potions = preload("res://scripts/potions.gd")
 const DESIGN := Vector2(480,270)
 var game
@@ -22,6 +23,9 @@ func text_at(text: String, at: Vector2, font_size: int = 12, tint: Color = Color
 	draw_string(ThemeDB.fallback_font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,tint)
 
 func icon_at(path: String, at: Vector2, frame: int = 0, tint: Color = Color.WHITE) -> void:
+	if is_instance_valid(game.world) and game.world.medieval_props:
+		Medieval.icon(self,"heart" if path=="hearts" else path,at,1 if path=="hearts" and frame>0 else frame)
+		return
 	draw_texture_rect_region(Art.tex("rocky/UI/"+path+".png"),Rect2(at,Vector2(16,16)),Rect2(frame*16,0,16,16),tint)
 
 func mobile_hint(value: String) -> void:

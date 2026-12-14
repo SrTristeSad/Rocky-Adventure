@@ -4,9 +4,11 @@ signal finished
 signal failed
 signal reset_controls
 const Art = preload("res://scripts/art.gd")
+const Medieval = preload("res://scripts/medieval_art.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var fantasy_forest: bool = false
+var medieval_props: bool = false
 const Hero = preload("res://scripts/hero.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
@@ -121,7 +123,8 @@ func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	fantasy_forest = str(data.get("theme",""))=="forest" and Fantasy.forest_ready()
+	medieval_props = str(data.get("theme",""))=="forest"
+	fantasy_forest = medieval_props and Fantasy.forest_ready()
 	time_left = float(data.get("time_limit",-1.0))
 	for a in data["ground"]:
 		var r: Rect2 = area(a)
@@ -713,6 +716,9 @@ func draw_atmosphere(theme: String, center: Vector2) -> void:
 		draw_rect(Rect2(at,Vector2(1+(i%2),1+(i%2))),tint)
 
 func draw_bonus_door(at: Vector2, opened: bool) -> void:
+	if medieval_props:
+		Medieval.prop(self,"door",at,2 if opened else 0)
+		return
 	if opened:
 		draw_rect(Rect2(at-Vector2(12,30),Vector2(24,30)),Color("203039"))
 		draw_rect(Rect2(at-Vector2(12,30),Vector2(24,30)),Color("d0b37f"),false,2.0)
@@ -735,7 +741,10 @@ func draw_bonus() -> void:
 		var chest: Vector2 = bonus_point(bonus["chest"])
 		if not treasure_claimed:
 			draw_circle(chest-Vector2(0,12),16.0+sin(clock*4.0)*2.0,Color(1.0,0.8,0.35,0.20))
-		draw_frame("rocky/Objects/treasure_chest.png",chest-Vector2(16,32),Vector2(32,32),3 if treasure_claimed else 0)
+		if medieval_props:
+			Medieval.prop(self,"chest",chest,1 if treasure_claimed else 0)
+		else:
+			draw_frame("rocky/Objects/treasure_chest.png",chest-Vector2(16,32),Vector2(32,32),3 if treasure_claimed else 0)
 	else:
 		draw_bonus_door(point(bonus["entry"]),bonus_unlocked)
 		secrets.draw()
@@ -826,10 +835,16 @@ func _draw() -> void:
 				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),region)
 	for r in danger_rects:
 		for i in range(int(r.size.x/16.0)):
-			draw_frame("rocky/Enemies/spikes.png",r.position+Vector2(i*16,0),Vector2(16,16))
+			if medieval_props:
+				Medieval.icon(self,"spike",r.position+Vector2(i*16,0))
+			else:
+				draw_frame("rocky/Enemies/spikes.png",r.position+Vector2(i*16,0),Vector2(16,16))
 	for a in data.get("springs",[]):
 		var pad: Vector2 = point(a)
-		draw_texture_rect_region(Art.tex("rocky/Objects/bounce pad.png"),Rect2(pad-Vector2(8,16),Vector2(16,16)),Rect2(0,16,16,16))
+		if medieval_props:
+			Medieval.icon(self,"spring",pad-Vector2(8,16))
+		else:
+			draw_texture_rect_region(Art.tex("rocky/Objects/bounce pad.png"),Rect2(pad-Vector2(8,16),Vector2(16,16)),Rect2(0,16,16,16))
 	for i in range(data.get("pulse",[]).size()):
 		var r: Rect2 = area(data["pulse"][i])
 		var phase: float = pulse_phase(i)
@@ -862,6 +877,9 @@ func _draw() -> void:
 			continue
 		var kind: String = str(item["kind"])
 		var p: Vector2 = item["p"] + Vector2(-8,-8+sin(clock*4.0+float(item["p"].x)*0.03)*2.0)
+		if medieval_props:
+			Medieval.icon(self,kind,p,int(clock*8.0)%4)
+			continue
 		var path: String = "rocky/Objects/coin_gold.png"
 		var count: int = 8
 		if kind != "coin":
@@ -872,7 +890,10 @@ func _draw() -> void:
 	for crate in crates:
 		if not crate["broken"]:
 			var at: Vector2 = crate["p"]
-			draw_frame("rocky/Objects/crate.png",at-Vector2(16,32),Vector2(32,32))
+			if medieval_props:
+				Medieval.prop(self,"crate",at)
+			else:
+				draw_frame("rocky/Objects/crate.png",at-Vector2(16,32),Vector2(32,32))
 			if crate["reward"] == "repair":
 				draw_rect(Rect2(at-Vector2(3,24),Vector2(6,2)),Color("81f0b7"))
 	puzzles.draw()
@@ -885,18 +906,27 @@ func _draw() -> void:
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)
-		draw_frame("rocky/Objects/flag.png",point(checks[i])-Vector2(8,32),Vector2(32,32),int(clock*7)%9,tint)
+		if medieval_props:
+			Medieval.prop(self,"banner",point(checks[i]),int(clock*5)%2+(2 if i==active_checkpoint else 0))
+		else:
+			draw_frame("rocky/Objects/flag.png",point(checks[i])-Vector2(8,32),Vector2(32,32),int(clock*7)%9,tint)
 	var switches: Array = data.get("switches",[])
 	for i in range(switches.size()):
-		draw_frame("rocky/Objects/button.png",point(switches[i])-Vector2(8,16),Vector2(16,16),3 if switch_states[i] else 0)
+		if medieval_props:
+			Medieval.icon(self,"switch",point(switches[i])-Vector2(8,16),1 if switch_states[i] else 0)
+		else:
+			draw_frame("rocky/Objects/button.png",point(switches[i])-Vector2(8,16),Vector2(16,16),3 if switch_states[i] else 0)
 		if switch_states[i]:
 			draw_circle(point(switches[i])-Vector2(0,18),3,Color("81f0b7"))
 	if data.has("gate") and not gate_open:
 		var gate: Rect2 = area(data["gate"])
-		draw_rect(gate,Color("47394d"))
-		for y in range(int(gate.size.y/16.0)):
-			draw_rect(Rect2(gate.position+Vector2(2,y*16),Vector2(12,14)),Color("78788d"))
-		draw_frame("rocky/Objects/lock.png",gate.get_center()-Vector2(8,8),Vector2(16,16))
+		if medieval_props:
+			Medieval.gate(self,gate)
+		else:
+			draw_rect(gate,Color("47394d"))
+			for y in range(int(gate.size.y/16.0)):
+				draw_rect(Rect2(gate.position+Vector2(2,y*16),Vector2(12,14)),Color("78788d"))
+			draw_frame("rocky/Objects/lock.png",gate.get_center()-Vector2(8,8),Vector2(16,16))
 	if not bonus.is_empty():
 		draw_bonus()
 	var flag: Vector2 = point(data["goal"])
@@ -904,9 +934,17 @@ func _draw() -> void:
 		draw_rect(Rect2(flag-Vector2(15,5),Vector2(30,5)),Color("b7a078"))
 		draw_circle(flag-Vector2(0,26),15+sin(clock*4.0)*2.0,Color(0.32,0.9,0.75,0.18))
 		draw_texture_rect_region(Art.tex("rocky/Objects/gem.png"),Rect2(flag-Vector2(12,38),Vector2(24,24)),Rect2((int(clock*8)%5)*16,0,16,16))
+	elif medieval_props:
+		Medieval.prop(self,"banner",flag,2+int(clock*5)%2)
 	else:
 		draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
 	for shot in shots:
+		if medieval_props and str(shot["kind"])=="cannon":
+			var motion: Vector2 = shot["v"]
+			draw_set_transform(shot["p"],motion.angle(),Vector2.ONE)
+			Medieval.icon(self,"bolt",Vector2(-8,-8))
+			draw_set_transform(Vector2.ZERO)
+			continue
 		var path: String = "rocky/Enemies/bullet.png"
 		var frame: int = 0
 		var tint: Color = Color.WHITE

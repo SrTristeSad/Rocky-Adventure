@@ -1,6 +1,7 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+const Medieval = preload("res://scripts/medieval_art.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var forest_skin: String = ""
 var forest_role: String = ""
@@ -93,6 +94,9 @@ func _ready() -> void:
 		sprite.position.y = -float(cell.y)/2.0 + 4.0
 	if world.fantasy_forest:
 		apply_forest_skin()
+	if world.medieval_props and kind=="cannon":
+		sprite.sprite_frames = Medieval.turret_frames()
+		faces_right = true
 	configure_forest_combat()
 	add_child(sprite)
 	sprite.play("move")

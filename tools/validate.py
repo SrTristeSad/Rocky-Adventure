@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.27.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.28.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -728,3 +728,18 @@ assert 'config.set_value("input","touch_mode",touch_mode)' in game_src
 assert 'Input.emulate_mouse_from_touch = not active' in game_src and 'NOTIFICATION_APPLICATION_FOCUS_OUT' in game_src
 assert 'await test_touch_controls(game)' in smoke
 print("PASS: independent touch action names, multitouch ownership, drag/cancel, menus and persisted Android controls.")
+
+# Original editable pixel assets are imported by Godot, not distributed vendor art.
+import xml.etree.ElementTree as ET
+for name, dims in [("icons",(64,144)),("objects",(128,224)),("guardian",(256,192))]:
+    root=ET.parse(ROOT/"assets"/"medieval"/(name+".svg")).getroot()
+    assert (int(root.attrib["width"]),int(root.attrib["height"]))==dims
+    assert len(list(root))>=8 and root.attrib["shape-rendering"]=="crispEdges"
+medieval_src=(ROOT/"scripts/medieval_art.gd").read_text(encoding="utf-8")
+assert "func guardian_frames()" in medieval_src and "func turret_frames()" in medieval_src
+assert 'medieval_props = str(data.get("theme",""))=="forest"' in world_src
+assert 'frames = Medieval.guardian_frames()' in boss_src
+assert 'sprite.sprite_frames = Medieval.turret_frames()' in enemy_src
+assert 'Medieval.prop(self,"chest"' in world_src and 'Medieval.icon(self,"spike"' in world_src
+assert 'test_medieval_art(w)' in smoke
+print("PASS: 80 original editable pixel-art cells, forest prop/guardian/turret atlas integration and preserved guardian rules.")

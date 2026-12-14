@@ -919,6 +919,34 @@ func test_touch_controls(game) -> void:
 	game.touch_mode = old_mode
 	game.save_progress()
 
+func test_medieval_art(w) -> void:
+	var art = preload("res://scripts/medieval_art.gd")
+	var source = preload("res://scripts/art.gd")
+	expect(w.medieval_props==(str(w.data["theme"])=="forest"),"Medieval prop region selection")
+	if not w.medieval_props:
+		return
+	for asset in [[art.ICON_PATH,Vector2(64,144),16,9],[art.OBJECT_PATH,Vector2(128,224),32,7],[art.GUARDIAN_PATH,Vector2(256,192),64,4]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Original art atlas dimensions")
+		if is_instance_valid(tex):
+			var img: Image = tex.get_image()
+			var cell: int = asset[2]
+			var height: int = 48 if cell==64 else cell
+			for row in range(int(asset[3])):
+				for col in range(4):
+					var frame: Image = img.get_region(Rect2i(col*cell,row*height,cell,height))
+					expect(frame.get_used_rect().has_area(),"Empty original art frame")
+	for enemy in w.enemy_nodes:
+		if enemy.kind=="cannon":
+			var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("windup",0)
+			expect(frame.atlas==source.tex(art.OBJECT_PATH) and enemy.faces_right,"Crossbow turret sprite/aim mismatch")
+	if is_instance_valid(w.boss_node):
+		var boss = w.boss_node
+		expect(boss.sprite.sprite_frames.get_frame_count("attack")==4 and boss.sprite.scale==Vector2.ONE,"Stone guardian animation mapping")
+		expect(boss.body_radius==20.0 and boss.body_height==27.0 and boss.max_hp==4,"Guardian collision or rules changed")
+		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
+		expect(frame.atlas==source.tex(art.GUARDIAN_PATH),"Stone guardian atlas not selected")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -962,6 +990,7 @@ func run() -> void:
 			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
+		test_medieval_art(w)
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)
