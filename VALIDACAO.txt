@@ -11,3 +11,5 @@ v0.17: geometria estatica JavaScript das duas pontes, rotas de descida sem inter
 v0.18: verificacao estatica JavaScript de duas barricadas, canhoes, faixas, caminho do projetil, distancia e preservacao dos objetivos. Validador Python e smoke test de raio e checkpoint ampliados, ainda nao executados no motor.
 
 v0.19: checagem JavaScript da geometria do contrapeso, ponte e duas rotas aproximadas, nove plataformas e checkpoints. Smoke test de mecanismo encadeado e validador Python atualizados. Execucao do Godot ainda pendente.
+
+v0.19 CI 49351588077: validacao estatica e importacao aprovadas, 30 fases instanciadas, duas falhas de circuitos na fase 23. v0.20: indices inteiros, fase por indice e teste regressivo; verificacao geometrica dos dois grupos de colapso, seis plataformas, margens temporais aproximadas e preservacao da rota opcional. Resultado do novo workflow ainda pendente.

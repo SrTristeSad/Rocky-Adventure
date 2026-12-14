@@ -273,11 +273,13 @@ func test_machines(w) -> void:
 		w.has_key = true
 		w.update_gate()
 		expect(not w.gate_open,"Key bypassed circuit requirements")
+		for i in range(4):
+			expect(system.relay_index(i)==int(i/2),"JSON relay index did not resolve")
 		system.activate_relay(0)
-		expect(w.pulse_phase(w.data["pulse"][0])<0.0 and w.pulse_phase(w.data["pulse"][1])<0.0,"Circuit A remained energized")
-		expect(w.pulse_phase(w.data["pulse"][2])>=0.0 and not w.gate_open,"Circuit A disabled the wrong circuit or gate")
+		expect(w.pulse_phase(0)<0.0 and w.pulse_phase(1)<0.0,"Circuit A remained energized")
+		expect(w.pulse_phase(2)>=0.0 and not w.gate_open,"Circuit A disabled the wrong circuit or gate")
 		system.activate_relay(1)
-		expect(w.pulse_phase(w.data["pulse"][2])<0.0 and w.pulse_phase(w.data["pulse"][3])<0.0 and w.gate_open,"Circuit B did not complete the exit")
+		expect(w.pulse_phase(2)<0.0 and w.pulse_phase(3)<0.0 and w.gate_open,"Circuit B did not complete the exit")
 	expect(system.all_done(),"Machine stage remained unsolved")
 	w.capture_checkpoint()
 	w.restore_checkpoint()
@@ -288,7 +290,7 @@ func test_machines(w) -> void:
 	if not system.systems.is_empty():
 		expect(not system.systems[0]["lift"].powered,"Rollback left elevator powered")
 	if not system.relays.is_empty():
-		expect(w.pulse_phase(w.data["pulse"][0])>=0.0 and not w.gate_open,"Rollback left circuit disabled or gate open")
+		expect(w.pulse_phase(0)>=0.0 and not w.gate_open,"Rollback left circuit disabled or gate open")
 
 func test_environment(w) -> void:
 	if not w.tree_bridges.trees.is_empty():
@@ -468,6 +470,36 @@ func test_linked_bridge(w) -> void:
 	w.restore_checkpoint()
 	expect(not w.puzzles.is_solved(0) and bridge["phase"]=="held" and w.puzzles.all_solved(),"Optional mechanism rollback failed")
 
+func test_collapse_chain(w) -> void:
+	var system = w.collapse_chain
+	if system.groups.is_empty():
+		return
+	expect(system.groups.size()==2 and w.fragile_platforms.size()==9,"Cascade configuration")
+	var a: Dictionary = system.groups[0]
+	var b: Dictionary = system.groups[1]
+	var spans: Array = a["spans"]
+	expect(a["state"]=="idle" and b["state"]=="idle","Cascade was not idle")
+	system.advance(0,20.0)
+	expect(not spans[0].broken,"Idle cascade destroyed a platform")
+	expect(system.start(0) and not system.start(0),"Cascade trigger repeated")
+	system.advance(0,0.7)
+	expect(not spans[0].broken and spans[0].crack>0.0,"First span lacked warning")
+	system.advance(0,0.5)
+	expect(spans[0].broken and not spans[1].broken and not spans[2].broken,"First cascade step not isolated")
+	system.advance(0,1.5)
+	expect(spans[1].broken and not spans[2].broken,"Second cascade step failed")
+	system.advance(0,1.3)
+	expect(spans[2].broken and a["state"]=="done","Cascade did not complete")
+	expect(b["state"]=="idle" and not b["spans"][0].broken and not w.fragile_platforms[3].broken,"Cascade propagated outside its group")
+	w.restore_checkpoint()
+	expect(a["state"]=="idle" and b["state"]=="idle" and a["next"]==0,"Checkpoint retained cascade timer")
+	for platform in w.fragile_platforms:
+		expect(not platform.broken and platform.crack==0.0,"Checkpoint did not rebuild platform")
+	expect(system.start(1),"Second cascade could not trigger")
+	system.advance(1,4.0)
+	expect(b["state"]=="done" and not spans[0].broken,"Independent second cascade failed")
+	w.restore_checkpoint()
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -515,6 +547,7 @@ func run() -> void:
 		test_waterworks(w)
 		test_suspension(w)
 		test_linked_bridge(w)
+		test_collapse_chain(w)
 		test_breaches(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():

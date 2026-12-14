@@ -1,7 +1,7 @@
 {
   "name": "Caldeira Desmoronando",
   "theme": "lava",
-  "hint": "Atravesse o piso que desaba ou use o contrapeso para baixar a ponte.",
+  "hint": "Pise nas pontes e fuja do colapso em cadeia. Há uma rota alternativa no segundo abismo.",
   "width": 83,
   "height": 25,
   "spawn": [
@@ -338,6 +338,34 @@
       "locks": [],
       "requires_plate": 0,
       "label": "C"
+    }
+  ],
+  "collapse_groups": [
+    {
+      "spans": [
+        0,
+        1,
+        2
+      ],
+      "times": [
+        1.15,
+        2.55,
+        3.85
+      ],
+      "label": "A"
+    },
+    {
+      "spans": [
+        6,
+        7,
+        8
+      ],
+      "times": [
+        1.05,
+        2.35,
+        3.55
+      ],
+      "label": "B"
     }
   ]
 }

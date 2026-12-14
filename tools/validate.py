@@ -239,7 +239,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.19.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.20.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -592,3 +592,30 @@ assert route_with_surfaces(d["ground"]+[g for g in d["fragile"] if not 39<=g[0]<
 assert 'world.puzzles.is_solved(int(bridge["requires_plate"]))' in suspension_src
 assert "test_linked_bridge(w)" in smoke
 print("PASS: optional counterweight, linked bridge, nine collapsing platforms, two approximate routes, checkpoint synchronization; runtime pending.")
+
+# Cascades: disjoint groups, explicit warning windows and approximate running margin.
+assert [i for i,d in enumerate(levels,1) if d.get("collapse_groups")]==[27]
+d=levels[26]
+used=set()
+for group in d["collapse_groups"]:
+    ids=group["spans"]; times=group["times"]
+    assert len(ids)==len(times)==3
+    assert all(0<=i<len(d["fragile"]) and i not in used for i in ids)
+    assert len(set(ids))==len(ids)
+    used.update(ids)
+    spans=[d["fragile"][i] for i in ids]
+    assert all(a[0]<b[0] for a,b in zip(spans,spans[1:]))
+    assert all(t2-t1>.65 for t1,t2 in zip(times,times[1:]))
+    for a,t in zip(spans,times):
+        assert t>(a[0]+a[2]-spans[0][0])*16/115+.30
+        assert any(l[0]<=a[0] and a[0]+a[2]<=l[0]+l[2] and a[1]+a[3]<l[1] for l in d["lava"])
+        assert a[0]+a[2]<=39 or a[0]>=52
+assert used=={0,1,2,6,7,8}
+cascade_src=(ROOT/"scripts/collapse_chain.gd").read_text(encoding="utf-8")
+machine_src=(ROOT/"scripts/machines.gd").read_text(encoding="utf-8")
+assert "indices.append(int(value))" in machine_src
+assert "func pulse_phase(index: int)" in world_src and "machines.pulse_disabled(index)" in world_src
+assert "collapse_chain.setup(self)" in world_src and "collapse_chain.reset()" in world_src
+assert "collapse_chain.step(delta)" in world_src and "platform.is_loaded()" in cascade_src
+assert "test_collapse_chain(w)" in smoke
+print("PASS: integer circuit IDs, two isolated collapse chains, six spans, timing margins and retry integration.")

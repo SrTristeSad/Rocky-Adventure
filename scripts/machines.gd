@@ -26,7 +26,11 @@ func setup(owner_world) -> void:
 		systems.append({"lever":lever,"start":start,"finish":finish,"door":door,
 			"gate":gate,"lift":lift,"state":"idle","time":0.0,"x":start.x})
 	for cfg in world.data.get("relays",[]):
-		relays.append({"lever":world.point(cfg["lever"]),"pulses":cfg["pulses"].duplicate(),
+		# JSON numbers arrive as floats in Godot; Array.has uses typed equality.
+		var indices: Array[int] = []
+		for value in cfg["pulses"]:
+			indices.append(int(value))
+		relays.append({"lever":world.point(cfg["lever"]),"pulses":indices,
 			"label":str(cfg["label"]),"done":false})
 
 func all_done() -> bool:

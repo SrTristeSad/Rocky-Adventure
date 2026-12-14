@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.19
+# Rocky Adventure — protótipo 0.20
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -56,7 +56,7 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 
 ### Região 6 — Fortaleza Vulcânica
 - 6-1: **Rios de Lava** — Use as ilhas e as plataformas sobre os rios de lava.
-- 6-2: **Caldeira Desmoronando** — Atravesse as estruturas que desabam ou use o contrapeso para energizar uma ponte alternativa.
+- 6-2: **Caldeira Desmoronando** — Escape de dois colapsos em cadeia e escolha a rota inferior ou a ponte energizada pelo contrapeso.
 - 6-3: **Torres da Fortaleza** — Suba as torres e desative os três mecanismos.
 - 6-4: **Última Linha de Defesa** — Elimine a defesa final para entrar na forja.
 - 6-5: **Forja do Guardião** — Derrote o guardião e recupere o Núcleo de Energia.
@@ -214,3 +214,9 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - 6-2: fase sem inimigos, com nove plataformas que desmoronam sob o peso do robô e três abismos de lava. Um contrapeso na margem do segundo abismo energiza um guincho; a ponte suspensa desce e cria uma rota superior estável. A rota inferior permanece disponível, mesmo sem acionar o contrapeso. O segundo checkpoint foi adicionado após essa travessia.
 - O campo opcional `required:false` permite que placas forneçam vantagens ou caminhos sem bloquear a saída. Uma placa pode não ter `door`; `requires_plate` nas pontes referencia o índice em `puzzles`. As posições, a placa e o movimento do guincho usam os snapshots existentes. Os enigmas obrigatórios das fases anteriores permanecem obrigatórios.
 - Mantidos os cristais, moedas, sala secreta, terreno e lava. Checagem geométrica dos dois percursos realizada; smoke test de interação e restauração adicionado. Ainda falta executar no Godot e verificar o ritmo dos saltos sobre plataformas que cedem.
+
+## Mudanças 0.20 — desmoronamentos em cadeia e correção elétrica
+
+- 6-2: o contato do robô com uma plataforma dos grupos A ou B dispara uma sequência de três colapsos. Cada grupo tem intervalos próprios, rachaduras de aviso e uma contagem no HUD. Os pisos seguintes podem ceder mesmo sem contato, e a colisão é removida individualmente. Os grupos são independentes e os checkpoints recompõem os pisos e os temporizadores. A rota opcional do segundo abismo continua intacta; suas plataformas frágeis conservam o comportamento de peso.
+- `collapse_groups` contém `spans` (índices em `fragile`, iniciando em zero), `times` (segundos desde a ativação) e `label`. Os intervalos são controlados por estados determinísticos; os fragmentos são visuais, não corpos físicos.
+- O primeiro CI da v0.19 (run 49351588077) passou na validação estática, importou o Godot 4.3 e instanciou todas as 30 fases, mas falhou em dois testes de circuitos da Câmara das Faíscas. A v0.20 normaliza os índices numéricos vindos do JSON e compartilha o índice explícito entre dano, desenho e testes de circuito. O workflow existente deve verificar a correção e os novos colapsos.

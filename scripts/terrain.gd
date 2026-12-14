@@ -10,6 +10,7 @@ var age: float = 0.0
 var powered: bool = true
 var fragile: bool = false
 var permanent_collapse: bool = false
+var cascade_controlled: bool = false
 const COLLAPSE_LOAD: float = 0.52
 const DEBRIS_TIME: float = 0.95
 var broken: bool = false
@@ -49,7 +50,7 @@ func _physics_process(delta: float) -> void:
 			return
 		if broken:
 			advance_broken(delta)
-		elif is_loaded():
+		elif not cascade_controlled and is_loaded():
 			crack += delta
 			if crack >= (COLLAPSE_LOAD if permanent_collapse else 0.32):
 				break_platform()
@@ -74,7 +75,7 @@ func break_platform() -> void:
 	visible = permanent_collapse
 	collider.set_deferred("disabled",true)
 	if permanent_collapse and is_instance_valid(player):
-		player.world.burst(position+Vector2(bounds.x*0.5,4),Color("b8e6f1"))
+		player.world.burst(position+Vector2(bounds.x*0.5,4),Color("e7aa71") if theme=="lava" else Color("b8e6f1"))
 
 func advance_broken(delta: float) -> void:
 	down += delta
@@ -108,7 +109,7 @@ func _draw() -> void:
 		var src: Rect2 = Art.terrain_region(theme,i,0,count,1)
 		draw_texture_rect_region(tiles, Rect2(i*16,0,16,16), src)
 	if fragile:
-		var color := Color(0.78,0.95,1.0,0.7)
+		var color := Color(0.93,0.62,0.36,0.8) if theme=="lava" else Color(0.78,0.95,1.0,0.7)
 		draw_line(Vector2(2,2), Vector2(bounds.x-2,2), color, 1.0)
 		if crack > 0.05:
 			draw_polyline(PackedVector2Array([Vector2(bounds.x/2,0),Vector2(bounds.x/2-3,6),Vector2(bounds.x/2+3,10),Vector2(bounds.x/2,15)]),Color("26324b"),1.0)

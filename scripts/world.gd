@@ -15,12 +15,14 @@ const TreeBridges = preload("res://scripts/tree_bridges.gd")
 const Waterworks = preload("res://scripts/waterworks.gd")
 const Suspension = preload("res://scripts/suspension.gd")
 const Breaches = preload("res://scripts/breaches.gd")
+const CollapseChain = preload("res://scripts/collapse_chain.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
 var waterworks = Waterworks.new()
 var suspension = Suspension.new()
 var breaches = Breaches.new()
+var collapse_chain = CollapseChain.new()
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -60,6 +62,7 @@ var defeated: Dictionary = {}
 var shots: Array = []
 var snapshot: Dictionary = {}
 var platforms: Array = []
+var fragile_platforms: Array = []
 var moving_platforms: Array = []
 var time_left: float = -1.0
 var spring_cooldown: float = 0.0
@@ -136,6 +139,7 @@ func _ready() -> void:
 		platform.permanent_collapse = bool(data.get("collapse_fragile",false))
 		add_child(platform)
 		platforms.append(platform)
+		fragile_platforms.append(platform)
 	for a in data.get("moving",[]):
 		var platform = Platform.new()
 		platform.setup(area(a),str(data["theme"]),hero,false,Vector2(float(a[4]),float(a[5]))*T,float(a[6]))
@@ -161,6 +165,7 @@ func _ready() -> void:
 	waterworks.setup(self)
 	suspension.setup(self)
 	breaches.setup(self)
+	collapse_chain.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -368,9 +373,10 @@ func has_air(p: Vector2) -> bool:
 			return true
 	return false
 
-func pulse_phase(a: Array) -> float:
-	if not machines.relays.is_empty() and machines.pulse_disabled(data.get("pulse",[]).find(a)):
+func pulse_phase(index: int) -> float:
+	if machines.pulse_disabled(index):
 		return -1.0
+	var a: Array = data["pulse"][index]
 	return fposmod(clock+float(a[5]),float(a[4]))/float(a[4])
 
 func is_water(p: Vector2) -> bool:
@@ -472,6 +478,7 @@ func restore_checkpoint() -> void:
 	for platform in platforms:
 		if is_instance_valid(platform):
 			platform.reset_platform()
+	collapse_chain.reset()
 	machines.restore(snapshot.get("machines",{}))
 	tree_bridges.restore(snapshot.get("trees",[]))
 	waterworks.restore(snapshot.get("waterworks",[]))
@@ -507,6 +514,7 @@ func _physics_process(delta: float) -> void:
 	tree_bridges.step(delta)
 	waterworks.step(delta)
 	suspension.step(delta)
+	collapse_chain.step(delta)
 	var p: Vector2 = hero.position
 	if stage_events.update(delta):
 		return
@@ -523,8 +531,9 @@ func _physics_process(delta: float) -> void:
 			spring_cooldown = 0.35
 			burst(pad-Vector2(0,4),Color("ffe184"))
 			break
-	for a in data.get("pulse",[]):
-		if pulse_phase(a) >= 0.62 and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
+	for i in range(data.get("pulse",[]).size()):
+		var a: Array = data["pulse"][i]
+		if pulse_phase(i) >= 0.62 and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
 			hero.hurt(-signf(hero.velocity.x)*120.0)
 			break
 	update_shots(delta)
@@ -762,9 +771,9 @@ func _draw() -> void:
 	for a in data.get("springs",[]):
 		var pad: Vector2 = point(a)
 		draw_texture_rect_region(Art.tex("rocky/Objects/bounce pad.png"),Rect2(pad-Vector2(8,16),Vector2(16,16)),Rect2(0,16,16,16))
-	for a in data.get("pulse",[]):
-		var r: Rect2 = area(a)
-		var phase: float = pulse_phase(a)
+	for i in range(data.get("pulse",[]).size()):
+		var r: Rect2 = area(data["pulse"][i])
+		var phase: float = pulse_phase(i)
 		draw_rect(Rect2(r.position+Vector2(0,r.size.y-3),Vector2(r.size.x,3)),Color("46525b"))
 		if phase >= 0.62:
 			draw_rect(r,Color(0.95,0.52,0.2,0.32))
@@ -812,6 +821,7 @@ func _draw() -> void:
 	waterworks.draw()
 	suspension.draw()
 	breaches.draw()
+	collapse_chain.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)
