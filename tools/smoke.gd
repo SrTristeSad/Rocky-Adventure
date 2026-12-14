@@ -687,6 +687,8 @@ func test_fantasy(game) -> void:
 	bot.guarding = false
 	bot.begin_attack(1.0)
 	expect(bot.counter_swing and bot.counter_window==0.0 and bot.attack_damage()==2,"Counterattack not consumed")
+	bot.update_knight_animation()
+	expect(bot.guard_flash==0.0 and bot.sprite.animation==bot.ATTACK_NAMES[bot.combo_step],"Block animation interrupted riposte")
 	w.potions.apply("strength")
 	expect(bot.attack_damage()==2,"Strength stacked with counterattack")
 	bot.begin_attack(1.0)

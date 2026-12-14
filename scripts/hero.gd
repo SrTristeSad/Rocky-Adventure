@@ -137,6 +137,8 @@ func begin_attack(aim: float) -> void:
 	counter_swing = knight and counter_window>0.0
 	counter_window = 0.0
 	parry_left = 0.0
+	# Starting a riposte must not restart the block animation on the next tick.
+	guard_flash = 0.0
 	if counter_swing:
 		world.announce("Contra-ataque!")
 		world.cue("confirm",position)
