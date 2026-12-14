@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.29.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.30.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -756,3 +756,13 @@ assert 'Desert.mob_frames(kind)' in enemy_src and 'frames = Desert.guardian_fram
 assert 'return int(data.get("stage",0)) in [3,5]' in desert_src
 assert 'test_desert_art(w)' in smoke
 print("PASS: desert sandstone/temple tiles, layered dunes, five ruin types, props, mobs and sentinel, original stage geometry.")
+
+# Frozen mountain artwork: verify sizes and integration without weakening previous checks.
+for name,dims in [("tiles",(80,128)),("ruins",(640,112)),("decor",(144,64)),("background",(512,398)),("mobs",(128,64)),("sentinel",(192,192))]:
+    root=ET.parse(ROOT/"assets"/"medieval"/("ice_"+name+".svg")).getroot()
+    assert (int(root.attrib["width"]),int(root.attrib["height"]))==dims
+    assert root.attrib["shape-rendering"]=="crispEdges" and len(list(root))>0
+assert 'Ice.terrain(' in world_src and 'Ice.background(' in world_src
+assert 'Ice.mob_frames(kind)' in enemy_src and 'frames = Ice.guardian_frames()' in boss_src
+assert 'test_ice_art(w)' in smoke
+print("PASS: frozen mountain artwork and animation integration.")

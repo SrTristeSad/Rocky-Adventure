@@ -981,6 +981,40 @@ func test_desert_art(w) -> void:
 	var temple: Rect2 = art.terrain(2,0,5,3,true)
 	expect(temple.position.y-plain.position.y==64.0,"Masonry row mapping")
 
+func test_ice_art(w) -> void:
+	var art = preload("res://scripts/ice_art.gd")
+	var source = preload("res://scripts/art.gd")
+	expect(w.ice_art==(str(w.data["theme"])=="snow"),"Ice art region")
+	if not w.ice_art:
+		return
+	expect(not w.fantasy_forest,"Ice imported forest art")
+	expect(art.masonry(w.data)==(int(w.data["stage"]) in [3,5]),"Frozen masonry variant")
+	for asset in [[art.TILES,Vector2(80,128),Vector2i(16,16),5,8],[art.RUINS,Vector2(640,112),Vector2i(128,112),5,1],[art.DECOR,Vector2(144,64),Vector2i(48,64),3,1],[art.BACKGROUND,Vector2(512,398),Vector2i(512,398),1,1],[art.MOBS,Vector2(128,64),Vector2i(32,32),4,2],[art.SENTINEL,Vector2(192,192),Vector2i(48,48),4,4]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Ice atlas size")
+		if is_instance_valid(tex):
+			var img: Image = tex.get_image()
+			var cell: Vector2i = asset[2]
+			for row in range(int(asset[4])):
+				for col in range(int(asset[3])):
+					var part: Image = img.get_region(Rect2i(Vector2i(col*cell.x,row*cell.y),cell))
+					expect(part.get_used_rect().has_area(),"Ice atlas empty cell")
+	for platform in w.platforms:
+		expect(platform.frozen and platform.ice_masonry==art.masonry(w.data),"Ice moving/fragile tile mismatch")
+		expect(platform.collider.shape.size==platform.bounds,"Ice platform geometry changed")
+	for enemy in w.enemy_nodes:
+		if enemy.kind in ["penguin","bird"]:
+			var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("move",0)
+			expect(frame.atlas==source.tex(art.MOBS) and enemy.faces_right,"Ice creature sprite mapping")
+	if is_instance_valid(w.boss_node):
+		var boss = w.boss_node
+		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
+		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Sentinel animation mapping")
+		expect(boss.body_radius==21.0 and boss.body_height==29.0 and boss.max_hp==5,"Ice guardian rules changed")
+	var plain: Rect2 = art.terrain(2,0,5,3,false)
+	var temple: Rect2 = art.terrain(2,0,5,3,true)
+	expect(temple.position.y-plain.position.y==64.0,"Masonry row mapping")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1026,6 +1060,7 @@ func run() -> void:
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
 		test_medieval_art(w)
 		test_desert_art(w)
+		test_ice_art(w)
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)
