@@ -125,6 +125,7 @@ func _physics_process(delta: float) -> void:
 	camera.position.x = move_toward(camera.position.x, move*38.0, 120.0*delta)
 	if old_swim != submerged:
 		world.add_fx("splash",position)
+		world.cue("water",position)
 	if hook_index >= 0:
 		grapple_step(delta)
 		return
@@ -144,6 +145,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0:
 		attack_timer = WINDUP + SWING
 		swing_id += 1
+		world.cue("chain",position)
 		var aim: float = Input.get_axis("left", "right")
 		if absf(aim) > 0.1:
 			facing = signf(aim)
@@ -193,6 +195,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = minf(velocity.y + GRAVITY * delta, 300.0)
 			if jump_buffer > 0.0 and coyote > 0.0 and spring_launch_timer <= 0.0:
 				velocity.y = JUMP
+				world.cue("jump",position)
 				jump_buffer = 0.0
 				coyote = 0.0
 		velocity.x = move_toward(velocity.x, target, accel * delta)
@@ -205,6 +208,7 @@ func _physics_process(delta: float) -> void:
 	if not submerged and is_on_floor():
 		if not was_on_floor and falling_speed > 115.0:
 			world.add_fx("land",position)
+			world.cue("impact",position,0.65 if falling_speed>230.0 else 0.0)
 			dust_timer = 0.18
 		elif absf(velocity.x) > 65.0 and dust_timer <= 0.0:
 			world.add_fx("step",position-Vector2(facing*6,0))
@@ -244,6 +248,7 @@ func start_grapple(index: int) -> void:
 	attack_timer = 0.0
 	recovery_timer = 0.0
 	world.add_fx("spark",world.anchor_at(index))
+	world.cue("chain",world.anchor_at(index))
 
 func end_grapple(launch_forward: bool) -> void:
 	if hook_index < 0:
@@ -314,9 +319,11 @@ func hurt(push: float) -> void:
 		invulnerable = 0.55
 		world.add_fx("spark",position-Vector2(0,12))
 		world.announce("Escudo absorveu o golpe!")
+		world.cue("impact",position-Vector2(0,12),0.6,Color("83e6ff"))
 		return
 	end_grapple(false)
 	hp -= 1
+	world.cue("hurt",position-Vector2(0,12),1.5,Color("f4c39c"))
 	attack_timer = 0.0
 	recovery_timer = RECOVERY
 	if hp <= 0:

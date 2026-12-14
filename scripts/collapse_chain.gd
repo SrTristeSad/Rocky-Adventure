@@ -37,6 +37,7 @@ func start(index: int) -> bool:
 	group["elapsed"] = 0.0
 	group["next"] = 0
 	world.announce("Estrutura cedendo! Continue!")
+	world.cue("crumble",world.hero.position,0.75,AMBER)
 	return true
 
 func advance(index: int, delta: float) -> void:

@@ -63,6 +63,7 @@ func activate(index: int) -> void:
 	machine["state"] = "gear"
 	machine["time"] = 0.0
 	world.add_fx("spark",machine["lever"]-Vector2(0,12))
+	world.cue("mechanism",machine["lever"])
 	world.announce("Engrenagem acionada!")
 
 func activate_relay(index: int) -> void:
@@ -71,6 +72,7 @@ func activate_relay(index: int) -> void:
 		return
 	relay["done"] = true
 	world.add_fx("spark",relay["lever"]-Vector2(0,12))
+	world.cue("confirm",relay["lever"])
 	world.announce("Circuito %s desligado!" % relay["label"])
 	world.update_gate()
 
@@ -92,6 +94,7 @@ func advance(index: int, delta: float) -> void:
 				var hit: Vector2 = Vector2(finish.x+CART_HALF,start.y-8)
 				world.burst(hit,Color("d7a66b"))
 				world.burst(hit+Vector2(0,16),Color("b78d63"))
+				world.cue("crumble",hit,2.5,Color("b78d63"))
 				world.announce("O carrinho rompeu a barricada!")
 		"collapse":
 			machine["time"] = minf(COLLAPSE_TIME,float(machine["time"])+delta)

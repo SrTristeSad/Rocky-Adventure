@@ -500,6 +500,51 @@ func test_collapse_chain(w) -> void:
 	expect(b["state"]=="done" and not spans[0].broken,"Independent second cascade failed")
 	w.restore_checkpoint()
 
+func test_feedback(game) -> void:
+	expect(game.sound_enabled and game.shake_enabled,"Old save did not receive feedback defaults")
+	game.start_level(0)
+	var w = game.world
+	var fx = w.feedback
+	expect(fx.voices.size()==5,"Audio pool count")
+	for name in fx.CUES:
+		var clip: AudioStreamWAV = fx.stream_for(name)
+		expect(is_instance_valid(clip),"Missing generated cue "+str(name))
+		if is_instance_valid(clip):
+			expect(clip.data.size()>0 and clip.mix_rate==22050 and not clip.stereo,"Invalid cue buffer "+str(name))
+			expect(clip==fx.stream_for(name),"Cue was not cached")
+	fx.configure(false,true)
+	fx.cue("crumble",w.hero.position,3.0)
+	expect(fx.shake_left>0.0 and fx.motes.size()>0,"Impact did not start local feedback")
+	fx.step(0.025)
+	expect(w.hero.camera.offset.length()>0.0 and w.hero.camera.offset.length()<=4.3,"Shake missing or excessive")
+	fx.step(1.0)
+	expect(w.hero.camera.offset==Vector2.ZERO and fx.motes.is_empty(),"Impact did not decay")
+	fx.cue("impact",w.hero.position+Vector2(1000,0),3.0)
+	expect(fx.shake_left==0.0 and fx.motes.is_empty(),"Distant effect triggered")
+	for i in range(30):
+		fx.cue("impact",w.hero.position,3.0)
+	expect(fx.motes.size()<=72,"Unbounded particle pool")
+	w.restore_checkpoint()
+	expect(fx.motes.is_empty() and w.hero.camera.offset==Vector2.ZERO,"Retry left impact feedback")
+	game.pause_game()
+	expect(game.state=="pause","Settings pause did not open")
+	game.toggle_feedback("sound")
+	game.toggle_feedback("shake")
+	expect(not fx.sound_enabled and not fx.shake_enabled,"Feedback settings not applied")
+	expect(game.save_progress(),"Feedback settings save failed")
+	game.load_progress()
+	expect(not game.sound_enabled and not game.shake_enabled,"Feedback preferences did not persist")
+	game.resume_game()
+	fx.cue("crumble",w.hero.position,3.0)
+	fx.step(0.025)
+	expect(w.hero.camera.offset==Vector2.ZERO,"Disabled shake continued")
+	for voice in fx.voices:
+		expect(not voice.playing,"Muted sound played")
+	game.show_menu()
+	game.sound_enabled = true
+	game.shake_enabled = true
+	game.save_progress()
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -509,6 +554,7 @@ func run() -> void:
 	expect(legacy.save(game.save_path)==OK,"Could not create temporary legacy save")
 	root.add_child(game)
 	test_workshop(game)
+	test_feedback(game)
 	game.records.clear()
 	game.spent_coins = 0
 	game.selected_module = "none"

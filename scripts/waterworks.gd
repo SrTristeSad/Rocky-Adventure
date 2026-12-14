@@ -55,6 +55,7 @@ func activate_bank(index: int) -> void:
 		return
 	basin["phase"] = "filling" if basin["mode"]=="fill" else "draining"
 	world.add_fx("spark",basin["bank"]-Vector2(0,12))
+	world.cue("water",basin["bank"])
 	world.announce("Comporta aberta: reservatório enchendo." if basin["mode"]=="fill" else "Válvula aberta: água escoando.")
 
 func activate_bottom(index: int) -> void:
@@ -65,6 +66,7 @@ func activate_bottom(index: int) -> void:
 		return
 	basin["phase"] = "filling"
 	world.add_fx("spark",basin["bottom"]-Vector2(0,12))
+	world.cue("mechanism",basin["bottom"])
 	world.announce("Bomba do fundo ativada!")
 
 func advance(index: int, delta: float) -> void:

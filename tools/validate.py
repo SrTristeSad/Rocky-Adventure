@@ -239,7 +239,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.20.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.21.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -619,3 +619,17 @@ assert "collapse_chain.setup(self)" in world_src and "collapse_chain.reset()" in
 assert "collapse_chain.step(delta)" in world_src and "platform.is_loaded()" in cascade_src
 assert "test_collapse_chain(w)" in smoke
 print("PASS: integer circuit IDs, two isolated collapse chains, six spans, timing margins and retry integration.")
+
+# Presentation-only feedback, bounded pools and independent persisted settings.
+feedback_src=(ROOT/"scripts/feedback.gd").read_text(encoding="utf-8")
+game_src=(ROOT/"scripts/game.gd").read_text(encoding="utf-8")
+assert "AudioStreamWAV.FORMAT_16_BITS" in feedback_src and "pcm.encode_s16" in feedback_src
+assert "static var clips: Dictionary" in feedback_src and "MAX_VOICES: int = 5" in feedback_src
+assert "MAX_MOTES: int = 72" in feedback_src and "MAX_SHAKE: float = 3.0" in feedback_src
+assert "world.hero.camera.offset = Vector2.ZERO" in feedback_src
+assert "feedback.setup(self)" in world_src and "feedback.step(delta)" in world_src and "feedback.draw_effects()" in world_src
+assert "feedback.reset()" in world_src and "feedback.configure(sound_enabled,shake_enabled)" in world_src
+assert 'config.set_value("feedback","sound",sound_enabled)' in game_src
+assert 'config.set_value("feedback","shake",shake_enabled)' in game_src
+assert "test_feedback(game)" in smoke
+print("PASS: original procedural SFX, bounded audio/particle pools, local camera feedback, independent settings and runtime test.")

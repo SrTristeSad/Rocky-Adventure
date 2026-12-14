@@ -96,6 +96,7 @@ func defeat() -> void:
 	world.mark_defeated(enemy_id)
 	world.add_score(1)
 	world.burst(position - Vector2(0,8),Color("ffe184"))
+	world.cue("impact",position-Vector2(0,8),0.6,Color("ffe184"))
 	if sprite.sprite_frames.has_animation("death"):
 		sprite.play("death")
 

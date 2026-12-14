@@ -75,7 +75,10 @@ func break_platform() -> void:
 	visible = permanent_collapse
 	collider.set_deferred("disabled",true)
 	if permanent_collapse and is_instance_valid(player):
-		player.world.burst(position+Vector2(bounds.x*0.5,4),Color("e7aa71") if theme=="lava" else Color("b8e6f1"))
+		var at: Vector2 = position+Vector2(bounds.x*0.5,4)
+		var tint: Color = Color("e7aa71") if theme=="lava" else Color("b8e6f1")
+		player.world.burst(at,tint)
+		player.world.cue("crumble",at,2.2,tint)
 
 func advance_broken(delta: float) -> void:
 	down += delta

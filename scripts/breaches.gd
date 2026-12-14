@@ -69,6 +69,7 @@ func impact(hit: Dictionary, shot: Dictionary) -> bool:
 	world.burst(at,EDGE)
 	world.burst(at+Vector2(0,-14),GOLD)
 	world.add_fx("land",at)
+	world.cue("crumble",at,2.8,EDGE)
 	world.announce("Barricada %s destruída! Canhão desligado." % wall["label"])
 	world.update_gate()
 	return true

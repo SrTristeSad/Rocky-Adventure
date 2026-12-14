@@ -69,6 +69,7 @@ func move_weight(index: int, target_x: float) -> void:
 		body.position.x = plate.x
 		set_solved(item,true)
 		world.add_fx("spark",plate-Vector2(0,8))
+		world.cue("mechanism",plate,0.5,Color("80e1ab"))
 		world.announce("Contrapeso ativado! Mecanismo ligado." if not is_instance_valid(item["gate"]) else "Contrapeso ativado! Passagem aberta.")
 		world.update_gate()
 

@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.20
+# Rocky Adventure — protótipo 0.21
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -220,3 +220,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - 6-2: o contato do robô com uma plataforma dos grupos A ou B dispara uma sequência de três colapsos. Cada grupo tem intervalos próprios, rachaduras de aviso e uma contagem no HUD. Os pisos seguintes podem ceder mesmo sem contato, e a colisão é removida individualmente. Os grupos são independentes e os checkpoints recompõem os pisos e os temporizadores. A rota opcional do segundo abismo continua intacta; suas plataformas frágeis conservam o comportamento de peso.
 - `collapse_groups` contém `spans` (índices em `fragile`, iniciando em zero), `times` (segundos desde a ativação) e `label`. Os intervalos são controlados por estados determinísticos; os fragmentos são visuais, não corpos físicos.
 - O primeiro CI da v0.19 (run 49351588077) passou na validação estática, importou o Godot 4.3 e instanciou todas as 30 fases, mas falhou em dois testes de circuitos da Câmara das Faíscas. A v0.20 normaliza os índices numéricos vindos do JSON e compartilha o índice explícito entre dano, desenho e testes de circuito. O workflow existente deve verificar a correção e os novos colapsos.
+
+## Mudanças 0.21 — impacto audiovisual e acessibilidade
+
+- Dez efeitos sonoros originais sintetizados no próprio Godot: corrente, impacto, colapso, mecanismo, confirmação, água, coleta, dano, salto e disparo. Não há pacote de áudio externo nem música; o PCM mono é gerado sob demanda e armazenado em cache. Cinco vozes posicionais reutilizáveis, volume moderado e alcance de 300 pixels.
+- Impactos próximos acionam tremor curto (0,24 s, amplitude máxima de 3 pixels) e até 72 partículas de poeira ou fragmentos com cor contextual. A intensidade decai com a distância. Não há alteração da física, tempo de reação, sprites, mapas ou regras. Destroços não têm colisão.
+- Alavancas, contrapesos, disparos, pontes, árvores, reservatórios, plataformas quebráveis, colapsos, guardiões, coleta e movimentos de Rocky emitem sinais específicos. Pausar, morrer ou mudar de área interrompe efeitos anteriores. O menu de pausa oferece controles independentes de som e tremor, persistidos na seção `feedback` do save existente, sem alterar os registros de progresso.
+- CI da v0.20 (49353090832) aprovado. Smoke test da v0.21 inclui geração e cache dos dez sons, limites de partículas, decaimento e alcance do tremor, reset e persistência das opções. A audição real e o balanceamento visual precisam de teste humano. Resultado do CI da v0.21 pendente no momento deste commit.

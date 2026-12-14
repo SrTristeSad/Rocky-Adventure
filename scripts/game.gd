@@ -16,6 +16,10 @@ var save_path: String = SAVE
 var spent_coins: int = 0
 var selected_module: String = "none"
 var shop_notice: String = ""
+var sound_enabled: bool = true
+var shake_enabled: bool = true
+var sound_button: Button
+var shake_button: Button
 const LEVELS: int = 30
 const REGION_SIZE: int = 5
 const REGIONS: Array[String] = ["Floresta","Deserto","Montanhas de Gelo","Costa Submersa","Minas Abandonadas","Fortaleza Vulcânica"]
@@ -83,7 +87,11 @@ func load_progress() -> void:
 	records.clear()
 	spent_coins = 0
 	selected_module = "none"
+	sound_enabled = true
+	shake_enabled = true
 	if config.load(save_path) == OK:
+		sound_enabled = bool(config.get_value("feedback","sound",true))
+		shake_enabled = bool(config.get_value("feedback","shake",true))
 		var stored = config.get_value("progress","records",{})
 		if stored is Dictionary:
 			for i in range(LEVELS):
@@ -99,6 +107,8 @@ func save_progress() -> bool:
 	config.set_value("progress","records",records)
 	config.set_value("workshop","spent",spent_coins)
 	config.set_value("workshop","selected",selected_module)
+	config.set_value("feedback","sound",sound_enabled)
+	config.set_value("feedback","shake",shake_enabled)
 	var result: Error = config.save(save_path)
 	if result != OK:
 		push_warning("Não foi possível salvar o progresso: %s" % error_string(result))
@@ -318,6 +328,8 @@ func start_level(index: int) -> void:
 	world = World.new()
 	world.data = d
 	world.module_id = selected_module
+	world.sound_enabled = sound_enabled
+	world.shake_enabled = shake_enabled
 	world.finished.connect(on_finish)
 	world.failed.connect(on_failed)
 	add_child(world)
@@ -351,12 +363,35 @@ func pause_game() -> void:
 	if not is_instance_valid(world):
 		return
 	state = "pause"
+	world.feedback.reset()
 	world.hero.frozen = true
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	var box: VBoxContainer = panel("PAUSADO",str(world.data["name"]))
 	button(box,"Continuar",resume_game)
+	var settings := HBoxContainer.new()
+	settings.add_theme_constant_override("separation",6)
+	box.add_child(settings)
+	sound_button = button(settings,"Som: ligado" if sound_enabled else "Som: desligado",toggle_feedback.bind("sound"))
+	sound_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shake_button = button(settings,"Tremor: ligado" if shake_enabled else "Tremor: desligado",toggle_feedback.bind("shake"))
+	shake_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(box,"Reiniciar fase",start_level.bind(current))
 	button(box,"Voltar ao mapa",show_menu)
+
+func toggle_feedback(kind: String) -> void:
+	if kind=="sound":
+		sound_enabled = not sound_enabled
+	elif kind=="shake":
+		shake_enabled = not shake_enabled
+	else:
+		return
+	if is_instance_valid(world):
+		world.feedback.configure(sound_enabled,shake_enabled)
+	if is_instance_valid(sound_button):
+		sound_button.text = "Som: ligado" if sound_enabled else "Som: desligado"
+	if is_instance_valid(shake_button):
+		shake_button.text = "Tremor: ligado" if shake_enabled else "Tremor: desligado"
+	save_progress()
 
 func resume_game() -> void:
 	if not is_instance_valid(world):

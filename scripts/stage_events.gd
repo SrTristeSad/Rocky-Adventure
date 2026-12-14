@@ -44,6 +44,7 @@ func update(delta: float) -> bool:
 				if absf(feet.x-landing.x) < 54.0 and feet.y >= float(trap["origin"].y)-20.0 and feet.y <= landing.y+22.0:
 					trap["state"] = "warning"
 					trap["timer"] = WARNING
+					world.cue("mechanism",landing)
 			"warning":
 				trap["timer"] = maxf(0.0,float(trap["timer"])-delta)
 				if trap["timer"] <= 0.0:
@@ -59,7 +60,9 @@ func update(delta: float) -> bool:
 					world.burst(next,Color("9de6ff") if trap["kind"] == "ice" else Color("ffbc73"))
 				elif next.distance_squared_to(landing) < 0.01:
 					trap["state"] = "spent"
-					world.burst(landing,Color("9de6ff") if trap["kind"] == "ice" else Color("ffbc73"))
+					var tint: Color = Color("9de6ff") if trap["kind"] == "ice" else Color("ffbc73")
+					world.burst(landing,tint)
+					world.cue("impact",landing,1.5,tint)
 	return false
 
 func update_chase(delta: float, x: float) -> bool:

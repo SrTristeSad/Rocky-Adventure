@@ -16,6 +16,7 @@ const Waterworks = preload("res://scripts/waterworks.gd")
 const Suspension = preload("res://scripts/suspension.gd")
 const Breaches = preload("res://scripts/breaches.gd")
 const CollapseChain = preload("res://scripts/collapse_chain.gd")
+const Feedback = preload("res://scripts/feedback.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
@@ -23,6 +24,9 @@ var waterworks = Waterworks.new()
 var suspension = Suspension.new()
 var breaches = Breaches.new()
 var collapse_chain = CollapseChain.new()
+var feedback = Feedback.new()
+var sound_enabled: bool = true
+var shake_enabled: bool = true
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -133,6 +137,9 @@ func _ready() -> void:
 	hero.position = checkpoint
 	add_child(hero)
 	hero.z_index = 3
+	feedback.setup(self)
+	add_child(feedback)
+	feedback.configure(sound_enabled,shake_enabled)
 	for a in data.get("fragile",[]):
 		var platform = Platform.new()
 		platform.setup(area(a),str(data["theme"]),hero,true)
@@ -206,6 +213,7 @@ func travel_bonus(enter: bool) -> void:
 	var saved_hp: int = hero.hp
 	var saved_air: float = hero.air
 	var saved_invulnerable: float = hero.invulnerable
+	feedback.reset()
 	in_bonus = enter
 	var destination: Vector2 = bonus_point(bonus["spawn"]) if enter else point(bonus["entry"])
 	hero.reset_at(destination,true)
@@ -231,6 +239,7 @@ func claim_treasure() -> void:
 	var at: Vector2 = bonus_point(bonus["chest"])-Vector2(0,12)
 	burst(at,Color("ffe184"))
 	add_fx("spark",at)
+	cue("confirm",at)
 	announce("Tesouro secreto: +%d moedas" % int(bonus["reward"]))
 
 func bonus_hint() -> String:
@@ -293,6 +302,7 @@ func capture_checkpoint() -> void:
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
+	cue("shot",at)
 
 func clear_guardian_shots() -> void:
 	for i in range(shots.size()-1,-1,-1):
@@ -322,6 +332,7 @@ func update_shots(delta: float) -> void:
 		shot["p"] = to
 		if hero.can_hit(to+Vector2(0,12)):
 			burst(to,Color("ffe184"))
+			cue("impact",to,0.4,Color("ffe184"))
 			shots.remove_at(i)
 		elif (hero.position-Vector2(0,12)).distance_to(to) < 12.0:
 			hero.hurt((1.0 if hero.position.x >= to.x else -1.0)*140.0)
@@ -359,6 +370,9 @@ func find_anchor(origin: Vector2, aim: float, previous: int, reach: float) -> in
 func saw_at(a: Array) -> Vector2:
 	var phase: float = (clock+float(a[5]))*TAU/float(a[4])
 	return point(a)+Vector2(float(a[2]),float(a[3]))*T*(0.5-0.5*cos(phase))
+
+func cue(kind: String, at: Vector2, impact: float = 0.0, tint: Color = Color("d5b9a0")) -> void:
+	feedback.cue(kind,at,impact,tint)
 
 func add_fx(kind: String, at: Vector2) -> void:
 	if FX.has(kind) and fx_events.size() < 40:
@@ -433,6 +447,7 @@ func update_gate() -> void:
 		if is_instance_valid(gate_body):
 			gate_body.queue_free()
 		announce("Passagem aberta!")
+		cue("confirm",area(data["gate"]).get_center())
 
 func respawn() -> void:
 	if won or respawning:
@@ -441,6 +456,7 @@ func respawn() -> void:
 	deaths += 1
 	attempts -= 1
 	hero.frozen = true
+	feedback.reset()
 	if attempts <= 0:
 		call_deferred("emit_signal", "failed")
 		return
@@ -491,6 +507,7 @@ func restore_checkpoint() -> void:
 		gate_body = body_for(area(data["gate"]))
 		gate_open = false
 		update_gate()
+	feedback.reset()
 	hero.reset_at(checkpoint)
 	set_camera_bounds()
 	time_left = float(data.get("time_limit",-1.0))
@@ -503,6 +520,7 @@ func restore_checkpoint() -> void:
 func _physics_process(delta: float) -> void:
 	if won or not is_instance_valid(hero) or hero.frozen:
 		return
+	feedback.step(delta)
 	elapsed += delta
 	clock += delta
 	status_time = maxf(0.0,status_time-delta)
@@ -530,6 +548,7 @@ func _physics_process(delta: float) -> void:
 			hero.launch()
 			spring_cooldown = 0.35
 			burst(pad-Vector2(0,4),Color("ffe184"))
+			cue("mechanism",pad,0.5,Color("ffe184"))
 			break
 	for i in range(data.get("pulse",[]).size()):
 		var a: Array = data["pulse"][i]
@@ -566,6 +585,7 @@ func _physics_process(delta: float) -> void:
 					has_key = true
 					update_gate()
 			add_fx("coin" if item["kind"] == "coin" else "spark",item["p"])
+			cue("pickup" if item["kind"]=="coin" else "confirm",item["p"])
 			if item["kind"] != "coin":
 				burst(item["p"],Color("81f0b7"))
 	var checks: Array = data.get("checkpoints",[])
@@ -578,10 +598,12 @@ func _physics_process(delta: float) -> void:
 			hero.air = 12.0
 			capture_checkpoint()
 			announce("Ponto de controle!")
+			cue("confirm",c)
 	for crate in crates:
 		if not crate["broken"] and hero.can_hit(crate["p"]):
 			crate["broken"] = true
 			burst(crate["p"] - Vector2(0,10),Color("d8a66b"))
+			cue("impact",crate["p"]-Vector2(0,10),0.7,Color("d8a66b"))
 			if crate["reward"] == "repair" and hero.hp < 3:
 				hero.hp += 1
 				announce("Reparo +1")
@@ -595,11 +617,14 @@ func _physics_process(delta: float) -> void:
 			switch_states[i] = true
 			burst(s-Vector2(0,12),Color("81f0b7"))
 			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])
+			cue("mechanism",s)
 			update_gate()
 	var goal: Vector2 = point(data["goal"])
 	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved() and machines.all_done() and waterworks.all_done() and breaches.all_open():
 		won = true
 		hero.frozen = true
+		feedback.reset()
+		cue("confirm",goal)
 		finished.emit()
 	for i in range(particles.size()-1,-1,-1):
 		var particle: Dictionary = particles[i]
@@ -866,6 +891,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	for particle in particles:
 		draw_rect(Rect2(particle["p"],Vector2(2,2)),particle["c"])
+	feedback.draw_effects()
 	for effect in fx_events:
 		var cfg: Array = FX[effect["kind"]]
 		var cell := Vector2(float(cfg[1]),float(cfg[2]))

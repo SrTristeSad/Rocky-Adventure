@@ -211,6 +211,7 @@ func receive_damage(p) -> void:
 	p.invulnerable = maxf(p.invulnerable,0.55)
 	hit_flash = 0.5
 	world.burst(position-Vector2(0,18),Color("7de6bc"))
+	world.cue("impact",position-Vector2(0,18),2.0,Color("7de6bc"))
 	if hp <= 0:
 		finish_guardian()
 	else:

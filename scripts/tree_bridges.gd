@@ -27,6 +27,7 @@ func activate(index: int) -> void:
 	tree["age"] = 0.0
 	var root: Vector2 = tree["root"]
 	world.burst(root-Vector2(0,9),Color("bd9877"))
+	world.cue("impact",root,0.8,Color("bd9877"))
 	world.announce("A raiz cedeu!")
 
 func advance(index: int, delta: float) -> void:
@@ -41,6 +42,7 @@ func advance(index: int, delta: float) -> void:
 		var tip: Vector2 = root+Vector2(float(tree["length"]),0)
 		world.burst(tip,Color("a58e75"))
 		world.add_fx("land",tip)
+		world.cue("crumble",tip,2.2,Color("a58e75"))
 		world.announce("A árvore virou uma ponte!")
 
 func step(delta: float) -> void:

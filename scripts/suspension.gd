@@ -46,6 +46,7 @@ func release_lock(index: int, lock: int, swing: int) -> bool:
 	bridge["released"][lock] = true
 	var at: Vector2 = bridge["locks"][lock]
 	world.add_fx("spark",at-Vector2(0,12))
+	world.cue("mechanism",at)
 	if not bridge["released"].has(false):
 		bridge["phase"] = "lowering"
 		world.announce("Cabos soltos! Ponte descendo.")
@@ -67,6 +68,7 @@ func advance(index: int, delta: float) -> void:
 			bridge["phase"] = "lowering"
 			var deck: Rect2 = bridge["deck"]
 			world.add_fx("spark",deck.position-Vector2(0,8))
+			world.cue("mechanism",deck.position)
 			world.announce("Guincho energizado! Ponte descendo.")
 	if bridge["phase"]!="lowering":
 		return
@@ -76,6 +78,7 @@ func advance(index: int, delta: float) -> void:
 		var deck: Rect2 = bridge["deck"]
 		world.burst(Vector2(deck.position.x,float(bridge["landing"])),METAL)
 		world.burst(Vector2(deck.end.x,float(bridge["landing"])),METAL)
+		world.cue("impact",Vector2(deck.get_center().x,float(bridge["landing"])),2.0,METAL)
 		world.announce("Ponte apoiada. Caminho disponível!")
 
 func step(delta: float) -> void:

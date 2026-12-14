@@ -13,3 +13,5 @@ v0.18: verificacao estatica JavaScript de duas barricadas, canhoes, faixas, cami
 v0.19: checagem JavaScript da geometria do contrapeso, ponte e duas rotas aproximadas, nove plataformas e checkpoints. Smoke test de mecanismo encadeado e validador Python atualizados. Execucao do Godot ainda pendente.
 
 v0.19 CI 49351588077: validacao estatica e importacao aprovadas, 30 fases instanciadas, duas falhas de circuitos na fase 23. v0.20: indices inteiros, fase por indice e teste regressivo; verificacao geometrica dos dois grupos de colapso, seis plataformas, margens temporais aproximadas e preservacao da rota opcional. Resultado do novo workflow ainda pendente.
+
+v0.20 CI 49353090832: aprovado. v0.21: efeitos de audio sintetizados e cache, camera e particulas limitadas, controles de pausa e persistencia. Smoke test ampliado; resultado do novo CI pendente. Nenhum mapa alterado.
