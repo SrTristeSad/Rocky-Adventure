@@ -10,7 +10,9 @@ const Platform = preload("res://scripts/terrain.gd")
 const StageEvents = preload("res://scripts/stage_events.gd")
 const Scenery = preload("res://scripts/scenery.gd")
 const Puzzles = preload("res://scripts/puzzles.gd")
+const Machines = preload("res://scripts/machines.gd")
 var puzzles = Puzzles.new()
+var machines = Machines.new()
 var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
@@ -50,6 +52,7 @@ var defeated: Dictionary = {}
 var shots: Array = []
 var snapshot: Dictionary = {}
 var platforms: Array = []
+var moving_platforms: Array = []
 var time_left: float = -1.0
 var spring_cooldown: float = 0.0
 var anchors: Array[Vector2] = []
@@ -129,6 +132,7 @@ func _ready() -> void:
 		platform.setup(area(a),str(data["theme"]),hero,false,Vector2(float(a[4]),float(a[5]))*T,float(a[6]))
 		add_child(platform)
 		platforms.append(platform)
+		moving_platforms.append(platform)
 	spawn_enemies()
 	for a in data.get("coins",[]):
 		pickups.append({"kind":"coin","p":point(a),"taken":false})
@@ -143,6 +147,7 @@ func _ready() -> void:
 	if data.has("gate"):
 		gate_body = body_for(area(data["gate"]))
 	puzzles.setup(self)
+	machines.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -266,7 +271,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian})
@@ -344,6 +349,8 @@ func has_air(p: Vector2) -> bool:
 	return false
 
 func pulse_phase(a: Array) -> float:
+	if not machines.relays.is_empty() and machines.pulse_disabled(data.get("pulse",[]).find(a)):
+		return -1.0
 	return fposmod(clock+float(a[5]),float(a[4]))/float(a[4])
 
 func is_water(p: Vector2) -> bool:
@@ -386,7 +393,7 @@ func burst(at: Vector2, tint: Color) -> void:
 func update_gate() -> void:
 	if gate_open or not data.has("gate"):
 		return
-	var should_open: bool = puzzles.all_solved()
+	var should_open: bool = puzzles.all_solved() and machines.all_done()
 	if data.has("key"):
 		should_open = should_open and has_key
 	if data.has("boss"):
@@ -445,6 +452,7 @@ func restore_checkpoint() -> void:
 	for platform in platforms:
 		if is_instance_valid(platform):
 			platform.reset_platform()
+	machines.restore(snapshot.get("machines",{}))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -471,6 +479,7 @@ func _physics_process(delta: float) -> void:
 		return
 	update_bonus()
 	puzzles.step(delta)
+	machines.step(delta)
 	var p: Vector2 = hero.position
 	if stage_events.update(delta):
 		return
@@ -552,7 +561,7 @@ func _physics_process(delta: float) -> void:
 			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])
 			update_gate()
 	var goal: Vector2 = point(data["goal"])
-	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved():
+	if not in_bonus and p.distance_to(goal) < 20.0 and (not data.has("gate") or gate_open) and puzzles.all_solved() and machines.all_done():
 		won = true
 		hero.frozen = true
 		finished.emit()
@@ -763,6 +772,7 @@ func _draw() -> void:
 			if crate["reward"] == "repair":
 				draw_rect(Rect2(at-Vector2(3,24),Vector2(6,2)),Color("81f0b7"))
 	puzzles.draw()
+	machines.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)

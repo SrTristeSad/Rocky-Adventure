@@ -1,7 +1,7 @@
 {
   "name": "Câmara das Faíscas",
   "theme": "dirt",
-  "hint": "Desvie das serras e espere as descargas apagarem.",
+  "hint": "Desligue os circuitos A e B; encontre a chave da saída.",
   "width": 83,
   "height": 23,
   "spawn": [
@@ -198,29 +198,7 @@
       10
     ]
   ],
-  "enemies": [
-    [
-      18,
-      15,
-      18,
-      18,
-      "cannon"
-    ],
-    [
-      36,
-      15,
-      35,
-      39,
-      "snake"
-    ],
-    [
-      59,
-      15,
-      59,
-      59,
-      "cannon"
-    ]
-  ],
+  "enemies": [],
   "hazards": [],
   "checkpoints": [
     [
@@ -308,7 +286,7 @@
   ],
   "region": 5,
   "stage": 3,
-  "objective": "Encontre a chave",
+  "objective": "Desligue A e B e encontre a chave",
   "saws": [
     [
       17,
@@ -388,5 +366,29 @@
       ]
     ],
     "reward": 8
-  }
+  },
+  "relays": [
+    {
+      "lever": [
+        10,
+        12
+      ],
+      "label": "A",
+      "pulses": [
+        0,
+        1
+      ]
+    },
+    {
+      "lever": [
+        61,
+        11
+      ],
+      "label": "B",
+      "pulses": [
+        2,
+        3
+      ]
+    }
+  ]
 }

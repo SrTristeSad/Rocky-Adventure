@@ -244,6 +244,49 @@ func test_puzzles(w) -> void:
 	w.snapshot = original
 	w.restore_checkpoint()
 
+func test_machines(w) -> void:
+	var system = w.machines
+	if system.systems.is_empty() and system.relays.is_empty():
+		return
+	expect(w.enemy_nodes.is_empty(),"Environmental stage spawned enemies")
+	expect(not system.all_done(),"Machine stage starts solved")
+	var original: Dictionary = w.snapshot.duplicate(true)
+	if not system.systems.is_empty():
+		var machine: Dictionary = system.systems[0]
+		expect(not machine["lift"].powered,"Elevator started before the machine")
+		system.activate(0)
+		expect(machine["state"]=="gear","Lever failed to start gear")
+		system.advance(0,0.5)
+		expect(machine["state"]=="gear","Gear phase skipped")
+		system.advance(0,0.3)
+		expect(machine["state"]=="cart","Gear did not release cart")
+		system.advance(0,0.1)
+		expect(machine["state"]=="cart" and not machine["lift"].powered,"Cart phase skipped")
+		system.advance(0,3.0)
+		expect(machine["state"]=="collapse" and not machine["lift"].powered,"Cart did not hit barricade")
+		system.advance(0,0.5)
+		expect(machine["state"]=="done" and machine["lift"].powered,"Collapse did not power lift")
+	if not system.relays.is_empty():
+		w.has_key = true
+		w.update_gate()
+		expect(not w.gate_open,"Key bypassed circuit requirements")
+		system.activate_relay(0)
+		expect(w.pulse_phase(w.data["pulse"][0])<0.0 and w.pulse_phase(w.data["pulse"][1])<0.0,"Circuit A remained energized")
+		expect(w.pulse_phase(w.data["pulse"][2])>=0.0 and not w.gate_open,"Circuit A disabled the wrong circuit or gate")
+		system.activate_relay(1)
+		expect(w.pulse_phase(w.data["pulse"][2])<0.0 and w.pulse_phase(w.data["pulse"][3])<0.0 and w.gate_open,"Circuit B did not complete the exit")
+	expect(system.all_done(),"Machine stage remained unsolved")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	expect(system.all_done(),"Checkpoint lost completed machinery")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(not system.all_done(),"Checkpoint failed to restore unsolved machinery")
+	if not system.systems.is_empty():
+		expect(not system.systems[0]["lift"].powered,"Rollback left elevator powered")
+	if not system.relays.is_empty():
+		expect(w.pulse_phase(w.data["pulse"][0])>=0.0 and not w.gate_open,"Rollback left circuit disabled or gate open")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -286,6 +329,7 @@ func run() -> void:
 		test_scenery(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)
+		test_machines(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)

@@ -7,6 +7,7 @@ var origin: Vector2
 var travel: Vector2 = Vector2.ZERO
 var period: float = 3.0
 var age: float = 0.0
+var powered: bool = true
 var fragile: bool = false
 var broken: bool = false
 var crack: float = 0.0
@@ -36,8 +37,9 @@ func setup(rect: Rect2, biome: String, hero, weak: bool = false, shift: Vector2 
 	add_child(collider)
 
 func _physics_process(delta: float) -> void:
-	age += delta
-	if travel != Vector2.ZERO:
+	if powered:
+		age += delta
+	if travel != Vector2.ZERO and powered:
 		position = origin + travel * (0.5 - 0.5 * cos(age * TAU / period))
 	if fragile:
 		if broken:
@@ -70,7 +72,7 @@ func _draw() -> void:
 		if crack > 0.05:
 			draw_polyline(PackedVector2Array([Vector2(bounds.x/2,0),Vector2(bounds.x/2-3,6),Vector2(bounds.x/2+3,10),Vector2(bounds.x/2,15)]),Color("26324b"),1.0)
 	else:
-		draw_rect(Rect2(0,1,bounds.x,2),Color("f3c76a"))
+		draw_rect(Rect2(0,1,bounds.x,2),Color("f3c76a") if powered else Color("697680"))
 
 func reset_platform() -> void:
 	age = 0.0

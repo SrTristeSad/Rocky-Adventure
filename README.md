@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.13
+# Rocky Adventure — protótipo 0.14
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -49,8 +49,8 @@ Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Ene
 
 ### Região 5 — Minas Abandonadas
 - 5-1: **Mina dos Interruptores** — Acione os três interruptores com a corrente; atravesse as plataformas móveis.
-- 5-2: **Poço das Elevatórias** — Use elevatórias para subir e depois descer ao túnel.
-- 5-3: **Câmara das Faíscas** — Observe o aviso amarelo antes das descargas.
+- 5-2: **Poço das Elevatórias** — Acione a máquina, observe o carrinho romper a barricada e atravesse com as elevatórias.
+- 5-3: **Câmara das Faíscas** — Desligue os circuitos A e B, desvie das serras e recupere a chave.
 - 5-4: **Túneis do Alarme** — Fuja antes que o alarme feche o túnel.
 - 5-5: **Central de Segurança** — Destrua os guardas e acione dois interruptores.
 
@@ -173,3 +173,11 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Fase 2-3: puxe um contrapeso azul com X/J, uma movimentação por golpe, depois empurre o segundo até a placa. Os interruptores e o tesouro existentes permanecem.
 - Contrapesos têm colisão, percorrem trilhos horizontais e abrem portões de forma permanente até reiniciar. Checkpoints restauram posições e estado das placas. O mapa-múndi continua como seleção; 30 fases, chefes, sprites e save preservados.
 - `puzzles` em cada JSON contém `mode` (push/pull), `weight` e `plate` ([x,y] em tiles), `rail` ([x_min,x_max]) e `door` ([x,y,w,h]). Geometria verificada estaticamente; interação e colisão precisam de testes no Godot. Corrigida a assinatura inválida de teste_scenery no smoke test anterior.
+
+## Mudanças 0.14 — o cenário como parte da jogabilidade
+
+- Fases 5-2 e 5-3 não têm inimigos. O desafio é de navegação e mecanismos ambientais; ambas mantêm os três cristais, o mapa, o progresso e os obstáculos principais.
+- 5-2: use a corrente na alavanca. A engrenagem gira, libera um carrinho suspenso, que rompe uma barricada. A animação de colapso precede a remoção da colisão e energiza a primeira elevatória, até então parada. O jogador mantém controle do robô. O carrinho e os destroços são elementos de cena, não causam dano nem são montáveis.
+- 5-3: desligue os dois circuitos identificados por A e B. Cada um desliga duas zonas de descarga e altera os indicadores do cenário. A chave continua necessária, e a saída também exige os dois circuitos. As serras permanecem perigosas.
+- `scripts/machines.gd` centraliza a sequência e os circuitos. `machines` contém `lever`, `cart_start`, `cart_end`, `barricade` e `lift` (índice de elevatória, começando em zero). `relays` contém `lever`, `label` e `pulses` (índices, começando em zero). Coordenadas de mapas em tiles de 16 pixels. Checkpoints preservam mecanismos completos e reiniciam os incompletos.
+- Verificação geométrica estática e testes de máquina de estados adicionados ao smoke test. Teste no Godot ainda pendente.

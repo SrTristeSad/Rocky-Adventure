@@ -1,1 +1,3 @@
 v0.13: verificacao estatica dos tres trilhos e portoes, remocao de stomp e integracao de checkpoint. Smoke test corrigido e ampliado. A execucao de Godot e a simulacao de colisao ainda nao foram realizadas; executar python tools/validate.py e godot --headless --path . --script res://tools/smoke.gd apos importacao.
+
+v0.14: checagem estatica em JavaScript dos dois mapas alterados, geometria do carrinho suspenso, barreira, elevatoria e circuitos. Smoke test e validador Python ampliados, ainda nao executados nesta versao. Godot indisponivel neste ambiente.

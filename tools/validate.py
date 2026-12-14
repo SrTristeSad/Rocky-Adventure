@@ -234,7 +234,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.13.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.14.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -433,3 +433,28 @@ assert 'p.bounce()' not in (ROOT/'scripts/enemy.gd').read_text(encoding='utf-8')
 assert 'var stomp:' not in boss_src and 'p.bounce()' not in boss_src
 assert 'func test_scenery(w) -> void:' in smoke and 'test_puzzles(w)' in smoke
 print('PASS: three authored weight puzzles, unobstructed rails, solid support, checkpoint integration, no stomp damage, corrected smoke test signature; engine test pending.')
+
+# Environmental machinery: two non-combat stages, clear cart route and relay coverage.
+machine_stages = [i for i,d in enumerate(levels,1) if d.get("machines")]
+relay_stages = [i for i,d in enumerate(levels,1) if d.get("relays")]
+assert machine_stages == [22] and relay_stages == [23]
+for i in machine_stages+relay_stages:
+    assert not levels[i-1]["enemies"] and not levels[i-1].get("boss")
+d=levels[21]
+for m in d["machines"]:
+    cx,cy=m["cart_start"]; ex,ey=m["cart_end"]; door=m["barricade"]
+    assert support(m["lever"],d["ground"]) and m["lever"][0]<door[0]
+    assert cx<ex and cy==ey and ex+.75==door[0]
+    swept=[cx-.75,cy-19/16,ex-cx+1.5,19/16]
+    assert not any(rect_overlap(swept,g) or rect_overlap(door,g) for g in d["ground"])
+    assert 0<=m["lift"]<len(d["moving"])
+    assert door[0]+door[2]==d["moving"][m["lift"]][0]
+d=levels[22]
+assert d["key"] and d["gate"]
+assert all(support(r["lever"],d["ground"]) for r in d["relays"])
+assert sorted(p for r in d["relays"] for p in r["pulses"])==list(range(len(d["pulse"])))
+assert "machines.setup(self)" in world_src and "machines.snapshot()" in world_src
+assert 'machines.restore(snapshot.get("machines",{}))' in world_src
+assert "and machines.all_done()" in world_src and "machines.pulse_disabled(" in world_src
+assert "test_machines(w)" in smoke
+print("PASS: two non-combat stages, clear overhead cart route, barricade/elevator geometry, supported circuit levers and complete pulse coverage; motor test pending.")
