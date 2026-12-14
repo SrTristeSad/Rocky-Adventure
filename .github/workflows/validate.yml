@@ -55,3 +55,26 @@ jobs:
           if grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/smoke.log"; then exit 1; fi
           grep -q 'Smoke test failures: 0' "$RUNNER_TEMP/smoke.log"
           test "$(grep -c '^Instantiated stage ' "$RUNNER_TEMP/smoke.log")" -eq 30
+      - name: Render visual review of all 30 levels
+        env:
+          ROCKY_CAPTURE_DIR: ${{ runner.temp }}/rocky-visual
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth
+          fi
+          godot="$(cat "$RUNNER_TEMP/godot-path")"
+          timeout 180 xvfb-run -a "$godot" --path . --rendering-method gl_compatibility --audio-driver Dummy --script res://tools/capture_stages.gd 2>&1 | tee "$RUNNER_TEMP/visual.log"
+          if grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/visual.log"; then exit 1; fi
+          grep -q 'Visual capture failures: 0' "$RUNNER_TEMP/visual.log"
+          python3 tools/visual_gallery.py "$ROCKY_CAPTURE_DIR"
+      - name: Upload visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-visual-review
+          path: ${{ runner.temp }}/rocky-visual/
+          if-no-files-found: error
+          retention-days: 14

@@ -140,7 +140,7 @@ func _ready() -> void:
 	ice_art = str(data.get("theme",""))=="snow"
 	desert_art = str(data.get("theme",""))=="desert"
 	desert_masonry = desert_art and Desert.masonry(data)
-	medieval_props = str(data.get("theme",""))=="forest" or desert_art
+	medieval_props = str(data.get("theme","")) in ["forest","desert","snow","water","dirt","lava"]
 	fantasy_forest = str(data.get("theme",""))=="forest" and Fantasy.forest_ready()
 	time_left = float(data.get("time_limit",-1.0))
 	for a in data["ground"]:
@@ -849,7 +849,7 @@ func _draw() -> void:
 				Ice.landmark(self,point(a),int(a[2]),camera_pos)
 		elif reef_art:
 			for a in scenery.placements:
-				Reef.landmark(self,point(a),int(a[2]),camera_pos)
+				Reef.landmark(self,point(a),int(a[2]),camera_pos,water_rects)
 		elif mine_art:
 			for a in scenery.placements:
 				Mine.landmark(self,point(a),int(a[2]),camera_pos)
@@ -859,6 +859,9 @@ func _draw() -> void:
 		else:
 			scenery.draw_landmarks(self,camera_pos,water_rects)
 	for a in data.get("decor",[]):
+		var decor_at: Vector2 = point(a)
+		if absf(decor_at.x-camera_pos.x)>340.0 or absf(decor_at.y-camera_pos.y)>270.0:
+			continue
 		if fantasy_forest:
 			var kind: String = str(a[2])
 			var index: int = {"tree":0,"tree_b":1,"tree_c":2,"bush":3,"rock":4}.get(kind,4)
@@ -933,6 +936,9 @@ func _draw() -> void:
 	for item in pickups:
 		if item["taken"]:
 			continue
+		var item_at: Vector2 = item["p"]
+		if absf(item_at.x-camera_pos.x)>264.0 or absf(item_at.y-camera_pos.y)>159.0:
+			continue
 		var kind: String = str(item["kind"])
 		var p: Vector2 = item["p"] + Vector2(-8,-8+sin(clock*4.0+float(item["p"].x)*0.03)*2.0)
 		if medieval_props:
@@ -997,7 +1003,7 @@ func _draw() -> void:
 	else:
 		draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
 	for shot in shots:
-		if medieval_props and str(shot["kind"]) in ["cannon","cactus"]:
+		if medieval_props and theme in ["forest","desert"] and str(shot["kind"]) in ["cannon","cactus"]:
 			var motion: Vector2 = shot["v"]
 			draw_set_transform(shot["p"],motion.angle(),Vector2.ONE)
 			Medieval.icon(self,"bolt",Vector2(-8,-8))

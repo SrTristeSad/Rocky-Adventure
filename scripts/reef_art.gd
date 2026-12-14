@@ -32,10 +32,15 @@ static func background(canvas: CanvasItem, camera: Vector2, temple: bool) -> voi
 		for i in range(3):
 			canvas.draw_texture_rect_region(tex,Rect2(first+i*512.0,floorf(camera.y+135.0-h),512.0,h),Rect2(0,sy,512.0,h),tint)
 
-static func landmark(canvas: CanvasItem, at: Vector2, id: int, camera: Vector2) -> void:
+static func landmark(canvas: CanvasItem, at: Vector2, id: int, camera: Vector2, pools: Array[Rect2]) -> void:
 	if absf(at.x-camera.x)>320.0 or absf(at.y-camera.y)>250.0:
 		return
-	canvas.draw_texture_rect_region(Art.tex(RUINS),Rect2(at-Vector2(64,112),Vector2(128,112)),Rect2(clampi(id,0,4)*128,0,128,112))
+	var tint := Color.WHITE
+	for pool in pools:
+		if pool.has_point(at-Vector2(0,16)):
+			tint = Color(0.58,0.80,0.93,0.78)
+			break
+	canvas.draw_texture_rect_region(Art.tex(RUINS),Rect2(at-Vector2(64,112),Vector2(128,112)),Rect2(clampi(id,0,4)*128,0,128,112),tint)
 
 static func prop(canvas: CanvasItem, at: Vector2, kind: String, camera: Vector2) -> void:
 	if absf(at.x-camera.x)>280.0 or absf(at.y-camera.y)>200.0:

@@ -922,7 +922,7 @@ func test_touch_controls(game) -> void:
 func test_medieval_art(w) -> void:
 	var art = preload("res://scripts/medieval_art.gd")
 	var source = preload("res://scripts/art.gd")
-	expect(w.medieval_props==(str(w.data["theme"]) in ["forest","desert"]),"Medieval prop region selection")
+	expect(w.medieval_props,"Shared medieval props must be active in all six regions")
 	if not w.medieval_props:
 		return
 	for asset in [[art.ICON_PATH,Vector2(64,144),16,9],[art.OBJECT_PATH,Vector2(128,224),32,7],[art.GUARDIAN_PATH,Vector2(256,192),64,4]]:
@@ -937,10 +937,10 @@ func test_medieval_art(w) -> void:
 					var frame: Image = img.get_region(Rect2i(col*cell,row*height,cell,height))
 					expect(frame.get_used_rect().has_area(),"Empty original art frame")
 	for enemy in w.enemy_nodes:
-		if enemy.kind=="cannon":
+		if enemy.kind=="cannon" and not w.mine_art and not w.volcano_art:
 			var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("windup",0)
 			expect(frame.atlas==source.tex(art.OBJECT_PATH) and enemy.faces_right,"Crossbow turret sprite/aim mismatch")
-	if is_instance_valid(w.boss_node) and not w.desert_art:
+	if is_instance_valid(w.boss_node) and str(w.data["theme"])=="forest":
 		var boss = w.boss_node
 		expect(boss.sprite.sprite_frames.get_frame_count("attack")==4 and boss.sprite.scale==Vector2.ONE,"Stone guardian animation mapping")
 		expect(boss.body_radius==20.0 and boss.body_height==27.0 and boss.max_hp==4,"Guardian collision or rules changed")

@@ -99,7 +99,7 @@ func _ready() -> void:
 		sprite.position.y = -float(cell.y)/2.0 + 4.0
 	if world.fantasy_forest:
 		apply_forest_skin()
-	if world.medieval_props and kind=="cannon":
+	if world.medieval_props and kind=="cannon" and not world.mine_art and not world.volcano_art:
 		sprite.sprite_frames = Medieval.turret_frames()
 		faces_right = true
 	elif world.desert_art and kind in ["snake","bird","cactus"]:

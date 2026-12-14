@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.33.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.34.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -737,7 +737,7 @@ for name, dims in [("icons",(64,144)),("objects",(128,224)),("guardian",(256,192
     assert len(list(root))>=8 and root.attrib["shape-rendering"]=="crispEdges"
 medieval_src=(ROOT/"scripts/medieval_art.gd").read_text(encoding="utf-8")
 assert "func guardian_frames()" in medieval_src and "func turret_frames()" in medieval_src
-assert 'medieval_props = str(data.get("theme",""))=="forest" or desert_art' in world_src
+assert 'medieval_props = str(data.get("theme","")) in ["forest","desert","snow","water","dirt","lava"]' in world_src
 assert 'frames = Medieval.guardian_frames()' in boss_src
 assert 'sprite.sprite_frames = Medieval.turret_frames()' in enemy_src
 assert 'Medieval.prop(self,"chest"' in world_src and 'Medieval.icon(self,"spike"' in world_src
@@ -793,3 +793,12 @@ assert 'Volcano.terrain(' in world_src and 'Volcano.background(' in world_src an
 assert 'Volcano.mob_frames(kind)' in enemy_src and 'frames = Volcano.guardian_frames()' in boss_src
 assert 'test_volcano_art(w)' in smoke
 print("PASS: volcanic artwork and animation integration.")
+
+# Visual review must use a separate save and real rendered frames.
+capture_src=(ROOT/"tools"/"capture_stages.gd").read_text(encoding="utf-8")
+assert 'RenderingServer.frame_post_draw' in capture_src and 'get_texture().get_image()' in capture_src
+assert 'user://rocky_visual_' in capture_src and 'range(30)' in capture_src
+assert 'for view in ["spawn","middle","goal"]' in capture_src
+assert 'Reef.landmark(self,point(a),int(a[2]),camera_pos,water_rects)' in world_src
+assert 'not world.mine_art and not world.volcano_art' in enemy_src
+print("PASS: shared medieval props, regional turret preservation and visual capture wiring.")
