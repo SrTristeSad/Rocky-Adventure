@@ -1,6 +1,6 @@
-# Rocky Adventure — protótipo 0.23
+# Rocky Adventure — protótipo 0.24
 
-Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
+Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, Hero Knight e High Forest são a nova direção artística, quando o pacote local de arte está instalado. O protótipo antigo continua como fallback em uma cópia limpa do GitHub.
 
 ## Executar
 1. Extraia o ZIP em uma pasta.
@@ -241,3 +241,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Continuar campanha e Próxima fase entram diretamente na primeira fase incompleta acessível; fases concluídas podem ser rejogadas. Os requisitos ramificados da campanha, a oficina, as configurações e o arquivo de progresso permanecem intactos. A seleção de regiões não desbloqueia níveis.
 - Alteração limitada à interface; os 30 mapas, protagonista e demais artes não foram substituídos. Os recursos gráficos antigos do mapa ficaram como referências sem uso. A reformulação para Hero Knight/High Forest será uma etapa distinta.
 - CI da v0.22 aprovado (49358259841). Testes da nova seleção adicionados, incluindo bloqueios, avanço, retorno e campanha concluída. Resultado da v0.23 pendente.
+
+## Mudanças 0.24 — primeira migração para fantasia medieval
+
+- Hero Knight: três ataques em sequência, defesa frontal com resistência e esquiva. K/Ctrl defende; L/Shift esquiva. No controle, RB defende e clique no analógico direito esquiva. O golpe de energia conserva o alcance e a linha de visão dos enigmas; C/F conserva o gancho. Ataques e colisões ambientais não mudam. Defesa e esquiva não protegem de lava, afogamento ou espinhos. Salto e queda têm poses próprias; a natação reutiliza uma pose aérea, porque não veio no pacote.
+- High Forest: novo terreno de grama e pedra, plataformas de madeira, céu, árvores, arbustos, rochas e decoração nos cinco mapas da floresta. Javali substitui a cobra, caracol tem janela de defesa e recuperação, abelha substitui aves/morcegos. Canhões, chefe, objetos e efeitos ainda precisam de nova arte; outras regiões aguardam migração. Nenhum JSON de fase, save ou requisito foi alterado.
+- Instalação local: extraia o pacote de arte v0.24 entregue ao usuário na raiz do projeto (ao lado de project.godot). Deve criar assets/fantasy/ com knight.png, forest_tiles.png, forest_sky.png, forest_props.png e forest_mobs.png. Abra o editor para importar. Se faltarem os arquivos, o jogo usa a arte anterior. Os arquivos originais de Sven Thole e Anokolisa não foram publicados no GitHub. A pasta é ignorada pelo Git devido às licenças de redistribuição; use apenas os pacotes legitimamente obtidos. Créditos: Hero Knight — Sven Thole; Legacy Fantasy High Forest — Anokolisa.
+- CI testa a migração usando texturas sintéticas quando os recursos licenciados não estão presentes; isso verifica as regras e a seleção de sprites, não a qualidade visual dos arquivos locais. A validação da v0.23 passou (49364966796).

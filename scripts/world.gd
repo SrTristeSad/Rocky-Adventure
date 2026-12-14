@@ -3,6 +3,8 @@ extends Node2D
 signal finished
 signal failed
 const Art = preload("res://scripts/art.gd")
+const Fantasy = preload("res://scripts/fantasy_art.gd")
+var fantasy_forest: bool = false
 const Hero = preload("res://scripts/hero.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
@@ -115,6 +117,7 @@ func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fantasy_forest = str(data.get("theme",""))=="forest" and Fantasy.forest_ready()
 	time_left = float(data.get("time_limit",-1.0))
 	for a in data["ground"]:
 		var r: Rect2 = area(a)
@@ -340,7 +343,7 @@ func update_shots(delta: float) -> void:
 			cue("impact",to,0.4,Color("ffe184"))
 			shots.remove_at(i)
 		elif (hero.position-Vector2(0,12)).distance_to(to) < 12.0:
-			hero.hurt((1.0 if hero.position.x >= to.x else -1.0)*140.0)
+			hero.hurt((1.0 if hero.position.x >= to.x else -1.0)*140.0,true)
 			shots.remove_at(i)
 
 func chain_clear(from: Vector2, to: Vector2) -> bool:
@@ -743,7 +746,10 @@ func _draw() -> void:
 		"lava": sky = Color("44283e")
 	draw_rect(Rect2(-64,-64,width+128,height+128),sky)
 	if not in_bonus:
-		scenery.draw_background(self,camera_pos)
+		if fantasy_forest:
+			Fantasy.background(self,camera_pos)
+		else:
+			scenery.draw_background(self,camera_pos)
 	if not bonus.is_empty() and in_bonus:
 		var backdrop := Rect2(bonus_origin,Vector2(BONUS_WIDTH,height))
 		draw_rect(backdrop,Art.ground_color(theme).darkened(0.64))
@@ -780,24 +786,34 @@ func _draw() -> void:
 		for i in range(int(r.size.x/48.0)+1):
 			draw_frame("rocky/Deco/lava.png",r.position+Vector2(i*48,-8),Vector2(48,48),int(clock*7)%8)
 	if not in_bonus:
-		scenery.draw_landmarks(self,camera_pos,water_rects)
+		if fantasy_forest:
+			for a in scenery.placements:
+				Fantasy.prop(self,point(a),5,112.0,Color(0.85,0.88,0.79,0.85))
+		else:
+			scenery.draw_landmarks(self,camera_pos,water_rects)
 	for a in data.get("decor",[]):
-		var tex: Texture2D = Art.tex("rocky/Deco/"+str(a[2])+".png")
-		var s: Vector2 = tex.get_size()
-		draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
-	var tiles: Texture2D = Art.tex("rocky/Tilesets/tileset_"+theme+".png")
+		if fantasy_forest:
+			var kind: String = str(a[2])
+			var index: int = {"tree":0,"tree_b":1,"tree_c":2,"bush":3,"rock":4}.get(kind,4)
+			Fantasy.prop(self,point(a),index,128.0)
+		else:
+			var tex: Texture2D = Art.tex("rocky/Deco/"+str(a[2])+".png")
+			var s: Vector2 = tex.get_size()
+			draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
+	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else Art.tex("rocky/Tilesets/tileset_"+theme+".png")
 	for r in ground_rects:
 		var cols: int = int(r.size.x/T)
 		var rows: int = int(r.size.y/T)
 		if rows > 1:
 			# Keep the visual silhouette solid where the collider is solid.
-			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Art.ground_color(theme))
+			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else Art.ground_color(theme))
 		for x in range(cols):
 			var xx: float = r.position.x + x*T
 			if xx < camera_pos.x-290 or xx > camera_pos.x+290:
 				continue
 			for y in range(rows):
-				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),Art.terrain_region(theme,x,y,cols,rows))
+				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else Art.terrain_region(theme,x,y,cols,rows)
+				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),region)
 	for r in danger_rects:
 		for i in range(int(r.size.x/16.0)):
 			draw_frame("rocky/Enemies/spikes.png",r.position+Vector2(i*16,0),Vector2(16,16))

@@ -19,3 +19,5 @@ v0.20 CI 49353090832: aprovado. v0.21: efeitos de audio sintetizados e cache, ca
 v0.21 CI 49356753229: aprovado. v0.22: checagem estatica das tres regras ambientais, simbolos apoiados, dependencias opcionais, todos os outros campos dos tres mapas preservados. Smoke test ampliado; novo CI pendente.
 
 v0.22 CI 49358259841: aprovado. v0.23: substituicao do mapa-mundi por selecao de fases nativa; testes de bloqueio, progresso, oficina e continuacao. Todos os mapas e saves preservados; novo CI pendente.
+
+v0.23 CI 49364966796: aprovado. v0.24: migracao opcional Hero Knight/High Forest, tres ataques, defesa, esquiva, inimigos da floresta e texturas sinteticas para testes. Artes reais locais e ignoradas no Git. Nenhum mapa alterado. CI pendente.

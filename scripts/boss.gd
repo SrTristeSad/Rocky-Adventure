@@ -264,7 +264,7 @@ func _physics_process(delta: float) -> void:
 	if phase == "recover" and hit_flash <= 0.0 and chain:
 		receive_damage(p)
 	elif contact:
-		p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0)
+		p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0,true)
 	queue_redraw()
 
 func cue() -> String:

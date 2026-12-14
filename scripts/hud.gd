@@ -61,11 +61,15 @@ func _draw() -> void:
 	elif w.data.has("boss"):
 		extra = "GUARDIÃO OK" if w.boss_beaten else "GUARDIÃO"
 	text_at(extra,Vector2(247,18),11,Color("b1d9db"))
-	text_at("CORRENTE",Vector2(381,12),9,Color("c5d9d8"))
+	text_at("ESPADA" if p.knight else "CORRENTE",Vector2(381,12),9,Color("c5d9d8"))
 	draw_rect(Rect2(381,15,89,6),Color("394852"))
 	var recovery: float = p.attack_timer+p.recovery_timer
 	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
 	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
+	if p.knight:
+		text_at("K ESCUDO",Vector2(381,40),9,Color("c5d9d8"))
+		draw_rect(Rect2(381,43,89,5),Color("394852"))
+		draw_rect(Rect2(382,44,87*p.guard_energy,3),Color("84c9e4"))
 	# Compact module indicator, separate from objectives and guardian bar.
 	if w.module_id != "none" and game.state == "play":
 		var info: Dictionary = game.module_info(w.module_id)
@@ -84,8 +88,9 @@ func _draw() -> void:
 			module_text = "MÓDULO · SEM MOEDAS"
 			module_tint = Color("a3adb6")
 		var mw: float = ThemeDB.fallback_font.get_string_size(module_text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
-		draw_rect(Rect2(474-mw-8,30,mw+8,15),Color(0.07,0.13,0.18,0.86))
-		text_at(module_text,Vector2(470-mw,41),10,module_tint)
+		var module_y: float = 51.0 if p.knight else 30.0
+		draw_rect(Rect2(474-mw-8,module_y,mw+8,15),Color(0.07,0.13,0.18,0.86))
+		text_at(module_text,Vector2(470-mw,module_y+11),10,module_tint)
 	# Show the approximate horizontal journey, not a percentage of objectives.
 	var journey_x: float = w.point(w.bonus["entry"]).x if w.in_bonus else p.position.x
 	var progress: float = clampf(journey_x/(float(w.data["width"])*16.0),0.0,1.0)

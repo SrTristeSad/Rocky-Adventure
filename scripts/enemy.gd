@@ -1,6 +1,8 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+const Fantasy = preload("res://scripts/fantasy_art.gd")
+var forest_skin: String = ""
 # Rectangles are measured on the original sheets, not inferred from file size.
 # Each entry: cell width, height, source faces right, locomotion row/count,
 # speed, health, behavior. Cactus and cannon never walk.
@@ -83,9 +85,41 @@ func _ready() -> void:
 	sprite.position.y = -float(cell.y)/2.0
 	if behavior == "fly" or behavior == "swim":
 		sprite.position.y = -float(cell.y)/2.0 + 4.0
+	if world.fantasy_forest:
+		apply_forest_skin()
 	add_child(sprite)
 	sprite.play("move")
 	update_facing()
+
+func apply_forest_skin() -> void:
+	var frames := SpriteFrames.new()
+	if kind=="snake":
+		forest_skin = "boar"
+		Fantasy.add_mob(frames,"move",0,9.0)
+		Fantasy.add_mob(frames,"charge",1,13.0)
+		Fantasy.add_mob(frames,"death",2,12.0,false)
+	elif kind.begins_with("slime"):
+		forest_skin = "snail"
+		behavior = "guard"
+		Fantasy.add_mob(frames,"move",3,9.0)
+		Fantasy.add_mob(frames,"hide",4,12.0,false)
+		Fantasy.add_mob(frames,"death",5,16.0,false)
+	elif kind in ["bat","bird"]:
+		forest_skin = "bee"
+		Fantasy.add_mob(frames,"move",6,10.0)
+		Fantasy.add_mob(frames,"sting",7,12.0)
+	else:
+		return
+	sprite.sprite_frames = frames
+	faces_right = false
+	if forest_skin=="bee":
+		sprite.scale = Vector2(0.60,0.60)
+		sprite.position.y = -7.0
+	else:
+		sprite.scale = Vector2(0.75,0.75)
+		sprite.position.y = -24.0
+		body_height = 23.0 if forest_skin=="boar" else 15.0
+		body_radius = 12.0 if forest_skin=="boar" else 10.0
 
 func update_facing() -> void:
 	sprite.flip_h = (dir < 0.0) == faces_right
@@ -187,7 +221,7 @@ func puzzle_cannon_step(p) -> void:
 	var dx: float = p.position.x-position.x
 	var dy: float = p.position.y-position.y
 	if absf(dx)<body_radius+6.0 and dy>-body_height-8.0 and dy<9.0:
-		p.hurt((1.0 if dx>=0.0 else -1.0)*135.0)
+		p.hurt((1.0 if dx>=0.0 else -1.0)*135.0,true)
 
 func _physics_process(delta: float) -> void:
 	if dead:
@@ -236,7 +270,7 @@ func _physics_process(delta: float) -> void:
 		elif state == "aim" and timer <= 0.0:
 			state = "dash"
 			timer = 0.48
-			sprite.play("move")
+			sprite.play("charge" if forest_skin=="boar" else "move")
 		elif state == "dash":
 			dash_step(delta)
 			if timer <= 0.0 or dash_blocked:
@@ -245,6 +279,20 @@ func _physics_process(delta: float) -> void:
 			state = "patrol"
 			timer = 0.55
 			sprite.play("move")
+	elif behavior=="guard":
+		if state=="patrol":
+			patrol(delta,0.72)
+			if timer<=0.0 and sees_hero(p,54.0,24.0):
+				state = "guard"
+				timer = 0.90
+				sprite.play("hide")
+		elif state=="guard" and timer<=0.0:
+			state = "recover"
+			timer = 1.30
+			sprite.play("move")
+		elif state=="recover" and timer<=0.0:
+			state = "patrol"
+			timer = 0.40
 	elif behavior == "fly" or behavior == "swim":
 		if sees_hero(p,110.0,56.0):
 			alert = minf(1.0,alert+delta*2.5)
@@ -266,6 +314,8 @@ func _physics_process(delta: float) -> void:
 			var next_y: float = move_toward(position.y,base_y+wave,45.0*delta)
 			if behavior != "swim" or world.is_water(Vector2(position.x,next_y-2.0)):
 				position.y = next_y
+		if forest_skin=="bee":
+			sprite.play("sting" if state=="pursuit" and absf(dx)<40.0 else "move")
 	else:
 		patrol(delta)
 		if behavior == "hop":
@@ -277,7 +327,11 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate.a = 0.45 if int(hurt_timer*30.0)%2 == 0 else 1.0
 	if p.swing_id != last_swing and p.can_hit(position):
 		last_swing = p.swing_id
-		damage(1)
+		if forest_skin=="snail" and state=="guard":
+			world.cue("impact",position-Vector2(0,9),0.4,Color("a6b9c7"))
+			world.add_fx("spark",position-Vector2(0,9))
+		else:
+			damage(1)
 		if dead:
 			return
 	# Jumping is for traversal. Contact from above does not damage enemies.
@@ -285,4 +339,4 @@ func _physics_process(delta: float) -> void:
 	dy = p.position.y - position.y
 	if absf(dx) < body_radius + 6.0 and dy > -body_height - 8.0 and dy < 9.0:
 		if hurt_timer <= 0.0:
-			p.hurt((1.0 if dx >= 0.0 else -1.0)*135.0)
+			p.hurt((1.0 if dx >= 0.0 else -1.0)*135.0,true)

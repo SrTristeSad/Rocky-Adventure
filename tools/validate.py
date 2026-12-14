@@ -95,7 +95,7 @@ for p in (ROOT/'scripts').glob('*.gd'):
 for n in ['idle','run','charge','attack','hit','death','transition to charge']:
     check((ROOT/'assets'/'bot'/(n+'.png')).is_file(),f'missing player animation {n}')
 hero = (ROOT/'scripts'/'hero.gd').read_text(encoding='utf-8')
-check('"bot/" + n + ".png"' in hero, 'hero must use Ball and Chain Bot')
+check('"bot/" + n + ".png"' in hero, 'legacy art fallback missing')
 check('slime_blue.png' not in hero, 'hero must not use slime sprite')
 check('func can_hit(' in hero, 'chain attack missing')
 check("world.chain_clear(" in hero, "chain wall obstruction missing")
@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.23.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.24.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -665,3 +665,17 @@ assert 'game.map_available(index)' in map_src and 'game.map_requirement(index)' 
 assert 'game.records.size()>=game.LEVELS' in map_src
 assert 'test_campaign_menu(game)' in smoke
 print("PASS: native campaign menu, locked-stage guards, direct progression, workshop and original campaign save.")
+
+# Optional private-art migration; headless synthetic atlases cover the same code.
+fantasy_src=(ROOT/'scripts'/'fantasy_art.gd').read_text(encoding='utf-8')
+assert 'KNIGHT_COUNTS: Array[int] = [8,10,6,6,8,5,8,3,4,9,3,10,5,5]' in fantasy_src
+assert 'knight = Fantasy.knight_ready()' in hero and 'setup_legacy_frames()' in hero
+assert 'func begin_attack(' in hero and 'func begin_roll()' in hero and 'blockable: bool = false' in hero
+assert 'push*facing<0.0' in hero and 'guard_energy-0.34' in hero
+assert 'fantasy_forest' in world_src and 'Fantasy.tile(' in world_src
+assert 'forest_skin = "snail"' in enemy_src and 'behavior = "guard"' in enemy_src
+assert 'test_fantasy(game)' in smoke
+assert 'assets/fantasy/' in (ROOT/'.gitignore').read_text(encoding='utf-8')
+if (ROOT/'assets'/'fantasy'/'knight.png').exists():
+    assert png_size(ROOT/'assets'/'fantasy'/'knight.png')==(1000,770)
+print("PASS: optional knight/forest art migration, original geometry, shield, three-step combo, dodge, mob skins and asset-safe test fixture.")

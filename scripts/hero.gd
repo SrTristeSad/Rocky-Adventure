@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 const Art = preload("res://scripts/art.gd")
+const Fantasy = preload("res://scripts/fantasy_art.gd")
 const SPEED: float = 115.0
 const JUMP: float = -258.0
 const GRAVITY: float = 540.0
@@ -40,6 +41,16 @@ var air_hooks: int = 0
 var dust_timer: float = 0.0
 var shield_time: float = 0.0
 var overclock_time: float = 0.0
+var knight: bool = false
+var combo_step: int = -1
+var combo_window: float = 0.0
+var guarding: bool = false
+var guard_energy: float = 1.0
+var guard_flash: float = 0.0
+var roll_timer: float = 0.0
+var roll_cooldown: float = 0.0
+const ATTACK_NAMES: Array[String] = ["attack1","attack2","attack3"]
+const ATTACK_LENGTHS: Array[float] = [0.60,0.60,0.80]
 
 func can_use_module(id: String) -> bool:
 	if frozen or dying or hp <= 0:
@@ -71,18 +82,13 @@ func _ready() -> void:
 	collider.position = Vector2(0, -12)
 	add_child(collider)
 	sprite = AnimatedSprite2D.new()
-	var frames := SpriteFrames.new()
-	for n in ["idle", "run", "charge", "attack", "hit", "death", "transition to charge"]:
-		frames.add_animation(n)
-		frames.set_animation_speed(n, 10.0)
-		frames.set_animation_loop(n, n == "idle" or n == "run" or n == "charge")
-		var path: String = "bot/" + n + ".png"
-		var texture: Texture2D = Art.tex(path)
-		for i in range(int(texture.get_height() / 39)):
-			frames.add_frame(n, Art.atlas(path, Rect2(0, i * 39, 126, 39)))
-	sprite.sprite_frames = frames
-	# Frame pivot is the bot's feet, not the chain's farthest pixel.
-	sprite.offset = Vector2(-2, -13.5)
+	knight = Fantasy.knight_ready()
+	if knight:
+		sprite.sprite_frames = Fantasy.knight_frames()
+		sprite.scale = Vector2(0.65,0.65)
+		sprite.offset = Vector2(0,-25.5)
+	else:
+		setup_legacy_frames()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(sprite)
 	sprite.play("idle")
@@ -98,7 +104,56 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 
+func setup_legacy_frames() -> void:
+	var frames := SpriteFrames.new()
+	for n in ["idle", "run", "charge", "attack", "hit", "death", "transition to charge"]:
+		frames.add_animation(n)
+		frames.set_animation_speed(n, 10.0)
+		frames.set_animation_loop(n, n == "idle" or n == "run" or n == "charge")
+		var path: String = "bot/" + n + ".png"
+		var texture: Texture2D = Art.tex(path)
+		for i in range(int(texture.get_height() / 39)):
+			frames.add_frame(n, Art.atlas(path, Rect2(0, i * 39, 126, 39)))
+	sprite.sprite_frames = frames
+	# Frame pivot is the bot's feet, not the chain's farthest pixel.
+	sprite.offset = Vector2(-2, -13.5)
+
+func begin_attack(aim: float) -> void:
+	if absf(aim)>0.1:
+		facing = signf(aim)
+	swing_id += 1
+	if knight:
+		combo_step = (combo_step+1)%3 if combo_window>0.0 else 0
+		attack_timer = ATTACK_LENGTHS[combo_step]
+		combo_window = 1.30
+		sprite.play(ATTACK_NAMES[combo_step])
+		sprite.frame = 0
+		sprite.frame_progress = 0.0
+	else:
+		attack_timer = WINDUP+SWING
+	world.cue("chain",position)
+
+func begin_roll() -> bool:
+	if not knight or frozen or dying or swim or not is_on_floor() or guarding or attack_timer>0.0 or hurt_timer>0.0 or roll_cooldown>0.0 or hook_index>=0:
+		return false
+	roll_timer = 0.34
+	roll_cooldown = 0.90
+	jump_buffer = 0.0
+	sprite.play("roll")
+	world.add_fx("step",position)
+	return true
+
+func active_swing() -> bool:
+	if dying or frozen or hook_index>=0 or attack_timer<=0.0 or guarding or roll_timer>0.0:
+		return false
+	if knight:
+		if combo_step<0 or sprite.animation!=ATTACK_NAMES[combo_step]:
+			return false
+		return sprite.frame in ([3,4,5] if combo_step==2 else [2,3,4])
+	return sprite.animation=="attack" and sprite.frame in [0,1,4,5]
+
 func _physics_process(delta: float) -> void:
+	queue_redraw()
 	if frozen:
 		return
 	if dying:
@@ -115,6 +170,19 @@ func _physics_process(delta: float) -> void:
 	var was_on_floor: bool = is_on_floor()
 	var old_swim: bool = swim
 	swim = submerged
+	combo_window = maxf(0.0,combo_window-delta)
+	guard_flash = maxf(0.0,guard_flash-delta)
+	roll_timer = maxf(0.0,roll_timer-delta)
+	roll_cooldown = maxf(0.0,roll_cooldown-delta)
+	guarding = knight and Input.is_action_pressed("defend") and not submerged and attack_timer<=0.0 and roll_timer<=0.0 and hook_index<0 and hurt_timer<=0.0 and guard_energy>=0.25
+	if guarding and absf(move)>0.1:
+		facing = signf(move)
+	if not guarding and guard_flash<=0.0 and not Input.is_action_pressed("defend"):
+		guard_energy = minf(1.0,guard_energy+0.48*delta)
+	if knight and Input.is_action_just_pressed("roll"):
+		if absf(move)>0.1:
+			facing = signf(move)
+		begin_roll()
 	invulnerable = maxf(0.0, invulnerable - delta)
 	hook_cooldown = maxf(0.0,hook_cooldown-delta*recovery_rate())
 	dust_timer = maxf(0.0,dust_timer-delta)
@@ -130,7 +198,7 @@ func _physics_process(delta: float) -> void:
 		grapple_step(delta)
 		return
 	hook_candidate = -1
-	if not submerged and hurt_timer <= 0.0 and hook_cooldown <= 0.0 and air_hooks < 2 and attack_timer <= 0.0 and recovery_timer <= 0.0:
+	if not submerged and not guarding and roll_timer<=0.0 and hurt_timer <= 0.0 and hook_cooldown <= 0.0 and air_hooks < 2 and attack_timer <= 0.0 and recovery_timer <= 0.0:
 		var aim: float = signf(move) if absf(move) > 0.1 else facing
 		hook_candidate = world.find_anchor(position-Vector2(0,12),aim,last_hook,GRAPPLE_RANGE)
 	if Input.is_action_just_pressed("grapple") and hook_candidate >= 0:
@@ -141,16 +209,11 @@ func _physics_process(delta: float) -> void:
 	attack_timer = maxf(0.0, attack_timer - delta)
 	recovery_timer = maxf(0.0, recovery_timer - delta*recovery_rate())
 	if was_attacking and attack_timer <= 0.0:
-		recovery_timer = RECOVERY
-	if Input.is_action_just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0:
-		attack_timer = WINDUP + SWING
-		swing_id += 1
-		world.cue("chain",position)
-		var aim: float = Input.get_axis("left", "right")
-		if absf(aim) > 0.1:
-			facing = signf(aim)
+		recovery_timer = 0.16 if knight else RECOVERY
+	if Input.is_action_just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0 and not guarding and roll_timer<=0.0:
+		begin_attack(move)
 	var in_sand: bool = world.is_sand(position + Vector2(0,-2))
-	if Input.is_action_just_pressed("jump"):
+	if Input.is_action_just_pressed("jump") and roll_timer<=0.0 and not guarding:
 		jump_buffer = 0.13
 	else:
 		jump_buffer = maxf(0.0, jump_buffer - delta)
@@ -180,6 +243,11 @@ func _physics_process(delta: float) -> void:
 		var target: float = move * SPEED + world.wind_at(position)
 		if attack_timer > 0.0 and is_on_floor():
 			target *= 0.42
+		if guarding:
+			target *= 0.30
+		if roll_timer>0.0:
+			target = facing*175.0
+			jump_buffer = 0.0
 		if in_sand:
 			sand_time += delta
 			target *= 0.45
@@ -213,11 +281,13 @@ func _physics_process(delta: float) -> void:
 		elif absf(velocity.x) > 65.0 and dust_timer <= 0.0:
 			world.add_fx("step",position-Vector2(facing*6,0))
 			dust_timer = 0.16
-	if absf(move) > 0.1 and attack_timer <= 0.0:
+	if absf(move) > 0.1 and attack_timer <= 0.0 and roll_timer<=0.0:
 		facing = signf(move)
 	sprite.flip_h = facing < 0.0
 	sprite.speed_scale = 1.0
-	if hurt_timer > 0.0:
+	if knight:
+		update_knight_animation()
+	elif hurt_timer > 0.0:
 		sprite.play("hit")
 	elif attack_timer > SWING + 0.12:
 		sprite.play("transition to charge")
@@ -230,11 +300,40 @@ func _physics_process(delta: float) -> void:
 	else:
 		sprite.play("idle")
 	# No jump or swim animation was supplied: use the closest original pose.
-	if not is_on_floor() and not swim and attack_timer <= 0.0 and hurt_timer <= 0.0:
+	if not knight and not is_on_floor() and not swim and attack_timer <= 0.0 and hurt_timer <= 0.0:
 		sprite.play("run")
 		sprite.pause()
 		sprite.frame = 2
 	sprite.modulate.a = 0.55 if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0 else 1.0
+
+func update_knight_animation() -> void:
+	if hurt_timer>0.0:
+		sprite.play("hit")
+	elif roll_timer>0.0:
+		sprite.play("roll")
+	elif guard_flash>0.0:
+		sprite.play("block")
+	elif guarding:
+		sprite.play("block_idle")
+	elif attack_timer>0.0 and combo_step>=0:
+		sprite.play(ATTACK_NAMES[combo_step])
+	elif not is_on_floor() and not swim:
+		sprite.play("jump" if velocity.y<0.0 else "fall")
+	elif swim:
+		# The provided sheet has no swim; use a suspended airborne pose.
+		sprite.play("fall")
+	elif absf(velocity.x)>10.0:
+		sprite.play("run")
+	else:
+		sprite.play("idle")
+
+func _draw() -> void:
+	if not knight or not active_swing():
+		return
+	# Energy sweep makes the retained puzzle reach visually explicit.
+	var tint := Color(0.83,0.91,1.0,0.75)
+	var pts := PackedVector2Array([Vector2(facing*20,-24),Vector2(facing*42,-21),Vector2(facing*57,-12),Vector2(facing*43,-4)])
+	draw_polyline(pts,tint,2.0,true)
 
 func start_grapple(index: int) -> void:
 	hook_index = index
@@ -292,16 +391,16 @@ func grapple_step(delta: float) -> void:
 	if before.distance_to(position) < 0.5 and hook_age > 0.12:
 		end_grapple(false)
 	sprite.flip_h = facing < 0.0
-	sprite.play("run")
-	sprite.pause()
-	sprite.frame = 2
+	if knight:
+		sprite.play("ledge")
+	else:
+		sprite.play("run")
+		sprite.pause()
+		sprite.frame = 2
 	sprite.modulate.a = 0.55 if invulnerable > 0.0 and int(invulnerable*12.0)%2 == 0 else 1.0
 
 func can_hit(target: Vector2) -> bool:
-	if dying or frozen or hook_index >= 0 or sprite.animation != "attack" or attack_timer <= 0.0:
-		return false
-	# The original sheet has two visible sweeps, on frames 0 and 4.
-	if sprite.frame not in [0, 1, 4, 5]:
+	if not active_swing():
 		return false
 	var dx: float = (target.x - position.x) * facing
 	if dx < -7.0 or dx > ATTACK_RANGE or absf(target.y - position.y) > 22.0:
@@ -311,9 +410,21 @@ func can_hit(target: Vector2) -> bool:
 func chain_ready() -> bool:
 	return not dying and not frozen and hook_index < 0 and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0
 
-func hurt(push: float) -> void:
+func hurt(push: float, blockable: bool = false) -> void:
 	if invulnerable > 0.0 or frozen or dying:
 		return
+	if knight and blockable:
+		if roll_timer>0.12:
+			return
+		if guarding and guard_energy>=0.25 and push*facing<0.0:
+			guard_energy = maxf(0.0,guard_energy-0.34)
+			guard_flash = 0.20
+			invulnerable = 0.27
+			sprite.play("block")
+			sprite.frame = 0
+			world.cue("impact",position-Vector2(0,12),0.5,Color("b7def0"))
+			world.add_fx("spark",position+Vector2(facing*10,-12))
+			return
 	if shield_time > 0.0:
 		shield_time = 0.0
 		invulnerable = 0.55
@@ -323,6 +434,10 @@ func hurt(push: float) -> void:
 		return
 	end_grapple(false)
 	hp -= 1
+	guarding = false
+	guard_flash = 0.0
+	roll_timer = 0.0
+	combo_window = 0.0
 	world.cue("hurt",position-Vector2(0,12),1.5,Color("f4c39c"))
 	attack_timer = 0.0
 	recovery_timer = RECOVERY
@@ -352,6 +467,13 @@ func reset_at(p: Vector2, keep_module: bool = false) -> void:
 	if not keep_module:
 		shield_time = 0.0
 		overclock_time = 0.0
+		guard_energy = 1.0
+	guarding = false
+	guard_flash = 0.0
+	roll_timer = 0.0
+	roll_cooldown = 0.0
+	combo_step = -1
+	combo_window = 0.0
 	spring_launch_timer = 0.0
 	position = p
 	hook_index = -1

@@ -1,3 +1,6 @@
 .godot/
 .export/
 *.tmp
+
+# Licensed user-owned art, installed locally.
+assets/fantasy/

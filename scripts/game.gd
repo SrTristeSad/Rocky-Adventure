@@ -62,12 +62,14 @@ func install_input() -> void:
 	bind_key("jump",[KEY_SPACE,KEY_Z])
 	bind_key("restart",[KEY_R])
 	bind_key("attack",[KEY_X,KEY_J])
+	bind_key("defend",[KEY_K,KEY_CTRL])
+	bind_key("roll",[KEY_L,KEY_SHIFT])
 	bind_key("grapple",[KEY_C,KEY_F])
 	bind_key("interact",[KEY_V])
 	bind_key("module",[KEY_B])
 	bind_key("region_prev",[KEY_Q])
 	bind_key("region_next",[KEY_E])
-	for a in ["left","right","up","down","jump","attack","grapple","interact","module","region_prev","region_next"]:
+	for a in ["left","right","up","down","jump","attack","defend","roll","grapple","interact","module","region_prev","region_next"]:
 		var e := InputEventJoypadButton.new()
 		match a:
 			"left": e.button_index = JOY_BUTTON_DPAD_LEFT
@@ -76,6 +78,8 @@ func install_input() -> void:
 			"down": e.button_index = JOY_BUTTON_DPAD_DOWN
 			"jump": e.button_index = JOY_BUTTON_A
 			"attack": e.button_index = JOY_BUTTON_X
+			"defend": e.button_index = JOY_BUTTON_RIGHT_SHOULDER
+			"roll": e.button_index = JOY_BUTTON_RIGHT_STICK
 			"grapple": e.button_index = JOY_BUTTON_Y
 			"interact": e.button_index = JOY_BUTTON_LEFT_SHOULDER
 			"module": e.button_index = JOY_BUTTON_B

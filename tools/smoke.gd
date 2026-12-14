@@ -640,6 +640,52 @@ func test_campaign_menu(game) -> void:
 	game.current = 0
 	game.show_menu()
 
+func test_fantasy(game) -> void:
+	var art = preload("res://scripts/fantasy_art.gd")
+	# CI uses synthetic sheets to exercise the licensed-art branch without sharing the source files.
+	var sizes := {"knight":Vector2i(1000,770),"forest_tiles":Vector2i(80,64),"forest_sky":Vector2i(480,272),"forest_props":Vector2i(672,128),"forest_mobs":Vector2i(512,512)}
+	for key in sizes:
+		if not art.valid(key,Vector2(sizes[key])):
+			var sz: Vector2i = sizes[key]
+			var img := Image.create(sz.x,sz.y,false,Image.FORMAT_RGBA8)
+			img.fill(Color("688c73"))
+			art.fixtures[key] = ImageTexture.create_from_image(img)
+	game.start_level(0)
+	var w = game.world
+	var bot = w.hero
+	expect(bot.knight and w.fantasy_forest,"Fantasy art branch not installed")
+	expect(bot.sprite.sprite_frames.get_frame_count("attack3")==8 and bot.sprite.sprite_frames.get_frame_count("block_idle")==8 and bot.sprite.sprite_frames.get_frame_count("death")==10,"Knight atlas mapping")
+	for index in range(3):
+		bot.begin_attack(1.0)
+		expect(bot.combo_step==index,"Combo did not rotate")
+		bot.sprite.frame = 3 if index==2 else 2
+		expect(bot.active_swing(),"Sword contact frame inactive")
+	bot.attack_timer = 0.0
+	bot.combo_window = 0.0
+	bot.invulnerable = 0.0
+	bot.facing = 1.0
+	bot.guarding = true
+	bot.hurt(-100.0,true)
+	expect(bot.hp==3 and bot.guard_energy<1.0,"Front shield did not block")
+	bot.invulnerable = 0.0
+	bot.hurt(100.0,true)
+	expect(bot.hp==2,"Rear attack blocked")
+	bot.invulnerable = 0.0
+	bot.roll_timer = 0.30
+	bot.hurt(-100.0,true)
+	expect(bot.hp==2,"Roll failed to dodge combat")
+	bot.hurt(0.0)
+	expect(bot.hp==1,"Roll made environmental hazard harmless")
+	w.restore_checkpoint()
+	expect(bot.hp==3 and bot.guard_energy==1.0 and bot.roll_timer==0.0,"Checkpoint left knight combat state")
+	var skins: Dictionary = {}
+	for enemy in w.enemy_nodes:
+		if not enemy.forest_skin.is_empty():
+			skins[enemy.forest_skin] = true
+	expect(skins.has("boar") and skins.has("snail") and skins.has("bee"),"Forest mob skins not selected")
+	game.show_menu()
+	art.fixtures.clear()
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -659,6 +705,7 @@ func run() -> void:
 	expect(game.map_available(0),"Stage 1 must be available")
 	expect(not game.map_available(29),"Final stage must be locked")
 	test_campaign_menu(game)
+	test_fantasy(game)
 	for i in range(30):
 		expect(game.map_available(i),"Progression blocked at stage %d" % (i+1))
 		if not game.map_available(i):
