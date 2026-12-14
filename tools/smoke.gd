@@ -678,6 +678,21 @@ func test_fantasy(game) -> void:
 	expect(bot.hp==1,"Roll made environmental hazard harmless")
 	w.restore_checkpoint()
 	expect(bot.hp==3 and bot.guard_energy==1.0 and bot.roll_timer==0.0,"Checkpoint left knight combat state")
+	bot.invulnerable = 0.0
+	bot.guarding = true
+	bot.facing = 1.0
+	bot.parry_left = bot.PARRY_TIME
+	expect(bot.hurt(-100.0,true)=="parry" and bot.hp==3 and bot.counter_window>0.0,"Precise defense failed")
+	expect(is_equal_approx(bot.guard_energy,0.88) and bot.parry_left==0.0,"Parry repeated or used normal guard cost")
+	bot.guarding = false
+	bot.begin_attack(1.0)
+	expect(bot.counter_swing and bot.counter_window==0.0 and bot.attack_damage()==2,"Counterattack not consumed")
+	w.potions.apply("strength")
+	expect(bot.attack_damage()==2,"Strength stacked with counterattack")
+	bot.begin_attack(1.0)
+	expect(not bot.counter_swing,"Counterattack was reused")
+	w.restore_checkpoint()
+	expect(bot.counter_window==0.0 and not bot.counter_swing and bot.parry_left==0.0,"Retry retained parry")
 	var skins: Dictionary = {}
 	for enemy in w.enemy_nodes:
 		if not enemy.forest_skin.is_empty():
@@ -758,6 +773,75 @@ func test_potions(w) -> void:
 		expect(not item["taken"],"Retry did not restore potion after checkpoint")
 	expect(not buffs.active("strength") and not buffs.active("haste") and not buffs.active("ward"),"Retry retained timed buffs")
 
+func test_forest_combat(w) -> void:
+	if str(w.data.get("theme",""))!="forest":
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var bot = w.hero
+	var tested: Dictionary = {}
+	for enemy in w.enemy_nodes:
+		var role: String = enemy.forest_role
+		if role.is_empty() or tested.has(role):
+			continue
+		tested[role] = true
+		var enemy_at: Vector2 = enemy.position
+		bot.position = enemy_at+Vector2(8,0)
+		bot.hp = 3
+		bot.invulnerable = 0.0
+		bot.guarding = false
+		bot.roll_timer = 0.0
+		bot.shield_time = 0.0
+		enemy.state = "patrol"
+		enemy.attack_spent = false
+		enemy.hurt_timer = 0.0
+		expect(not enemy.try_forest_hit(bot,enemy_at,enemy_at) and bot.hp==3,"Patrol made creature hurt on contact")
+		if role=="snail":
+			enemy.state = "guard"
+			bot.swing_id += 1
+			var hp: int = enemy.hp
+			enemy.receive_swing(bot)
+			expect(enemy.hp==hp and enemy.state=="counter_aim" and enemy.timer>0.0,"Shell failed to block and warn")
+			enemy.receive_swing(bot)
+			expect(enemy.hp==hp,"Single swing struck shell twice")
+			enemy.timer = 0.0
+			enemy.forest_step(bot,0.0)
+			expect(enemy.state=="counter" and not enemy.attack_spent,"Snail did not begin countercharge")
+		elif role=="bee":
+			bot.position = Vector2(enemy.right+500.0,enemy.base_y+500.0)
+			enemy.begin_bee_aim(bot)
+			var target: Vector2 = enemy.dive_target
+			expect(target.x<=enemy.right and target.y<=enemy.base_y+52.0,"Bee dive target exceeded bounds")
+			bot.position = enemy_at+Vector2(8,0)
+			enemy.timer = 0.0
+			enemy.forest_step(bot,0.0)
+			expect(enemy.state=="dive" and enemy.dive_target==target,"Bee tracked after warning")
+		else:
+			enemy.state = "aim"
+			enemy.timer = 0.0
+			enemy.forest_step(bot,0.0)
+			expect(enemy.state=="dash" and not enemy.attack_spent,"Boar failed to charge after warning")
+		bot.position = enemy.position+Vector2(8,0)
+		bot.invulnerable = 0.0
+		bot.hp = 3
+		bot.hurt_timer = 0.0
+		expect(enemy.try_forest_hit(bot,enemy.position,enemy.position) and bot.hp==2,"Committed creature attack failed")
+		bot.invulnerable = 0.0
+		expect(not enemy.try_forest_hit(bot,enemy.position,enemy.position) and bot.hp==2,"Creature hit twice in one attack")
+		enemy.forest_recover(1.0)
+		expect(not enemy.try_forest_hit(bot,enemy.position,enemy.position),"Recovery still dealt contact damage")
+		var coins: int = w.coins
+		enemy.damage(enemy.hp)
+		expect(enemy.dead and w.defeated.has(enemy.enemy_id) and w.coins==coins+enemy.reward,"Defeat reward missing")
+		enemy.defeat()
+		expect(w.coins==coins+enemy.reward,"Defeat reward duplicated")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	for enemy in w.enemy_nodes:
+		expect(not w.defeated.has(enemy.enemy_id),"Checkpoint respawned defeated creature")
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(w.coins==int(original["coins"]) and w.defeated.size()==original["defeated"].size(),"Creature reward rollback failed")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -801,6 +885,7 @@ func run() -> void:
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
 		test_potions(w)
+		test_forest_combat(w)
 		test_scenery(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)

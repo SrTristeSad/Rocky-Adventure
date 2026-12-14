@@ -23,3 +23,5 @@ v0.22 CI 49358259841: aprovado. v0.23: substituicao do mapa-mundi por selecao de
 v0.23 CI 49364966796: aprovado. v0.24: migracao opcional Hero Knight/High Forest, tres ataques, defesa, esquiva, inimigos da floresta e texturas sinteticas para testes. Artes reais locais e ignoradas no Git. Nenhum mapa alterado. CI pendente.
 
 v0.24 CI 49367072753: aprovado. v0.25: doze pocoes em cinco mapas, quatro tipos, geometria verificada, temporizadores, protecao contra combate, restauração e testes adicionados. Demais dados dos mapas preservados; CI pendente.
+
+v0.25 CI 49377376211: aprovado. v0.26: perfis da floresta independentes dos sprites, aviso/ataque/recuperacao, parry de 0,18s, contra-ataque, recompensas sem duplicacao. Nenhum mapa ou arte alterados; novo CI pendente.

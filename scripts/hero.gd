@@ -47,6 +47,11 @@ var combo_window: float = 0.0
 var guarding: bool = false
 var guard_energy: float = 1.0
 var guard_flash: float = 0.0
+var parry_left: float = 0.0
+var counter_window: float = 0.0
+var counter_swing: bool = false
+const PARRY_TIME: float = 0.18
+const COUNTER_TIME: float = 1.0
 var roll_timer: float = 0.0
 var roll_cooldown: float = 0.0
 const ATTACK_NAMES: Array[String] = ["attack1","attack2","attack3"]
@@ -72,7 +77,8 @@ func recovery_rate() -> float:
 	return 2.0 if overclock_time > 0.0 else 1.0
 
 func attack_damage() -> int:
-	return world.potions.attack_damage()
+	var amount: int = world.potions.attack_damage()
+	return maxi(2,amount) if counter_swing and attack_timer>0.0 else amount
 
 func ground_speed() -> float:
 	return SPEED*world.potions.speed_multiplier()
@@ -128,6 +134,12 @@ func begin_attack(aim: float) -> void:
 	if absf(aim)>0.1:
 		facing = signf(aim)
 	swing_id += 1
+	counter_swing = knight and counter_window>0.0
+	counter_window = 0.0
+	parry_left = 0.0
+	if counter_swing:
+		world.announce("Contra-ataque!")
+		world.cue("confirm",position)
 	if knight:
 		combo_step = (combo_step+1)%3 if combo_window>0.0 else 0
 		attack_timer = ATTACK_LENGTHS[combo_step]
@@ -178,9 +190,15 @@ func _physics_process(delta: float) -> void:
 	swim = submerged
 	combo_window = maxf(0.0,combo_window-delta)
 	guard_flash = maxf(0.0,guard_flash-delta)
+	parry_left = maxf(0.0,parry_left-delta)
+	counter_window = maxf(0.0,counter_window-delta)
 	roll_timer = maxf(0.0,roll_timer-delta)
 	roll_cooldown = maxf(0.0,roll_cooldown-delta)
 	guarding = knight and Input.is_action_pressed("defend") and not submerged and attack_timer<=0.0 and roll_timer<=0.0 and hook_index<0 and hurt_timer<=0.0 and guard_energy>=0.25
+	if guarding and Input.is_action_just_pressed("defend"):
+		parry_left = PARRY_TIME
+	if not guarding:
+		parry_left = 0.0
 	if guarding and absf(move)>0.1:
 		facing = signf(move)
 	if not guarding and guard_flash<=0.0 and not Input.is_action_pressed("defend"):
@@ -215,6 +233,7 @@ func _physics_process(delta: float) -> void:
 	attack_timer = maxf(0.0, attack_timer - delta)
 	recovery_timer = maxf(0.0, recovery_timer - delta*recovery_rate())
 	if was_attacking and attack_timer <= 0.0:
+		counter_swing = false
 		recovery_timer = 0.16 if knight else RECOVERY
 	if Input.is_action_just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0 and not guarding and roll_timer<=0.0:
 		begin_attack(move)
@@ -337,7 +356,7 @@ func _draw() -> void:
 	if not knight or not active_swing():
 		return
 	# Energy sweep makes the retained puzzle reach visually explicit.
-	var tint := Color(0.83,0.91,1.0,0.75)
+	var tint := Color("f5d38a") if counter_swing else Color(0.83,0.91,1.0,0.75)
 	var pts := PackedVector2Array([Vector2(facing*20,-24),Vector2(facing*42,-21),Vector2(facing*57,-12),Vector2(facing*43,-4)])
 	draw_polyline(pts,tint,2.0,true)
 
@@ -351,6 +370,9 @@ func start_grapple(index: int) -> void:
 	coyote = 0.0
 	spring_launch_timer = 0.0
 	attack_timer = 0.0
+	counter_swing = false
+	counter_window = 0.0
+	parry_left = 0.0
 	recovery_timer = 0.0
 	world.add_fx("spark",world.anchor_at(index))
 	world.cue("chain",world.anchor_at(index))
@@ -416,35 +438,46 @@ func can_hit(target: Vector2) -> bool:
 func chain_ready() -> bool:
 	return not dying and not frozen and hook_index < 0 and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0
 
-func hurt(push: float, blockable: bool = false) -> void:
+func hurt(push: float, blockable: bool = false) -> String:
 	if invulnerable > 0.0 or frozen or dying:
-		return
+		return "ignored"
 	if knight and blockable:
 		if roll_timer>0.12:
-			return
+			return "dodged"
 		if guarding and guard_energy>=0.25 and push*facing<0.0:
-			guard_energy = maxf(0.0,guard_energy-0.34)
+			var precise: bool = parry_left>0.0
+			parry_left = 0.0
+			if precise:
+				guard_energy = maxf(0.0,guard_energy-0.12)
+				counter_window = COUNTER_TIME
+				world.announce("Defesa perfeita! Ataque agora.")
+			else:
+				guard_energy = maxf(0.0,guard_energy-0.34)
 			guard_flash = 0.20
-			invulnerable = 0.27
+			invulnerable = 0.35 if precise else 0.27
 			sprite.play("block")
 			sprite.frame = 0
-			world.cue("impact",position-Vector2(0,12),0.5,Color("b7def0"))
+			var tint: Color = Color("f5d38a") if precise else Color("b7def0")
+			world.cue("impact",position-Vector2(0,12),0.5,tint)
 			world.add_fx("spark",position+Vector2(facing*10,-12))
-			return
+			return "parry" if precise else "blocked"
 	if blockable and world.potions.absorb_hit():
 		invulnerable = 0.35
-		return
+		return "ward"
 	if shield_time > 0.0:
 		shield_time = 0.0
 		invulnerable = 0.55
 		world.add_fx("spark",position-Vector2(0,12))
 		world.announce("Escudo absorveu o golpe!")
 		world.cue("impact",position-Vector2(0,12),0.6,Color("83e6ff"))
-		return
+		return "shield"
 	end_grapple(false)
 	hp -= 1
 	guarding = false
 	guard_flash = 0.0
+	parry_left = 0.0
+	counter_window = 0.0
+	counter_swing = false
 	roll_timer = 0.0
 	combo_window = 0.0
 	world.cue("hurt",position-Vector2(0,12),1.5,Color("f4c39c"))
@@ -456,10 +489,11 @@ func hurt(push: float, blockable: bool = false) -> void:
 		velocity = Vector2.ZERO
 		sprite.modulate.a = 1.0
 		sprite.play("death")
-		return
+		return "hit"
 	hurt_timer = 0.2
 	invulnerable = 1.15
 	velocity = Vector2(push,-135)
+	return "hit"
 
 func launch() -> void:
 	spring_launch_timer = 0.35
@@ -483,6 +517,12 @@ func reset_at(p: Vector2, keep_module: bool = false) -> void:
 	roll_cooldown = 0.0
 	combo_step = -1
 	combo_window = 0.0
+	guarding = false
+	guard_flash = 0.0
+	roll_timer = 0.0
+	parry_left = 0.0
+	counter_window = 0.0
+	counter_swing = false
 	spring_launch_timer = 0.0
 	position = p
 	hook_index = -1

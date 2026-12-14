@@ -68,7 +68,9 @@ func _draw() -> void:
 	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
 	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
 	if p.knight:
-		text_at("K ESCUDO",Vector2(381,40),9,Color("c5d9d8"))
+		var guard_label: String = "CONTRA-ATAQUE!" if p.counter_window>0.0 else ("DEFESA PERFEITA" if p.parry_left>0.0 else "K ESCUDO")
+		var guard_tint: Color = Color("f5d38a") if p.counter_window>0.0 or p.parry_left>0.0 else Color("c5d9d8")
+		text_at(guard_label,Vector2(381,40),9,guard_tint)
 		draw_rect(Rect2(381,43,89,5),Color("394852"))
 		draw_rect(Rect2(382,44,87*p.guard_energy,3),Color("84c9e4"))
 	# Compact module indicator, separate from objectives and guardian bar.

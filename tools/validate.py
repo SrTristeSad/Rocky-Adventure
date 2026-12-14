@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.25.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.26.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -700,3 +700,16 @@ assert 'if blockable and world.potions.absorb_hit()' in hero
 assert 'damage(p.attack_damage())' in enemy_src and 'hp = maxi(0,hp-p.attack_damage())' in boss_src
 assert 'test_potions(w)' in smoke
 print("PASS: twelve authored consumables, four types, safe terrain, nonstacking effects, combat-only ward and checkpoint/bonus regression.")
+
+# Timed combat actions and one reward per defeated creature. Rules do not depend on local art.
+assert 'func configure_forest_combat()' in enemy_src and 'configure_forest_combat()' in enemy_src
+assert all(f'forest_role = "{role}"' in enemy_src for role in ("boar","snail","bee"))
+assert 'func try_forest_hit(' in enemy_src and 'Geometry2D.get_closest_point_to_segment' in enemy_src
+assert 'world.chain_clear(near,target)' in enemy_src and 'attack_spent = true' in enemy_src
+assert 'dive_target = Vector2(clampf' in enemy_src and 'func move_bee_toward(' in enemy_src
+assert 'state = "counter_aim"' in enemy_src and 'forest_recover(1.6)' in enemy_src
+assert 'world.add_score(reward)' in enemy_src and 'func defeat() -> void:\n\tif dead:' in enemy_src
+assert 'const PARRY_TIME: float = 0.18' in hero and 'counter_window = COUNTER_TIME' in hero
+assert 'return "parry" if precise else "blocked"' in hero and 'maxi(2,amount) if counter_swing' in hero
+assert 'test_forest_combat(w)' in smoke
+print("PASS: three forest combat roles independent of local art, telegraphs, locked dive, single hit, parry, counter and checkpoint rewards.")
