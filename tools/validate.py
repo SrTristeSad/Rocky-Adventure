@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.38.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.39.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -855,3 +855,15 @@ assert 'const ATTACK_LENGTHS: Array[float] = [0.60,0.60,0.80]' in hero
 assert 'const ATTACK_RANGE: float = 57.0' in hero
 assert 'test_hero_motion(w)' in smoke
 print("PASS: locomotion phase controller, held pose transitions, preserved contact frames and attack timing.")
+
+# Contact feedback is bounded; the original hit tests still decide damage.
+for name,dims in [("combat_sweeps",(180,120)),("combat_impacts",(128,192))]:
+    root=ET.parse(ROOT/"assets"/"medieval"/(name+".svg")).getroot()
+    assert (int(root.attrib["width"]),int(root.attrib["height"]))==dims
+    assert root.attrib["shape-rendering"]=="crispEdges"
+assert "MAX_COMBAT_EVENTS: int = 24" in feedback_src
+assert "combat_events.clear()" in feedback_src and "CombatArt.impact(world,event)" in feedback_src
+assert "CombatArt.sweep(self,combo_step,sprite.frame,facing,counter_swing)" in hero
+assert "p.swing_id!=last_block_visual" in boss_src
+assert "test_combat_feedback(w)" in smoke
+print("PASS: distinct contact feedback, capped visual events and preserved attack checks.")

@@ -559,11 +559,49 @@ func test_collapse_chain(w) -> void:
 	expect(b["state"]=="done" and not spans[0].broken,"Independent second cascade failed")
 	w.restore_checkpoint()
 
+func test_combat_feedback(w) -> void:
+	var art = preload("res://scripts/combat_art.gd")
+	var source = preload("res://scripts/art.gd")
+	for asset in [[art.SWEEP,Vector2(180,120),Vector2i(60,40),3,3],[art.IMPACT,Vector2(128,192),Vector2i(32,32),4,6]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Combat atlas dimensions")
+		if is_instance_valid(tex):
+			var img: Image = tex.get_image()
+			var cell: Vector2i = asset[2]
+			for y in range(int(asset[4])):
+				for x in range(int(asset[3])):
+					expect(img.get_region(Rect2i(x*cell.x,y*cell.y,cell.x,cell.y)).get_used_rect().has_area(),"Empty combat frame")
+	expect(art.sweep_region(0,2)==Rect2(0,0,60,40) and art.sweep_region(2,5)==Rect2(120,80,60,40),"Combo sweep mapping")
+	var fx = w.feedback
+	fx.configure(false,false)
+	fx.reset()
+	w.hero.begin_attack(1.0)
+	expect(fx.combat_events.is_empty() and fx.shake_left==0.0,"Empty swing created contact effect")
+	w.hero.attack_timer = 0.0
+	for kind in art.KINDS:
+		fx.combat(kind,w.hero.position,1.0,1 if kind=="hit" else 0)
+	expect(fx.combat_events.size()==6,"Distinct contact effect kinds")
+	expect(fx.combat_events[0]["kind"]=="hit" and fx.combat_events[0]["amount"]==1,"Damage feedback payload")
+	fx.combat("hit",w.hero.position+Vector2(1000,0),1.0,1)
+	expect(fx.combat_events.size()==6,"Distant contact feedback")
+	for i in range(40):
+		fx.combat("block",w.hero.position)
+	expect(fx.combat_events.size()==24 and fx.shake_left==0.0,"Combat cap or disabled shake")
+	for voice in fx.voices:
+		expect(not voice.playing,"Muted combat sound")
+	fx.step(1.0)
+	expect(fx.combat_events.is_empty(),"Expired contact effect retained")
+	fx.combat("parry",w.hero.position)
+	w.restore_checkpoint()
+	expect(fx.combat_events.is_empty(),"Checkpoint retained combat effects")
+	fx.configure(w.sound_enabled,w.shake_enabled)
+
 func test_feedback(game) -> void:
 	expect(game.sound_enabled and game.shake_enabled,"Old save did not receive feedback defaults")
 	game.start_level(0)
 	var w = game.world
 	var fx = w.feedback
+	test_combat_feedback(w)
 	expect(fx.voices.size()==5,"Audio pool count")
 	for name in fx.CUES:
 		var clip: AudioStreamWAV = fx.stream_for(name)

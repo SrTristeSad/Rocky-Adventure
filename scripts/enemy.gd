@@ -317,10 +317,13 @@ func receive_swing(p) -> void:
 		state = "counter_aim"
 		timer = 0.40
 		play_combat("hide",true)
-		world.cue("impact",position-Vector2(0,9),0.4,Color("a6b9c7"))
-		world.add_fx("spark",position-Vector2(0,9))
+		world.feedback.combat("block",position-Vector2(0,9),p.facing)
 		return
+	var previous_hp: int = hp
 	damage(p.attack_damage())
+	var dealt: int = previous_hp-hp
+	if dealt>0:
+		world.feedback.combat("heavy" if p.attack_damage()>1 else "hit",position-Vector2(0,body_height*0.5),p.facing,dealt)
 	if not dead and not forest_role.is_empty():
 		if forest_role=="bee" and state=="patrol":
 			dive_origin = position
@@ -361,7 +364,6 @@ func defeat() -> void:
 	world.mark_defeated(enemy_id)
 	world.add_score(reward)
 	world.burst(position - Vector2(0,8),Color("ffe184"))
-	world.cue("impact",position-Vector2(0,8),0.6,Color("ffe184"))
 	if sprite.sprite_frames.has_animation("death"):
 		sprite.play("death")
 
@@ -449,7 +451,7 @@ func puzzle_cannon_step(p) -> void:
 	sprite.modulate = Color("ffd079") if state=="aim" else Color("b8c7d3")
 	if p.swing_id!=last_swing and p.can_hit(position):
 		last_swing = p.swing_id
-		world.burst(position-Vector2(0,10),Color("94bdd0"))
+		world.feedback.combat("block",position-Vector2(0,10),p.facing)
 		world.announce("Blindado! Use o disparo contra a barricada.")
 	var dx: float = p.position.x-position.x
 	var dy: float = p.position.y-position.y

@@ -4,6 +4,7 @@ const Art = preload("res://scripts/art.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 const Motion = preload("res://scripts/hero_motion.gd")
+const CombatArt = preload("res://scripts/combat_art.gd")
 const SPEED: float = 115.0
 const JUMP: float = -258.0
 const GRAVITY: float = 540.0
@@ -58,6 +59,7 @@ var counter_swing: bool = false
 const PARRY_TIME: float = 0.18
 const COUNTER_TIME: float = 1.0
 var roll_timer: float = 0.0
+var roll_fx_played: bool = false
 var roll_cooldown: float = 0.0
 const ATTACK_NAMES: Array[String] = ["attack1","attack2","attack3"]
 const ATTACK_LENGTHS: Array[float] = [0.60,0.60,0.80]
@@ -156,12 +158,13 @@ func begin_attack(aim: float) -> void:
 	else:
 		attack_timer = WINDUP+SWING
 		present_animation("transition to charge",1.0,-1,true)
-	world.cue("chain",position)
+	world.cue("swing" if knight else "chain",position)
 
 func begin_roll() -> bool:
 	if not knight or frozen or dying or swim or not is_on_floor() or guarding or attack_timer>0.0 or hurt_timer>0.0 or roll_cooldown>0.0 or hook_index>=0:
 		return false
 	roll_timer = 0.34
+	roll_fx_played = false
 	roll_cooldown = 0.90
 	jump_buffer = 0.0
 	sprite.flip_h = facing < 0.0
@@ -410,12 +413,8 @@ func update_grapple_animation() -> void:
 		hold_motion_pose("run",0.25)
 
 func _draw() -> void:
-	if not knight or not active_swing():
-		return
-	# Energy sweep makes the retained puzzle reach visually explicit.
-	var tint := Color("f5d38a") if counter_swing else Color(0.83,0.91,1.0,0.75)
-	var pts := PackedVector2Array([Vector2(facing*20,-24),Vector2(facing*42,-21),Vector2(facing*57,-12),Vector2(facing*43,-4)])
-	draw_polyline(pts,tint,2.0,true)
+	if knight and active_swing():
+		CombatArt.sweep(self,combo_step,sprite.frame,facing,counter_swing)
 
 func start_grapple(index: int) -> void:
 	hook_index = index
@@ -498,6 +497,9 @@ func hurt(push: float, blockable: bool = false) -> String:
 		return "ignored"
 	if knight and blockable:
 		if roll_timer>0.12:
+			if not roll_fx_played:
+				world.feedback.combat("dodge",position-Vector2(0,12),facing)
+				roll_fx_played = true
 			return "dodged"
 		if guarding and guard_energy>=0.25 and push*facing<0.0:
 			var precise: bool = parry_left>0.0
@@ -511,19 +513,18 @@ func hurt(push: float, blockable: bool = false) -> String:
 			guard_flash = 0.20
 			invulnerable = 0.35 if precise else 0.27
 			present_animation("block",1.0,-1,true)
-			var tint: Color = Color("f5d38a") if precise else Color("b7def0")
-			world.cue("impact",position-Vector2(0,12),0.5,tint)
-			world.add_fx("spark",position+Vector2(facing*10,-12))
+			world.feedback.combat("parry" if precise else "block",position+Vector2(facing*10,-12),facing)
 			return "parry" if precise else "blocked"
 	if blockable and world.potions.absorb_hit():
 		invulnerable = 0.35
+		world.feedback.combat("block",position-Vector2(0,12),facing)
 		return "ward"
 	if shield_time > 0.0:
 		shield_time = 0.0
 		invulnerable = 0.55
 		world.add_fx("spark",position-Vector2(0,12))
 		world.announce("Escudo absorveu o golpe!")
-		world.cue("impact",position-Vector2(0,12),0.6,Color("83e6ff"))
+		world.feedback.combat("block",position-Vector2(0,12),facing)
 		return "shield"
 	end_grapple(false)
 	hp -= 1
@@ -534,7 +535,7 @@ func hurt(push: float, blockable: bool = false) -> String:
 	counter_swing = false
 	roll_timer = 0.0
 	combo_window = 0.0
-	world.cue("hurt",position-Vector2(0,12),1.5,Color("f4c39c"))
+	world.feedback.combat("hurt",position-Vector2(0,12),facing)
 	attack_timer = 0.0
 	recovery_timer = RECOVERY
 	if hp <= 0:
@@ -599,6 +600,7 @@ func reset_at(p: Vector2, keep_module: bool = false) -> void:
 	sprite.modulate.a = 1.0
 	motion_phase = "ground"
 	landing_pose_timer = 0.0
+	roll_fx_played = false
 	present_animation("idle",1.0,-1,true)
 	velocity = Vector2.ZERO
 	hp = 3

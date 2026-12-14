@@ -1,4 +1,6 @@
 extends Node2D
+const CombatArt = preload("res://scripts/combat_art.gd")
+const MAX_COMBAT_EVENTS: int = 24
 # Presentation only: no effect on movement, collision, hit timing or campaign.
 # The short original mono sounds are synthesized once, then shared by every stage.
 const RATE: int = 22050
@@ -18,7 +20,13 @@ const CUES: Dictionary = {
 	"pickup":[0.13,660.0,990.0,0.02,0.22],
 	"hurt":[0.20,210.0,95.0,0.32,0.35],
 	"jump":[0.12,230.0,460.0,0.10,0.19],
-	"shot":[0.13,155.0,68.0,0.50,0.30]
+	"shot":[0.13,155.0,68.0,0.50,0.30],
+	"swing":[0.13,430.0,145.0,0.78,0.23],
+	"strike":[0.12,230.0,92.0,0.60,0.30],
+	"heavy":[0.22,156.0,55.0,0.63,0.39],
+	"block":[0.14,660.0,330.0,0.22,0.24],
+	"parry":[0.23,880.0,530.0,0.10,0.28],
+	"dodge":[0.10,310.0,135.0,0.85,0.16]
 }
 static var clips: Dictionary = {}
 var world
@@ -30,6 +38,7 @@ var shake_left: float = 0.0
 var shake_strength: float = 0.0
 var shake_clock: float = 0.0
 var motes: Array[Dictionary] = []
+var combat_events: Array[Dictionary] = []
 
 static func stream_for(kind: String) -> AudioStreamWAV:
 	if clips.has(kind):
@@ -94,6 +103,7 @@ func reset() -> void:
 		voice.stop()
 	voice_index = 0
 	motes.clear()
+	combat_events.clear()
 	clear_shake()
 
 func cue(kind: String, at: Vector2, impact: float = 0.0, tint: Color = Color("d5b9a0")) -> void:
@@ -135,7 +145,28 @@ func cue(kind: String, at: Vector2, impact: float = 0.0, tint: Color = Color("d5
 		motes.append({"p":at,"v":Vector2(cos(angle),sin(angle))*speed,
 			"age":0.0,"life":life,"size":float(2+i%3),"color":tint})
 
+func combat(kind: String, at: Vector2, facing: float = 1.0, amount: int = 0) -> void:
+	if CombatArt.duration(kind)<=0.0 or not is_instance_valid(world.hero):
+		return
+	if world.hero.position.distance_to(at)>HEAR_RANGE:
+		return
+	if combat_events.size()>=MAX_COMBAT_EVENTS:
+		combat_events.pop_front()
+	combat_events.append({"kind":kind,"p":at,"age":0.0,"facing":-1.0 if facing<0.0 else 1.0,"amount":maxi(0,amount)})
+	match kind:
+		"hit": cue("strike",at,0.65,Color("f8c88e"))
+		"heavy": cue("heavy",at,1.8,Color("ffe184"))
+		"block": cue("block",at,0.4,Color("a6c7d8"))
+		"parry": cue("parry",at,0.7,Color("f5d38a"))
+		"dodge": cue("dodge",at)
+		"hurt": cue("hurt",at,1.5,Color("f4c39c"))
+
 func step(delta: float) -> void:
+	for i in range(combat_events.size()-1,-1,-1):
+		var event: Dictionary = combat_events[i]
+		event["age"] = float(event["age"])+delta
+		if float(event["age"])>=CombatArt.duration(str(event["kind"])):
+			combat_events.remove_at(i)
 	if shake_left>0.0 and shake_enabled:
 		shake_left = maxf(0.0,shake_left-delta)
 		shake_clock += delta
@@ -160,3 +191,5 @@ func draw_effects() -> void:
 		color.a *= clampf(1.0-float(mote["age"])/float(mote["life"]),0.0,1.0)
 		var size: float = mote["size"]
 		world.draw_rect(Rect2(mote["p"],Vector2(size,size)),color)
+	for event in combat_events:
+		CombatArt.impact(world,event)

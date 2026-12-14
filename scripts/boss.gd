@@ -38,6 +38,7 @@ var active: bool = false
 var hit_flash: float = 0.0
 var death_timer: float = 0.0
 var last_swing: int = -1
+var last_block_visual: int = -1
 var round_index: int = 0
 var shots_fired: int = 0
 var attack_style: String = ""
@@ -242,12 +243,13 @@ func finish_guardian() -> void:
 	world.update_gate()
 
 func receive_damage(p) -> void:
+	var previous_hp: int = hp
 	hp = maxi(0,hp-p.attack_damage())
 	last_swing = p.swing_id
 	p.invulnerable = maxf(p.invulnerable,0.55)
 	hit_flash = 0.5
 	world.burst(position-Vector2(0,18),Color("7de6bc"))
-	world.cue("impact",position-Vector2(0,18),2.0,Color("7de6bc"))
+	world.feedback.combat("heavy",position-Vector2(0,18),p.facing,previous_hp-hp)
 	if hp <= 0:
 		finish_guardian()
 	else:
@@ -299,8 +301,12 @@ func _physics_process(delta: float) -> void:
 	var chain: bool = p.swing_id != last_swing and p.can_hit(position)
 	if phase == "recover" and hit_flash <= 0.0 and chain:
 		receive_damage(p)
-	elif contact:
-		p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0,true)
+	else:
+		if chain and p.swing_id!=last_block_visual:
+			last_block_visual = p.swing_id
+			world.feedback.combat("block",position-Vector2(0,body_height*0.5),p.facing)
+		if contact:
+			p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0,true)
 	queue_redraw()
 
 func cue() -> String:
