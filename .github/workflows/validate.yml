@@ -1,0 +1,57 @@
+name: Validate Rocky Adventure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'levels/**'
+      - 'assets/**'
+      - 'tools/**'
+      - 'project.godot'
+      - 'Main.tscn'
+      - '.github/workflows/validate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rocky-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Static validation
+        run: python3 tools/validate.py
+      - name: Install Godot 4.3
+        shell: bash
+        run: |
+          curl --fail --location --retry 2 --max-time 120 \
+            https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
+            -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64" > "$RUNNER_TEMP/godot-path"
+      - name: Import project
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot="$(cat "$RUNNER_TEMP/godot-path")"
+          timeout 120 "$godot" --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+      - name: Smoke test all 30 levels
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot="$(cat "$RUNNER_TEMP/godot-path")"
+          timeout 90 "$godot" --headless --path . --script res://tools/smoke.gd 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+          if grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/smoke.log"; then exit 1; fi
+          grep -q 'Smoke test failures: 0' "$RUNNER_TEMP/smoke.log"
+          test "$(grep -c '^Instantiated stage ' "$RUNNER_TEMP/smoke.log")" -eq 30
