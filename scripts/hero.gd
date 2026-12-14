@@ -38,6 +38,27 @@ var hook_age: float = 0.0
 var last_hook: int = -1
 var air_hooks: int = 0
 var dust_timer: float = 0.0
+var shield_time: float = 0.0
+var overclock_time: float = 0.0
+
+func can_use_module(id: String) -> bool:
+	if frozen or dying or hp <= 0:
+		return false
+	match id:
+		"repair": return hp < 3
+		"shield": return shield_time <= 0.0
+		"overclock": return overclock_time <= 0.0
+	return false
+
+func apply_module(id: String) -> void:
+	match id:
+		"repair": hp = mini(3,hp+1)
+		"shield": shield_time = 12.0
+		"overclock": overclock_time = 12.0
+	world.add_fx("spark",position-Vector2(0,12))
+
+func recovery_rate() -> float:
+	return 2.0 if overclock_time > 0.0 else 1.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -85,6 +106,8 @@ func _physics_process(delta: float) -> void:
 		if death_timer <= 0.0:
 			world.respawn()
 		return
+	shield_time = maxf(0.0,shield_time-delta)
+	overclock_time = maxf(0.0,overclock_time-delta)
 	hurt_timer = maxf(0.0, hurt_timer - delta)
 	spring_launch_timer = maxf(0.0,spring_launch_timer-delta)
 	var move: float = Input.get_axis("left", "right")
@@ -93,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	var old_swim: bool = swim
 	swim = submerged
 	invulnerable = maxf(0.0, invulnerable - delta)
-	hook_cooldown = maxf(0.0,hook_cooldown-delta)
+	hook_cooldown = maxf(0.0,hook_cooldown-delta*recovery_rate())
 	dust_timer = maxf(0.0,dust_timer-delta)
 	if was_on_floor and hook_index < 0:
 		last_hook = -1
@@ -115,7 +138,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var was_attacking: bool = attack_timer > 0.0
 	attack_timer = maxf(0.0, attack_timer - delta)
-	recovery_timer = maxf(0.0, recovery_timer - delta)
+	recovery_timer = maxf(0.0, recovery_timer - delta*recovery_rate())
 	if was_attacking and attack_timer <= 0.0:
 		recovery_timer = RECOVERY
 	if Input.is_action_just_pressed("attack") and attack_timer <= 0.0 and recovery_timer <= 0.0 and hurt_timer <= 0.0:
@@ -284,6 +307,12 @@ func chain_ready() -> bool:
 func hurt(push: float) -> void:
 	if invulnerable > 0.0 or frozen or dying:
 		return
+	if shield_time > 0.0:
+		shield_time = 0.0
+		invulnerable = 0.55
+		world.add_fx("spark",position-Vector2(0,12))
+		world.announce("Escudo absorveu o golpe!")
+		return
 	end_grapple(false)
 	hp -= 1
 	attack_timer = 0.0
@@ -310,7 +339,10 @@ func bounce() -> void:
 	velocity.y = -215.0
 	falling_speed = 0.0
 
-func reset_at(p: Vector2) -> void:
+func reset_at(p: Vector2, keep_module: bool = false) -> void:
+	if not keep_module:
+		shield_time = 0.0
+		overclock_time = 0.0
 	spring_launch_timer = 0.0
 	position = p
 	hook_index = -1

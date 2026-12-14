@@ -234,7 +234,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.8.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.9.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -307,3 +307,40 @@ assert 'hero.hp = saved_hp' in world_src and 'hero.air = saved_air' in world_src
 assert 'stage_bounds()' in hero and 'func set_camera_bounds()' in world_src
 assert 'func test_bonus(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
 print('PASS: twelve optional bonus rooms, two per region, supported entrances and chests, approximate round-trip routes, oxygen pockets, original chest/brick atlases and reward/checkpoint safeguards.')
+
+
+# Workshop economy and module integration: static structure and reference model.
+workshop = (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
+hud_src = (ROOT/'scripts'/'hud.gd').read_text(encoding='utf-8')
+map_src = (ROOT/'scripts'/'overworld.gd').read_text(encoding='utf-8')
+smoke = (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
+assert all(f'"{id}": {{"name":' in workshop for id in ['none','repair','shield','overclock'])
+assert all(f'"price":{price}' in workshop for price in [0,5,8,6])
+assert 'total += maxi(0,int(record.get("coins",0)))' in workshop
+assert 'return maxi(0,earned_coins()-spent_coins)' in workshop
+assert '"coins":maxi(int(old["coins"]),world.coins)' in workshop
+assert 'config.get_value("workshop","spent",0)' in workshop
+assert 'config.set_value("workshop","spent",spent_coins)' in workshop
+assert 'config.set_value("workshop","selected",selected_module)' in workshop
+activation = workshop.split('func activate_module()',1)[1].split('func level_data(',1)[0]
+assert activation.index('world.hero.can_use_module(id)') < activation.index('spent_coins += price')
+assert activation.index('if wallet() < price:') < activation.index('spent_coins += price')
+assert activation.index('if not save_progress():') < activation.index('world.module_used = true') < activation.index('world.hero.apply_module(id)')
+assert 'spent_coins -= price' in activation and 'or world.module_used' in activation
+assert 'module_used' not in world_src.split('func capture_checkpoint()',1)[1].split('func fire_enemy_shot(',1)[0]
+assert 'module_used' not in world_src.split('func restore_checkpoint()',1)[1].split('func _physics_process(',1)[0]
+assert 'hero.reset_at(destination,true)' in world_src
+assert 'if not keep_module:' in hero and 'shield_time = 0.0' in hero
+assert 'shield_time = 12.0' in hero and 'overclock_time = 12.0' in hero
+assert 'if shield_time > 0.0:' in hero and 'delta*recovery_rate()' in hero
+assert 'SHOP_RECT' in map_src and 'open_workshop' in map_src and 'game.wallet()' in map_src
+assert 'module_text' in hud_src and 'p.shield_time' in hud_src and 'p.overclock_time' in hud_src
+assert 'func test_workshop(' in smoke and 'rocky_smoke_%d.cfg' in smoke
+# Reference arithmetic: legacy results, three debits, replay without farming.
+best = {0:20}; spent = 5+8+6
+assert sum(best.values())-spent == 1
+best[0] = max(best[0],17)
+assert sum(best.values())-spent == 1
+best[0] = max(best[0],26)
+assert sum(best.values())-spent == 7
+print('PASS: workshop catalog and integration, legacy balance migration structure, best-run accounting reference, purchase/rollback guards, module persistence and smoke-test structure (runtime pending).')

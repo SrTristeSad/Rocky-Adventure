@@ -34,3 +34,4 @@ PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, gro
 PASS: seven anchor maps, anchor clearance and standing range, three saw maps with unobstructed rails, original FX atlases, grapple reset/input and medal structure.
 PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.
 PASS: twelve optional bonus rooms, two per region, supported entrances and chests, approximate round-trip routes, oxygen pockets, original chest/brick atlases and reward/checkpoint safeguards.
+PASS: workshop catalog and integration, legacy balance migration structure, best-run accounting reference, purchase/rollback guards, module persistence and smoke-test structure (runtime pending).

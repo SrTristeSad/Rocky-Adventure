@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.8
+# Rocky Adventure — protótipo 0.9
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -11,7 +11,8 @@ Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball an
 - A/D ou setas: mover; Espaço/Z: pular (segure para alcançar maior altura).
 - W/S ou setas para cima/baixo: nadar. Espaço também faz subir.
 - X/J: atacar com a corrente; C/F: puxar-se até um anel iluminado; V: entrar/sair de passagem secreta; R: reiniciar a fase; Esc: pausar.
-- Controle: direcional, A para pular, X para atacar, Y para usar os anéis e LB para atravessar passagens secretas.
+- B: abrir a oficina no mapa ou ativar o módulo equipado durante a fase.
+- Controle: direcional, A para pular, X para atacar, Y para usar os anéis, LB para atravessar passagens secretas e B para oficina/módulo.
 - Mapa: Q/E ou LB/RB alternam regiões; setas/WASD movem o robô nos caminhos, Enter/Espaço ou A entra na fase. Clique nas abas ou nos marcadores para navegar.
 
 ## Campanha — 30 fases, um objetivo
@@ -129,3 +130,13 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - O mapa mostra os baús já recuperados e o total de 12 tesouros. O save anterior é compatível; conquistas antigas e os seis guardiões permanecem. Os 90 cristais e as 90 medalhas não mudam.
 - JSON `bonus`: `entry` é a posição no mapa principal; `spawn`, `chest`, `ground`, `hazards`, `water` e `air_pockets` usam coordenadas em tiles relativas a uma sala isolada de 30 tiles de largura. `reward` é o número de moedas do baú. A sala fica fora dos limites de movimento/câmera do percurso principal; as transições trocam esses limites temporariamente.
 - Validação estática adicional: suporte e espaço livre nas entradas, geometria e caminhos aproximados das salas, conservação das fases originais e dimensões dos sprites. O smoke test cobre transições, recompensa única, preservação de vida/ar e rollback/restauração de checkpoints; ainda deve ser executado com Godot.
+
+
+## Mudanças 0.9 — oficina e módulos consumíveis
+
+- A oficina é acessível pelo botão B no mapa (teclado/controle ou clique). Escolha um módulo para levar à próxima fase. Não há cobrança na seleção: pressione B durante a fase para comprar e ativar o módulo, uma vez por partida da fase.
+- Reparo portátil: custa 5 moedas, restaura 1 PV, não pode ser usado com vida cheia. Escudo de emergência: custa 8, absorve um golpe por até 12 segundos, mas não evita lava ou quedas que causam perda direta da tentativa. Turbo: custa 6, acelera apenas os tempos de recuperação da corrente e de recarga do gancho por 12 segundos; não altera alcance, força, velocidade de corrida, altura do salto ou os quadros de ataque.
+- A moeda da oficina é a soma dos melhores resultados de moedas das fases concluídas, menos os gastos. Uma repetição só aumenta o saldo pela diferença positiva em relação ao recorde anterior; mortes, reinícios e abandonos não creditam as moedas da fase. Tesouros e moedas conquistados antes da v0.9 são reconhecidos automaticamente pelos registros existentes. O saldo é finito por design; módulos são opcionais e não desbloqueiam nenhum objetivo obrigatório.
+- A compra é gravada antes de aplicar o efeito; se salvar falhar, não há cobrança. A morte restaura o checkpoint sem restituir o módulo ou a moeda gasta, e elimina efeitos temporários. Entrar/sair de esconderijos mantém o efeito restante. Pausar não consome duração. O custo e a seleção são persistidos em `workshop` no mesmo arquivo de progresso; saves antigos continuam válidos.
+- HUD sinaliza o módulo equipado, o saldo insuficiente, o uso e a duração restante. O mapa exibe o acesso à oficina e saldo; a tela de conclusão exibe a diferença de moedas creditada. Nenhum mapa, arte, guardião, cristal, medalha ou esconderijo foi substituído.
+- Validação estática e smoke test de oficina incluídos; o teste do motor precisa ser executado em uma instalação Godot 4.3+.

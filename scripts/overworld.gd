@@ -16,6 +16,7 @@ const NAMES: Array[String] = ["FLORESTA","DESERTO","GELO","COSTA","MINAS","FORTA
 const COLORS: Array[Color] = [Color("70bb78"),Color("d4a557"),Color("9fd1e2"),Color("6fb9cd"),Color("b49cc4"),Color("df7857")]
 const ENTER_RECT := Rect2(371,240,98,23)
 const TOP_RECT := Rect2(12,24,456,23)
+const SHOP_RECT := Rect2(322,3,87,19)
 var game
 var region: int = 0
 var selected: int = 0
@@ -121,7 +122,10 @@ func enter_level() -> void:
 		notice = 1.8
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("region_prev"):
+	if event.is_action_pressed("module"):
+		if not event.is_echo() and travel.is_empty():
+			game.call_deferred("open_workshop",stage_index(selected))
+	elif event.is_action_pressed("region_prev"):
 		change_region(region-1)
 	elif event.is_action_pressed("region_next"):
 		change_region(region+1)
@@ -142,7 +146,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = event.position * MAP_SIZE / size
-		if ENTER_RECT.has_point(p):
+		if SHOP_RECT.has_point(p):
+			if travel.is_empty():
+				game.call_deferred("open_workshop",stage_index(selected))
+		elif ENTER_RECT.has_point(p):
 			enter_level()
 		elif TOP_RECT.has_point(p):
 			change_region(clampi(int((p.x-TOP_RECT.position.x)/76.0),0,5))
@@ -172,6 +179,9 @@ func _draw() -> void:
 	# Top strip also acts as a region selector. All six regions lead to the core.
 	text_at("ROCKY / %s  ·  RECUPERE O NÚCLEO" % NAMES[region],Vector2(12,17),12,Color("f4dc9f"))
 	text_at("%02d/30" % game.records.size(),Vector2(420,17),12,Color("a7e2c5"))
+	draw_rect(SHOP_RECT,Color("405b66"))
+	draw_rect(SHOP_RECT,Color("96b9bd"),false,1.0)
+	centered("B OFICINA",SHOP_RECT.get_center()+Vector2(0,4),10,Color("ffdd96"))
 	for i in range(6):
 		var completed: int = 0
 		for j in range(5):
@@ -227,7 +237,7 @@ func _draw() -> void:
 		message = "Bloqueada: " + game.map_requirement(stage)
 	text_at(message,Vector2(12,254),11,Color("c8d9df"))
 	text_at("Q/E regiões   •   Setas caminhos",Vector2(12,265),9,Color("8da9b1"))
-	text_at("Tesouros %02d/12" % game.treasures_found(),Vector2(260,265),9,Color("f4dc9f"))
+	text_at("Baús %02d/12  |  $%d" % [game.treasures_found(),game.wallet()],Vector2(245,265),9,Color("f4dc9f"))
 	draw_rect(ENTER_RECT,Color("496c65") if game.map_available(stage) else Color("3c4653"))
 	draw_rect(ENTER_RECT,Color("89bfa9") if game.map_available(stage) else Color("657181"),false,1.0)
 	centered("ENTRAR" if game.map_available(stage) else "BLOQUEADO",Vector2(420,255),12,Color("f5e3b9"))

@@ -5,6 +5,17 @@ const Overworld = preload("res://scripts/overworld.gd")
 const HUD = preload("res://scripts/hud.gd")
 # Separate campaign save: the six-stage prototype remains intact.
 const SAVE: String = "user://rocky_campaign.cfg"
+# Modules are optional, paid only when activated during a stage.
+const MODULES: Dictionary = {
+	"none": {"name":"Sem módulo","price":0,"description":"Aventura normal, sem gastar moedas."},
+	"repair": {"name":"Reparo portátil","price":5,"description":"Recupera 1 ponto de vida."},
+	"shield": {"name":"Escudo de emergência","price":8,"description":"Bloqueia 1 golpe durante 12 segundos."},
+	"overclock": {"name":"Turbo da corrente","price":6,"description":"Recarga da corrente e gancho 2x por 12 s."}
+}
+var save_path: String = SAVE
+var spent_coins: int = 0
+var selected_module: String = "none"
+var shop_notice: String = ""
 const LEVELS: int = 30
 const REGION_SIZE: int = 5
 const REGIONS: Array[String] = ["Floresta","Deserto","Montanhas de Gelo","Costa Submersa","Minas Abandonadas","Fortaleza Vulcânica"]
@@ -48,9 +59,10 @@ func install_input() -> void:
 	bind_key("attack",[KEY_X,KEY_J])
 	bind_key("grapple",[KEY_C,KEY_F])
 	bind_key("interact",[KEY_V])
+	bind_key("module",[KEY_B])
 	bind_key("region_prev",[KEY_Q])
 	bind_key("region_next",[KEY_E])
-	for a in ["left","right","up","down","jump","attack","grapple","interact","region_prev","region_next"]:
+	for a in ["left","right","up","down","jump","attack","grapple","interact","module","region_prev","region_next"]:
 		var e := InputEventJoypadButton.new()
 		match a:
 			"left": e.button_index = JOY_BUTTON_DPAD_LEFT
@@ -61,23 +73,118 @@ func install_input() -> void:
 			"attack": e.button_index = JOY_BUTTON_X
 			"grapple": e.button_index = JOY_BUTTON_Y
 			"interact": e.button_index = JOY_BUTTON_LEFT_SHOULDER
+			"module": e.button_index = JOY_BUTTON_B
 			"region_prev": e.button_index = JOY_BUTTON_LEFT_SHOULDER
 			"region_next": e.button_index = JOY_BUTTON_RIGHT_SHOULDER
 		InputMap.action_add_event(a,e)
 
 func load_progress() -> void:
 	var config := ConfigFile.new()
-	if config.load(SAVE) == OK:
+	records.clear()
+	spent_coins = 0
+	selected_module = "none"
+	if config.load(save_path) == OK:
 		var stored = config.get_value("progress","records",{})
 		if stored is Dictionary:
 			for i in range(LEVELS):
 				if stored.has(str(i)) and stored[str(i)] is Dictionary and map_available(i):
 					records[str(i)] = stored[str(i)]
+		spent_coins = maxi(0,int(config.get_value("workshop","spent",0)))
+		var saved_module: String = str(config.get_value("workshop","selected","none"))
+		if MODULES.has(saved_module):
+			selected_module = saved_module
 
-func save_progress() -> void:
+func save_progress() -> bool:
 	var config := ConfigFile.new()
 	config.set_value("progress","records",records)
-	config.save(SAVE)
+	config.set_value("workshop","spent",spent_coins)
+	config.set_value("workshop","selected",selected_module)
+	var result: Error = config.save(save_path)
+	if result != OK:
+		push_warning("Não foi possível salvar o progresso: %s" % error_string(result))
+	return result == OK
+
+func earned_coins() -> int:
+	# A replay adds only the improvement over the best completed run.
+	var total: int = 0
+	for record in records.values():
+		total += maxi(0,int(record.get("coins",0)))
+	return total
+
+func wallet() -> int:
+	return maxi(0,earned_coins()-spent_coins)
+
+func module_info(id: String) -> Dictionary:
+	return MODULES.get(id,MODULES["none"])
+
+func open_workshop(index: int) -> void:
+	if state != "menu":
+		return
+	current = clampi(index,0,LEVELS-1)
+	shop_notice = ""
+	show_workshop()
+
+func show_workshop() -> void:
+	state = "shop"
+	clear_world()
+	clear_ui()
+	var selected: String = str(module_info(selected_module)["name"])
+	var subtitle: String = "Saldo: %d moedas  |  Equipado: %s\nEscolha um módulo. O custo só é cobrado ao ativar na fase." % [wallet(),selected]
+	var box: VBoxContainer = panel("OFICINA DO ROBÔ",subtitle)
+	for id in ["repair","shield","overclock"]:
+		var info: Dictionary = module_info(id)
+		var price: int = int(info["price"])
+		var title: String = "%s · %d moedas" % [info["name"],price]
+		if selected_module == id:
+			title += "  ✓"
+		button(box,title,choose_module.bind(id),wallet()<price and selected_module!=id)
+		label(box,str(info["description"]),10,Color("c8d9df"))
+	button(box,"Sem módulo",choose_module.bind("none"),selected_module=="none")
+	if not shop_notice.is_empty():
+		label(box,shop_notice,10,Color("f0ba82"))
+	var back: Button = button(box,"Voltar ao mapa",show_menu)
+	back.grab_focus()
+
+func choose_module(id: String) -> void:
+	if state != "shop" or not MODULES.has(id):
+		return
+	if id == selected_module:
+		return
+	if wallet() < int(module_info(id)["price"]):
+		return
+	var previous: String = selected_module
+	selected_module = id
+	shop_notice = ""
+	if not save_progress():
+		selected_module = previous
+		shop_notice = "Falha ao salvar a seleção. Nada foi alterado."
+	show_workshop()
+
+func activate_module() -> bool:
+	if state != "play" or not is_instance_valid(world) or not is_instance_valid(world.hero):
+		return false
+	var id: String = world.module_id
+	if id == "none" or world.module_used:
+		world.announce("Nenhum módulo disponível nesta fase")
+		return false
+	if not world.hero.can_use_module(id):
+		world.announce("Reparo indisponível: vida cheia" if id == "repair" and world.hero.hp >= 3 else "Módulo indisponível agora")
+		return false
+	var info: Dictionary = module_info(id)
+	var price: int = int(info["price"])
+	if wallet() < price:
+		world.announce("Moedas insuficientes")
+		return false
+	# Save payment before applying the effect. Checkpoints do not refund purchases.
+	spent_coins += price
+	if not save_progress():
+		spent_coins -= price
+		world.announce("Falha ao salvar: módulo não cobrado")
+		return false
+	world.module_used = true
+	world.hero.apply_module(id)
+	world.announce("%s ativado!" % info["name"])
+	return true
 
 func level_data(index: int) -> Dictionary:
 	if level_cache.has(index):
@@ -210,6 +317,7 @@ func start_level(index: int) -> void:
 	state = "play"
 	world = World.new()
 	world.data = d
+	world.module_id = selected_module
 	world.finished.connect(on_finish)
 	world.failed.connect(on_failed)
 	add_child(world)
@@ -223,12 +331,16 @@ func make_hud() -> void:
 	hud = view
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if state == "play" and event.is_action_pressed("module"):
+		if not event.is_echo():
+			activate_module()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
 		if state == "play":
 			pause_game()
 		elif state == "pause":
 			resume_game()
-		elif state == "win" or state == "failed":
+		elif state == "win" or state == "failed" or state == "shop":
 			show_menu()
 		get_viewport().set_input_as_handled()
 	elif state == "play" and event.is_action_pressed("restart"):
@@ -261,11 +373,15 @@ func on_finish() -> void:
 	state = "win"
 	var key: String = str(current)
 	var old: Dictionary = records.get(key,{"gems":0,"coins":0,"time":999999.0})
+	var earned: int = maxi(0,world.coins-int(old.get("coins",0)))
 	# Challenge medals are optional; older campaign records remain valid.
 	var medals: int = 1 + int(world.gems == 3) + int(world.deaths == 0)
 	records[key] = {"gems":maxi(int(old["gems"]),world.gems),"coins":maxi(int(old["coins"]),world.coins),"time":minf(float(old["time"]),world.elapsed),"medals":maxi(int(old.get("medals",1)),medals),"treasure":bool(old.get("treasure",false)) or world.treasure_claimed}
-	save_progress()
+	var saved: bool = save_progress()
 	var text: String = "Cristais: %d/3  |  Moedas: %d\nTempo: %.1f s  |  Quedas: %d" % [world.gems,world.coins,world.elapsed,world.deaths]
+	text += "\nOficina: +%d moedas  |  Saldo: %d" % [earned,wallet()]
+	if not saved:
+		text += "\nAtenção: progresso não salvo no disco."
 	text += "\nMedalhas: %d/3  ·  Cristais + sem perder tentativa" % medals
 	if not world.bonus.is_empty():
 		text += "\nTesouro secreto: " + ("recuperado" if world.treasure_claimed else "não encontrado nesta tentativa")

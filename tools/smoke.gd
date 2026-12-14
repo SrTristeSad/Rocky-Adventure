@@ -64,9 +64,11 @@ func test_bonus(w, stage: int) -> void:
 	w.reveal_bonus()
 	bot.hp = 2
 	bot.air = 5.0
+	bot.shield_time = 6.0
 	w.travel_bonus(true)
 	expect(w.in_bonus and bot.position == w.bonus_point(w.bonus["spawn"]),"Secret entry failed")
 	expect(bot.hp == 2 and is_equal_approx(bot.air,5.0),"Entry changed HP/air")
+	expect(is_equal_approx(bot.shield_time,6.0),"Entry changed remaining shield time")
 	expect(bot.camera.limit_left == int(w.bonus_origin.x),"Bonus camera bounds")
 	w.claim_treasure()
 	w.claim_treasure()
@@ -74,11 +76,13 @@ func test_bonus(w, stage: int) -> void:
 	w.travel_bonus(false)
 	expect(not w.in_bonus and bot.position == w.point(w.bonus["entry"]),"Secret return failed")
 	expect(bot.hp == 2 and is_equal_approx(bot.air,5.0),"Return changed HP/air")
+	expect(is_equal_approx(bot.shield_time,6.0),"Return changed remaining shield time")
 	expect(bot.camera.limit_left == 0 and w.gate_open == original_gate,"Return changed camera/gate")
 	w.travel_bonus(true)
 	w.restore_checkpoint()
 	expect(not w.in_bonus and not w.treasure_claimed and not w.bonus_unlocked,"Secret checkpoint rollback")
 	expect(w.coins == initial_coins and bot.position == original_position,"Bonus rollback lost position/coins")
+	expect(bot.shield_time==0.0,"Checkpoint retained shield")
 	w.reveal_bonus()
 	w.travel_bonus(true)
 	w.claim_treasure()
@@ -91,10 +95,74 @@ func test_bonus(w, stage: int) -> void:
 	expect(w.coins == initial_coins+reward,"Repeat entry duplicated reward")
 	w.travel_bonus(false)
 
+func test_workshop(game) -> void:
+	# A legacy save has records but no workshop section.
+	expect(game.wallet()==20 and game.spent_coins==0 and game.selected_module=="none","Legacy balance migration")
+	game.open_workshop(0)
+	expect(game.state=="shop","Workshop did not open")
+	game.choose_module("repair")
+	expect(game.selected_module=="repair" and game.wallet()==20,"Selection charged coins")
+	game.start_level(0)
+	var w = game.world
+	expect(not game.activate_module() and game.wallet()==20,"Full HP repair charged")
+	w.hero.hp = 2
+	expect(game.activate_module() and w.hero.hp==3 and game.wallet()==15,"Repair transaction failed")
+	expect(not game.activate_module() and game.wallet()==15,"Duplicate module purchase")
+	w.restore_checkpoint()
+	expect(w.module_used and not game.activate_module() and game.wallet()==15,"Checkpoint refunded module")
+	game.show_menu()
+	game.open_workshop(0)
+	game.choose_module("shield")
+	game.start_level(0)
+	w = game.world
+	expect(game.activate_module() and w.hero.shield_time>0.0 and game.wallet()==7,"Shield purchase failed")
+	w.hero.invulnerable = 0.0
+	w.hero.hurt(0.0)
+	expect(w.hero.hp==3 and w.hero.shield_time==0.0,"Shield did not absorb exactly one hit")
+	w.hero.invulnerable = 0.0
+	w.hero.hurt(0.0)
+	expect(w.hero.hp==2,"Shield blocked a second hit")
+	game.show_menu()
+	game.open_workshop(0)
+	game.choose_module("overclock")
+	game.start_level(0)
+	w = game.world
+	expect(game.activate_module() and game.wallet()==1 and w.hero.recovery_rate()==2.0,"Overclock purchase failed")
+	w.hero.reset_at(w.checkpoint,true)
+	expect(w.hero.recovery_rate()==2.0,"Transition cleared turbo")
+	w.restore_checkpoint()
+	expect(w.hero.recovery_rate()==1.0 and w.module_used,"Checkpoint restored consumed turbo")
+	game.start_level(0)
+	expect(not game.activate_module() and game.wallet()==1,"Insufficient balance allowed purchase")
+	game.world.coins = 17
+	game.on_finish()
+	expect(game.wallet()==1,"Worse replay changed balance")
+	game.start_level(0)
+	game.world.coins = 26
+	game.on_finish()
+	expect(game.wallet()==7,"Replay failed to credit difference only")
+	game.load_progress()
+	expect(game.wallet()==7 and game.spent_coins==19 and game.selected_module=="overclock","Workshop save round trip failed")
+	# The selected module can be used again next run, but not if the payment cannot be saved.
+	game.start_level(0)
+	var valid_path: String = game.save_path
+	game.save_path = valid_path + "/missing/save.cfg"
+	expect(not game.activate_module() and game.wallet()==7 and not game.world.module_used,"Failed save charged or activated module")
+	game.save_path = valid_path
+	game.show_menu()
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
+	# Never modify the player's real campaign save.
+	game.save_path = "user://rocky_smoke_%d.cfg" % Time.get_ticks_usec()
+	var legacy := ConfigFile.new()
+	legacy.set_value("progress","records",{"0":{"gems":0,"coins":20,"time":100.0}})
+	expect(legacy.save(game.save_path)==OK,"Could not create temporary legacy save")
 	root.add_child(game)
+	test_workshop(game)
 	game.records.clear()
+	game.spent_coins = 0
+	game.selected_module = "none"
 	game.current = 0
 	game.show_menu()
 	await process_frame
@@ -139,5 +207,6 @@ func run() -> void:
 		print("Instantiated stage %02d" % (i+1))
 	game.show_menu()
 	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
 	print("Smoke test failures: %d" % failures)
 	quit(1 if failures > 0 else 0)

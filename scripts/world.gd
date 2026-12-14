@@ -11,6 +11,9 @@ const T: float = 16.0
 var data: Dictionary
 var hero
 var coins: int = 0
+var module_id: String = "none"
+# This state is deliberately outside the checkpoint snapshot.
+var module_used: bool = false
 var gems: int = 0
 var deaths: int = 0
 var elapsed: float = 0.0
@@ -173,7 +176,7 @@ func travel_bonus(enter: bool) -> void:
 	var saved_invulnerable: float = hero.invulnerable
 	in_bonus = enter
 	var destination: Vector2 = bonus_point(bonus["spawn"]) if enter else point(bonus["entry"])
-	hero.reset_at(destination)
+	hero.reset_at(destination,true)
 	hero.hp = saved_hp
 	hero.air = saved_air
 	hero.invulnerable = saved_invulnerable
@@ -806,4 +809,14 @@ func _draw() -> void:
 		if effect["kind"] == "step" or effect["kind"] == "land":
 			at.y -= cell.y*0.20
 		draw_frame("rocky/FX/"+str(cfg[0])+".png",at,cell,index)
+	if is_instance_valid(hero) and not hero.dying:
+		var center: Vector2 = hero.position-Vector2(0,12)
+		if hero.shield_time > 0.0:
+			draw_circle(center,19.0,Color(0.30,0.85,1.0,0.15))
+			draw_arc(center,19.0,0.0,TAU,24,Color("83e6ff"),2.0)
+		elif hero.overclock_time > 0.0:
+			var angle: float = clock*6.0
+			for j in range(3):
+				var orbit: float = angle+j*TAU/3.0
+				draw_circle(center+Vector2(cos(orbit),sin(orbit))*16.0,2.0,Color("ffe184"))
 	draw_atmosphere(theme,camera_pos)

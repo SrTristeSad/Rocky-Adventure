@@ -64,6 +64,26 @@ func _draw() -> void:
 	var recovery: float = p.attack_timer+p.recovery_timer
 	var ratio: float = clampf(1.0-recovery/1.42,0.0,1.0)
 	draw_rect(Rect2(382,16,87*ratio,4),Color("7ad9b0") if p.chain_ready() else Color("dd9d60"))
+	# Compact module indicator, separate from objectives and guardian bar.
+	if w.module_id != "none" and game.state == "play":
+		var info: Dictionary = game.module_info(w.module_id)
+		var module_text: String = "B · %s (%d)" % [info["name"],info["price"]]
+		var module_tint: Color = Color("f4dc9f")
+		if w.module_used:
+			if p.shield_time > 0.0:
+				module_text = "ESCUDO %ds" % ceili(p.shield_time)
+				module_tint = Color("83e6ff")
+			elif p.overclock_time > 0.0:
+				module_text = "TURBO %ds" % ceili(p.overclock_time)
+			else:
+				module_text = "MÓDULO USADO"
+				module_tint = Color("a3adb6")
+		elif game.wallet() < int(info["price"]):
+			module_text = "MÓDULO · SEM MOEDAS"
+			module_tint = Color("a3adb6")
+		var mw: float = ThemeDB.fallback_font.get_string_size(module_text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		draw_rect(Rect2(474-mw-8,30,mw+8,15),Color(0.07,0.13,0.18,0.86))
+		text_at(module_text,Vector2(470-mw,41),10,module_tint)
 	# Show the approximate horizontal journey, not a percentage of objectives.
 	var journey_x: float = w.point(w.bonus["entry"]).x if w.in_bonus else p.position.x
 	var progress: float = clampf(journey_x/(float(w.data["width"])*16.0),0.0,1.0)
@@ -72,8 +92,9 @@ func _draw() -> void:
 	if age < 2.8 and game.state == "play":
 		var title: String = str(w.data["name"])
 		var tw: float = ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-		draw_rect(Rect2((480-tw)*0.5-13,55,tw+26,28),Color(0.07,0.13,0.18,0.90))
-		text_at(title,Vector2((480-tw)*0.5,74),17,Color("f8e4a7"))
+		var title_y: float = 70.0 if w.module_id != "none" else 55.0
+		draw_rect(Rect2((480-tw)*0.5-13,title_y,tw+26,28),Color(0.07,0.13,0.18,0.90))
+		text_at(title,Vector2((480-tw)*0.5,title_y+19),17,Color("f8e4a7"))
 	if game.state == "play" and p.hook_candidate >= 0 and age >= 2.8:
 		var caption: String = "C / Y  ·  PUXAR CORRENTE"
 		var tw: float = ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
@@ -106,5 +127,6 @@ func _draw() -> void:
 	if w.status_time > 0.0 and game.state == "play":
 		var value: String = w.status
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
-		draw_rect(Rect2((480.0-tw)*0.5-6,32,tw+12,18),Color(0.07,0.13,0.18,0.82))
-		text_at(value,Vector2((480.0-tw)*0.5,45),12,Color("f4dc9f"))
+		var y: float = 48.0 if w.module_id != "none" else 32.0
+		draw_rect(Rect2((480.0-tw)*0.5-6,y,tw+12,18),Color(0.07,0.13,0.18,0.82))
+		text_at(value,Vector2((480.0-tw)*0.5,y+13),12,Color("f4dc9f"))
