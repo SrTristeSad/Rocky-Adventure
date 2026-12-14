@@ -41,6 +41,8 @@ var defeated: Dictionary = {}
 var shots: Array = []
 var snapshot: Dictionary = {}
 var platforms: Array = []
+var time_left: float = -1.0
+var spring_cooldown: float = 0.0
 
 func point(a: Array) -> Vector2:
 	return Vector2(float(a[0]),float(a[1])) * T
@@ -65,6 +67,7 @@ func body_for(rect: Rect2, one_way: bool = false) -> StaticBody2D:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	time_left = float(data.get("time_limit",-1.0))
 	for a in data["ground"]:
 		var r: Rect2 = area(a)
 		ground_rects.append(r)
@@ -127,6 +130,7 @@ func spawn_enemies() -> void:
 
 func mark_defeated(id: int) -> void:
 	defeated[id] = true
+	update_gate()
 
 func capture_checkpoint() -> void:
 	var taken: Array = []
@@ -162,6 +166,15 @@ func chain_clear(from: Vector2, to: Vector2) -> bool:
 		return true
 	var query := PhysicsRayQueryParameters2D.create(from, to, 1)
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+func has_air(p: Vector2) -> bool:
+	for a in data.get("air_pockets",[]):
+		if area(a).has_point(p):
+			return true
+	return false
+
+func pulse_phase(a: Array) -> float:
+	return fposmod(clock+float(a[5]),float(a[4]))/float(a[4])
 
 func is_water(p: Vector2) -> bool:
 	for r in water_rects:
@@ -203,13 +216,15 @@ func burst(at: Vector2, tint: Color) -> void:
 func update_gate() -> void:
 	if gate_open or not data.has("gate"):
 		return
-	var should_open: bool = false
+	var should_open: bool = true
 	if data.has("key"):
-		should_open = has_key
-	elif data.has("boss"):
-		should_open = boss_beaten
-	else:
-		should_open = not switch_states.has(false)
+		should_open = should_open and has_key
+	if data.has("boss"):
+		should_open = should_open and boss_beaten
+	if data.has("switches"):
+		should_open = should_open and not switch_states.has(false)
+	if bool(data.get("clear_enemies",false)):
+		should_open = should_open and defeated.size() == data.get("enemies",[]).size()
 	if should_open:
 		gate_open = true
 		if is_instance_valid(gate_body):
@@ -262,6 +277,8 @@ func restore_checkpoint() -> void:
 		gate_open = false
 		update_gate()
 	hero.reset_at(checkpoint)
+	time_left = float(data.get("time_limit",-1.0))
+	spring_cooldown = 0.0
 	hero.frozen = false
 	respawning = false
 	announce("Checkpoint: %d tentativas restantes" % attempts)
@@ -276,6 +293,23 @@ func _physics_process(delta: float) -> void:
 	if hero.dying:
 		return
 	var p: Vector2 = hero.position
+	if data.has("time_limit"):
+		time_left = maxf(0.0,time_left-delta)
+		if time_left <= 0.0:
+			respawn()
+			return
+	spring_cooldown = maxf(0.0,spring_cooldown-delta)
+	for a in data.get("springs",[]):
+		var pad: Vector2 = point(a)
+		if spring_cooldown <= 0.0 and hero.is_on_floor() and absf(p.x-pad.x) < 9.0 and absf(p.y-pad.y) < 3.0:
+			hero.launch()
+			spring_cooldown = 0.35
+			burst(pad-Vector2(0,4),Color("ffe184"))
+			break
+	for a in data.get("pulse",[]):
+		if pulse_phase(a) >= 0.62 and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
+			hero.hurt(-signf(hero.velocity.x)*120.0)
+			break
 	update_shots(delta)
 	if p.y > float(data["height"])*T + 30.0:
 		respawn()
@@ -415,6 +449,26 @@ func _draw() -> void:
 	for r in danger_rects:
 		for i in range(int(r.size.x/16.0)):
 			draw_frame("rocky/Enemies/spikes.png",r.position+Vector2(i*16,0),Vector2(16,16))
+	for a in data.get("springs",[]):
+		var pad: Vector2 = point(a)
+		draw_texture_rect_region(Art.tex("rocky/Objects/bounce pad.png"),Rect2(pad-Vector2(8,16),Vector2(16,16)),Rect2(0,16,16,16))
+	for a in data.get("pulse",[]):
+		var r: Rect2 = area(a)
+		var phase: float = pulse_phase(a)
+		draw_rect(Rect2(r.position+Vector2(0,r.size.y-3),Vector2(r.size.x,3)),Color("46525b"))
+		if phase >= 0.62:
+			draw_rect(r,Color(0.95,0.52,0.2,0.32))
+			for j in range(int(r.size.x/16.0)):
+				var at: Vector2 = r.position+Vector2(j*16,0)
+				draw_polyline(PackedVector2Array([at+Vector2(3,15),at+Vector2(9,5),at+Vector2(6,7),at+Vector2(13,0)]),Color("ffe19a"),2.0)
+		elif phase >= 0.40:
+			draw_rect(r,Color(1.0,0.85,0.26,0.28))
+	for a in data.get("air_pockets",[]):
+		var r: Rect2 = area(a)
+		draw_rect(r,Color(0.3,0.95,0.77,0.13))
+		for j in range(7):
+			var at: Vector2 = r.position+Vector2(fposmod(j*13.0+clock*4.0,r.size.x),fposmod(j*17.0-clock*18.0,r.size.y))
+			draw_circle(at,3,Color(0.62,1.0,0.87,0.85),false,1.0)
 	for a in data.get("wind",[]):
 		var r: Rect2 = area(a)
 		var direction: float = signf(wind_at(r.get_center()))
@@ -454,7 +508,12 @@ func _draw() -> void:
 			draw_rect(Rect2(gate.position+Vector2(2,y*16),Vector2(12,14)),Color("78788d"))
 		draw_frame("rocky/Objects/lock.png",gate.get_center()-Vector2(8,8),Vector2(16,16))
 	var flag: Vector2 = point(data["goal"])
-	draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
+	if bool(data.get("final_core",false)):
+		draw_rect(Rect2(flag-Vector2(15,5),Vector2(30,5)),Color("b7a078"))
+		draw_circle(flag-Vector2(0,26),15+sin(clock*4.0)*2.0,Color(0.32,0.9,0.75,0.18))
+		draw_texture_rect_region(Art.tex("rocky/Objects/gem.png"),Rect2(flag-Vector2(12,38),Vector2(24,24)),Rect2((int(clock*8)%5)*16,0,16,16))
+	else:
+		draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
 	for shot in shots:
 		var path: String = "rocky/Enemies/cactus_spike.png" if shot["kind"] == "cactus" else "rocky/Enemies/bullet.png"
 		draw_frame(path,shot["p"]-Vector2(8,8),Vector2(16,16))

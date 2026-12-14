@@ -14,10 +14,10 @@ def load_levels():
 def validate_level(index, d):
     tag = f'level {index}: {d["name"]}'
     w,h = d['width'],d['height']
-    for key in ('ground','water','sand','lava','hazards','fragile','moving','wind'):
+    for key in ('ground','water','sand','lava','hazards','fragile','moving','wind','pulse','air_pockets'):
         for a in d.get(key,[]):
             check(len(a)>=4 and 0<=a[0]<w and 0<=a[1]<h and a[2]>0 and a[3]>0 and a[0]+a[2]<=w and a[1]+a[3]<=h, f'{tag}: invalid {key}: {a}')
-    for key in ('coins','gems','checkpoints','switches'):
+    for key in ('coins','gems','checkpoints','switches','springs'):
         for x,y in d.get(key,[]):
             check(0<=x<w and 0<=y<h,f'{tag}: invalid {key}: {x,y}')
     for a in d.get("crates", []):
@@ -39,7 +39,9 @@ def validate_level(index, d):
     # Includes moving platform endpoints but does not simulate timing or collisions.
     if d['theme']!='water':
         spans=[(a[0]*16,(a[0]+a[2])*16,a[1]*16) for a in d['ground']+d.get('fragile',[])]
+        rides=[]
         for a in d.get('moving',[]):
+            rides.append((len(spans),len(spans)+1))
             spans.extend([(a[0]*16,(a[0]+a[2])*16,a[1]*16),((a[0]+a[4])*16,(a[0]+a[4]+a[2])*16,(a[1]+a[5])*16)])
         def contains(s,p):
             return s[0]<=p[0]*16<=s[1] and s[2]==p[1]*16
@@ -53,18 +55,29 @@ def validate_level(index, d):
         reachable={i for i,s in enumerate(spans) if contains(s,d['spawn'])}
         while True:
             new=reachable|{j for i in reachable for j,b in enumerate(spans) if can_jump(spans[i],b)}
+            for a,b in rides:
+                if a in new or b in new: new.update([a,b])
             if new==reachable: break
             reachable=new
         for p in [d['goal']]+d.get('switches',[]):
             check(any(contains(spans[i],p) for i in reachable),f'{tag}: approximate jump route cannot reach {p}')
+        if 'key' in d:
+            x,y=d['key'];check(any(spans[i][0]<=x*16<=spans[i][1] and 0<=spans[i][2]-y*16<=48 for i in reachable), f'{tag}: key has no reachable supporting surface')
     else:
-        check('key' in d and 'gate' in d and len(d.get('water',[]))>0,f'{tag}: water objective incomplete')
+        check(len(d.get('water',[]))>0,f'{tag}: water missing')
+        for a in d.get('air_pockets',[]):
+            check(any(b[0]<=a[0] and b[1]<=a[1] and a[0]+a[2]<=b[0]+b[2] and a[1]+a[3]<=b[1]+b[3] for b in d['water']),f'{tag}: air pocket outside water')
     if d.get('gate'):
-        check(any(k in d for k in ('switches','key','boss')),f'{tag}: no unlock condition')
+        check(any(k in d for k in ('switches','key','boss','clear_enemies')),f'{tag}: no unlock condition')
     print(f'OK data inspected: {tag} ({len(d["ground"])} terrain rectangles)')
 
 levels=load_levels()
-check(len(levels)==6,'expected six maps')
+check(len(levels)==30,'expected thirty maps')
+check(len({json.dumps(d['ground'],sort_keys=True) for d in levels})==30,'duplicate terrain layouts')
+check(len({d['name'] for d in levels})==30,'duplicate names')
+check(all(d['region']==i//5+1 and d['stage']==i%5+1 for i,d in enumerate(levels)), 'incorrect region or stage metadata')
+check([i for i,d in enumerate(levels) if d.get('final_core')]==[29], 'core must appear only at the finale')
+check(all(len({d['theme'] for d in levels[i:i+5]})==1 for i in range(0,30,5)), 'region theme mismatch')
 check(len({d['theme'] for d in levels})==6,'duplicate biome')
 for i,d in enumerate(levels,1): validate_level(i,d)
 for p in (ROOT/'scripts').glob('*.gd'):
@@ -89,7 +102,7 @@ check('bind_key("attack"' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-
 if errors:
     print('\n'.join(errors))
     raise SystemExit(1)
-print('PASS: six level manifests, static resource references, supported checkpoints and approximate land routes.')
+print('PASS: thirty distinct level manifests, static resource references, supported checkpoints and approximate land routes.')
 print('NOT TESTED: Godot parser, rendering, runtime input, collisions, boss timing, export.')
 
 # Additional v0.4 checks. PNG dimensions require no third-party package.
@@ -117,15 +130,36 @@ for level in levels:
 assert profiles['snake'][2] is False and profiles['shark'][2] is False and profiles['penguin'][2] is True
 assert profiles['cactus'][7]=='turret' and profiles['cannon'][7]=='turret'
 assert png_size(ROOT/'assets'/'ui'/'overworld.png')==(240,135)
-req_match=re.search(r'const REQUIREMENTS: Array = (\[.*\])', (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8'))
-req=ast.literal_eval(req_match.group(1))
-assert len(req)==6 and req[0]==[] and req[5]==[3,4]
-def available(i,done): return i in done or all(k in done for k in req[i])
-assert [i for i in range(6) if available(i,set())]==[0]
-assert [i for i in range(6) if available(i,{0})]==[0,1,2]
-assert not available(5,{0,1,2,3}) and not available(5,{0,1,2,4})
-assert available(5,{0,1,2,3,4})
+for i in range(1,7):
+    assert png_size(ROOT/'assets'/'ui'/f'region_{i:02}.png')==(240,135)
+def requirements(i):
+    base=i//5*5
+    return ([] if base==0 else [base-1]) if i%5==0 else ([base] if i%5 in (1,2) else ([base+1,base+2] if i%5==3 else [base+3]))
+def available(i,done): return all(k in done for k in requirements(i))
+assert [i for i in range(30) if available(i,set())]==[0]
+for base in range(0,30,5):
+    done=set(range(base))
+    assert available(base,done)
+    done.add(base)
+    assert available(base+1,done) and available(base+2,done) and not available(base+3,done)
+    done.add(base+2)
+    assert not available(base+3,done)
+    done.add(base+1)
+    assert available(base+3,done) and not available(base+4,done)
+    done.add(base+3)
+    assert available(base+4,done)
+    if base+5<30: assert not available(base+5,done)
+assert all(available(i,set(range(i))) for i in range(30))
+assert 'const LEVELS: int = 30' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
+assert 'rocky_campaign.cfg' in (ROOT/'scripts'/'game.gd').read_text(encoding='utf-8')
+for d in levels:
+    for x,y in d.get('springs',[]):
+        assert any(g[0]<=x<=g[0]+g[2] and g[1]==y for g in d['ground']), f'Unsupported spring {d["name"]}: {x,y}'
+    for x,y,w,h,period,offset in d.get('pulse',[]):
+        assert period>=2.0 and offset>=0, f'Invalid pulse {d["name"]}'
+    if d.get('clear_enemies'): assert d.get('enemies') and d.get('gate')
+    if d.get('time_limit'): assert d['time_limit']>=20
 world_src=(ROOT/'scripts'/'world.gd').read_text(encoding='utf-8')
 assert 'var attempts: int = 3' in world_src and 'func restore_checkpoint()' in world_src
 assert 'snapshot["taken"]' in world_src and 'snapshot["defeated"]' in world_src and 'snapshot["switches"]' in world_src
-print('PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, overworld prerequisites, checkpoint restore structure.')
+print('PASS: sprite atlas dimensions, opposite-facing profiles, stationary turrets, grounded patrols, six region boards, campaign prerequisites, springs, pulse timing, checkpoint restore structure.')

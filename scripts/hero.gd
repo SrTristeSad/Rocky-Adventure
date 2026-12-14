@@ -27,6 +27,7 @@ const SWING: float = 0.80
 const ATTACK_RANGE: float = 57.0
 const RECOVERY: float = 0.30
 var recovery_timer: float = 0.0
+var spring_launch_timer: float = 0.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -75,6 +76,7 @@ func _physics_process(delta: float) -> void:
 			world.respawn()
 		return
 	hurt_timer = maxf(0.0, hurt_timer - delta)
+	spring_launch_timer = maxf(0.0,spring_launch_timer-delta)
 	var was_attacking: bool = attack_timer > 0.0
 	attack_timer = maxf(0.0, attack_timer - delta)
 	recovery_timer = maxf(0.0, recovery_timer - delta)
@@ -100,7 +102,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		coyote = maxf(0.0, coyote - delta)
 	if submerged:
-		air = maxf(0.0, air - delta)
+		air = minf(12.0,air+delta*9.0) if world.has_air(position-Vector2(0,12)) else maxf(0.0, air - delta)
 		var vertical: float = Input.get_axis("up", "down")
 		if Input.is_action_pressed("jump"):
 			vertical = -1.0
@@ -132,12 +134,12 @@ func _physics_process(delta: float) -> void:
 		else:
 			sand_time = 0.0
 			velocity.y = minf(velocity.y + GRAVITY * delta, 300.0)
-			if jump_buffer > 0.0 and coyote > 0.0:
+			if jump_buffer > 0.0 and coyote > 0.0 and spring_launch_timer <= 0.0:
 				velocity.y = JUMP
 				jump_buffer = 0.0
 				coyote = 0.0
 		velocity.x = move_toward(velocity.x, target, accel * delta)
-		if Input.is_action_just_released("jump") and velocity.y < -95.0:
+		if Input.is_action_just_released("jump") and velocity.y < -95.0 and spring_launch_timer <= 0.0:
 			velocity.y = -95.0
 	falling_speed = velocity.y
 	move_and_slide()
@@ -196,11 +198,19 @@ func hurt(push: float) -> void:
 	invulnerable = 1.15
 	velocity = Vector2(push,-135)
 
+func launch() -> void:
+	spring_launch_timer = 0.35
+	velocity.y = -370.0
+	coyote = 0.0
+	jump_buffer = 0.0
+	falling_speed = 0.0
+
 func bounce() -> void:
 	velocity.y = -215.0
 	falling_speed = 0.0
 
 func reset_at(p: Vector2) -> void:
+	spring_launch_timer = 0.0
 	position = p
 	dying = false
 	death_timer = 0.0

@@ -3,12 +3,15 @@ extends Node2D
 const World = preload("res://scripts/world.gd")
 const Overworld = preload("res://scripts/overworld.gd")
 const HUD = preload("res://scripts/hud.gd")
-const REQUIREMENTS: Array = [[],[0],[0],[1],[2],[3,4]]
-const SAVE: String = "user://rocky_progress.cfg"
-const LEVELS: int = 6
+# Separate campaign save: the six-stage prototype remains intact.
+const SAVE: String = "user://rocky_campaign.cfg"
+const LEVELS: int = 30
+const REGION_SIZE: int = 5
+const REGIONS: Array[String] = ["Floresta","Deserto","Montanhas de Gelo","Costa Submersa","Minas Abandonadas","Fortaleza Vulcânica"]
 var world
 var current: int = 0
 var records: Dictionary = {}
+var level_cache: Dictionary = {}
 var layer: CanvasLayer
 var root: Control
 var hud: Control
@@ -18,6 +21,7 @@ var state: String = "menu"
 func _ready() -> void:
 	install_input()
 	load_progress()
+	current = next_unfinished()
 	layer = CanvasLayer.new()
 	add_child(layer)
 	root = Control.new()
@@ -42,7 +46,9 @@ func install_input() -> void:
 	bind_key("jump",[KEY_SPACE,KEY_Z])
 	bind_key("restart",[KEY_R])
 	bind_key("attack",[KEY_X,KEY_J])
-	for a in ["left","right","up","down","jump","attack"]:
+	bind_key("region_prev",[KEY_Q])
+	bind_key("region_next",[KEY_E])
+	for a in ["left","right","up","down","jump","attack","region_prev","region_next"]:
 		var e := InputEventJoypadButton.new()
 		match a:
 			"left": e.button_index = JOY_BUTTON_DPAD_LEFT
@@ -51,12 +57,18 @@ func install_input() -> void:
 			"down": e.button_index = JOY_BUTTON_DPAD_DOWN
 			"jump": e.button_index = JOY_BUTTON_A
 			"attack": e.button_index = JOY_BUTTON_X
+			"region_prev": e.button_index = JOY_BUTTON_LEFT_SHOULDER
+			"region_next": e.button_index = JOY_BUTTON_RIGHT_SHOULDER
 		InputMap.action_add_event(a,e)
 
 func load_progress() -> void:
 	var config := ConfigFile.new()
 	if config.load(SAVE) == OK:
-		records = config.get_value("progress","records",{})
+		var stored = config.get_value("progress","records",{})
+		if stored is Dictionary:
+			for i in range(LEVELS):
+				if stored.has(str(i)) and stored[str(i)] is Dictionary and map_available(i):
+					records[str(i)] = stored[str(i)]
 
 func save_progress() -> void:
 	var config := ConfigFile.new()
@@ -64,9 +76,12 @@ func save_progress() -> void:
 	config.save(SAVE)
 
 func level_data(index: int) -> Dictionary:
+	if level_cache.has(index):
+		return level_cache[index]
 	var path: String = "res://levels/%02d.json" % (index+1)
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary:
+		level_cache[index] = parsed
 		return parsed
 	return {}
 
@@ -128,23 +143,39 @@ func button(parent: Control, title: String, callback: Callable, disabled: bool =
 	parent.add_child(b)
 	return b
 
+func requirements(index: int) -> Array:
+	var base: int = int(index/REGION_SIZE)*REGION_SIZE
+	match index%REGION_SIZE:
+		0: return [] if base == 0 else [base-1]
+		1,2: return [base]
+		3: return [base+1,base+2]
+		4: return [base+3]
+	return []
+
 func map_available(index: int) -> bool:
 	if index < 0 or index >= LEVELS:
 		return false
-	if records.has(str(index)):
-		return true
-	for required in REQUIREMENTS[index]:
+	for required in requirements(index):
 		if not records.has(str(required)):
 			return false
 	return true
 
 func map_requirement(index: int) -> String:
-	match index:
-		1, 2: return "Conclua o Bosque."
-		3: return "Conclua o Deserto."
-		4: return "Conclua os Picos de Vidro."
-		5: return "Conclua as Ruínas e a Mina."
-	return ""
+	var missing: PackedStringArray = []
+	for required in requirements(index):
+		if not records.has(str(required)):
+			missing.append("%d-%d" % [int(required/REGION_SIZE)+1,required%REGION_SIZE+1])
+	return "Conclua " + " e ".join(missing) if not missing.is_empty() else ""
+
+func next_unfinished() -> int:
+	for i in range(LEVELS):
+		if map_available(i) and not records.has(str(i)):
+			return i
+	return LEVELS-1
+
+func advance_map() -> void:
+	current = next_unfinished()
+	show_menu()
 
 func show_menu() -> void:
 	state = "menu"
@@ -222,9 +253,12 @@ func on_finish() -> void:
 	records[key] = {"gems":maxi(int(old["gems"]),world.gems),"coins":maxi(int(old["coins"]),world.coins),"time":minf(float(old["time"]),world.elapsed)}
 	save_progress()
 	var text: String = "Cristais: %d/3  |  Moedas: %d\nTempo: %.1f s  |  Quedas: %d" % [world.gems,world.coins,world.elapsed,world.deaths]
-	var box: VBoxContainer = panel("AVENTURA CONCLUÍDA!" if current == LEVELS-1 else "FASE CONCLUÍDA!",text)
+	if current == LEVELS-1:
+		text = "Núcleo de Energia recuperado!\nCampanha: %d/%d fases\n" % [records.size(),LEVELS] + text
+	var title: String = "NÚCLEO RECUPERADO!" if current == LEVELS-1 else ("REGIÃO CONCLUÍDA!" if current%REGION_SIZE == 4 else "FASE CONCLUÍDA!")
+	var box: VBoxContainer = panel(title,text)
 	button(box,"Jogar novamente",start_level.bind(current))
-	button(box,"Voltar ao mapa",show_menu)
+	button(box,"Voltar ao mapa",advance_map)
 
 func on_failed() -> void:
 	state = "failed"

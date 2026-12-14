@@ -31,7 +31,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0.0,size/DESIGN)
 	draw_rect(Rect2(0,0,480,27),Color("182735"))
 	draw_rect(Rect2(0,26,480,1),Color("7d9c9b"))
-	text_at("%02d" % (game.current+1),Vector2(8,18),13,Color("eacb87"))
+	text_at("%d-%d" % [int(game.current/5)+1,game.current%5+1],Vector2(5,18),11,Color("eacb87"))
 	for i in range(3):
 		icon_at("hearts",Vector2(33+i*17,5),0 if i < p.hp else 3)
 	text_at("x%d" % w.attempts,Vector2(91,18),12,Color("eacb87"))
@@ -40,10 +40,20 @@ func _draw() -> void:
 	icon_at("gem",Vector2(181,5),int(age*5)%5)
 	text_at("%d/3" % w.gems,Vector2(200,18))
 	var extra: String = ""
-	if w.data["theme"] == "water":
-		extra = "AR %02d" % ceili(p.air)
+	if w.data.has("time_limit"):
+		extra = "TEMPO %02d" % ceili(w.time_left)
+		if w.data["theme"] == "water":
+			extra += " AR %02d" % ceili(p.air)
 	elif w.data.has("switches"):
-		extra = "BOTÕES %d/3" % w.switch_states.count(true)
+		extra = "BOT %d/%d" % [w.switch_states.count(true),w.switch_states.size()]
+		if w.data["theme"] == "water":
+			extra += "  AR %02d" % ceili(p.air)
+		elif bool(w.data.get("clear_enemies",false)):
+			extra += "  GUA %d/%d" % [w.defeated.size(),w.data.get("enemies",[]).size()]
+	elif bool(w.data.get("clear_enemies",false)):
+		extra = "GUARDAS %d/%d" % [w.defeated.size(),w.data.get("enemies",[]).size()]
+	elif w.data["theme"] == "water":
+		extra = "AR %02d" % ceili(p.air)
 	elif w.data.has("boss") and not w.boss_beaten and is_instance_valid(w.boss_node):
 		extra = "CHEFE %d/6" % w.boss_node.hp
 	text_at(extra,Vector2(247,18),11,Color("b1d9db"))
