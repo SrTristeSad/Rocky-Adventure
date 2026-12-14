@@ -922,7 +922,7 @@ func test_touch_controls(game) -> void:
 func test_medieval_art(w) -> void:
 	var art = preload("res://scripts/medieval_art.gd")
 	var source = preload("res://scripts/art.gd")
-	expect(w.medieval_props==(str(w.data["theme"])=="forest"),"Medieval prop region selection")
+	expect(w.medieval_props==(str(w.data["theme"]) in ["forest","desert"]),"Medieval prop region selection")
 	if not w.medieval_props:
 		return
 	for asset in [[art.ICON_PATH,Vector2(64,144),16,9],[art.OBJECT_PATH,Vector2(128,224),32,7],[art.GUARDIAN_PATH,Vector2(256,192),64,4]]:
@@ -940,12 +940,46 @@ func test_medieval_art(w) -> void:
 		if enemy.kind=="cannon":
 			var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("windup",0)
 			expect(frame.atlas==source.tex(art.OBJECT_PATH) and enemy.faces_right,"Crossbow turret sprite/aim mismatch")
-	if is_instance_valid(w.boss_node):
+	if is_instance_valid(w.boss_node) and not w.desert_art:
 		var boss = w.boss_node
 		expect(boss.sprite.sprite_frames.get_frame_count("attack")==4 and boss.sprite.scale==Vector2.ONE,"Stone guardian animation mapping")
 		expect(boss.body_radius==20.0 and boss.body_height==27.0 and boss.max_hp==4,"Guardian collision or rules changed")
 		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
 		expect(frame.atlas==source.tex(art.GUARDIAN_PATH),"Stone guardian atlas not selected")
+
+func test_desert_art(w) -> void:
+	var art = preload("res://scripts/desert_art.gd")
+	var source = preload("res://scripts/art.gd")
+	expect(w.desert_art==(str(w.data["theme"])=="desert"),"Desert art region")
+	if not w.desert_art:
+		return
+	expect(w.medieval_props and not w.fantasy_forest,"Desert imported forest art or old props")
+	expect(w.desert_masonry==(int(w.data["stage"]) in [3,5]),"Temple material variant")
+	for asset in [[art.TILES,Vector2(80,144),Vector2i(16,16),5,9],[art.RUINS,Vector2(640,112),Vector2i(128,112),5,1],[art.DECOR,Vector2(144,64),Vector2i(48,64),3,1],[art.BACKGROUND,Vector2(512,398),Vector2i(512,398),1,1],[art.MOBS,Vector2(128,128),Vector2i(32,32),4,4],[art.SENTINEL,Vector2(192,192),Vector2i(48,48),4,4]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Desert atlas size")
+		if is_instance_valid(tex):
+			var img: Image = tex.get_image()
+			var cell: Vector2i = asset[2]
+			for row in range(int(asset[4])):
+				for col in range(int(asset[3])):
+					var part: Image = img.get_region(Rect2i(Vector2i(col*cell.x,row*cell.y),cell))
+					expect(part.get_used_rect().has_area(),"Desert atlas empty cell")
+	for platform in w.platforms:
+		expect(platform.sandstone and platform.temple==w.desert_masonry,"Desert moving/fragile tile mismatch")
+		expect(platform.collider.shape.size==platform.bounds,"Desert platform geometry changed")
+	for enemy in w.enemy_nodes:
+		if enemy.kind in ["snake","bird","cactus"]:
+			var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("move",0)
+			expect(frame.atlas==source.tex(art.MOBS) and enemy.faces_right,"Desert creature sprite mapping")
+	if is_instance_valid(w.boss_node):
+		var boss = w.boss_node
+		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
+		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Sentinel animation mapping")
+		expect(boss.body_radius==13.0 and boss.body_height==35.0 and boss.max_hp==4,"Desert guardian rules changed")
+	var plain: Rect2 = art.terrain(2,0,5,3,false)
+	var temple: Rect2 = art.terrain(2,0,5,3,true)
+	expect(temple.position.y-plain.position.y==64.0,"Masonry row mapping")
 
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
@@ -991,6 +1025,7 @@ func run() -> void:
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
 		test_medieval_art(w)
+		test_desert_art(w)
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)

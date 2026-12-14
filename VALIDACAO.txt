@@ -29,3 +29,5 @@ v0.25 CI 49377376211: aprovado. v0.26: perfis da floresta independentes dos spri
 v0.26 fix CI 49378405000: aprovado. v0.27: controles multitouch, acoes isoladas, direcional diagonal, botoes contextuais, pausa, persistencia e HUD movel. Smoke test ampliado; CI pendente. Nenhum APK ou aparelho Android testado.
 
 v0.27 CI 49381937469: aprovado. v0.28: tres atlases SVG originais (80 celulas), checagem de ocupacao, integracao dos objetos/armadilhas/lançadores e guardiao da floresta. Nenhum JSON ou regra fisica alterados. CI pendente.
+
+v0.28 CI 49382901027: aprovado. v0.29: seis atlases originais do deserto, terreno natural e alvenaria, paralaxe, cinco ruinas, decoracao, inimigos e sentinela; celulas verificadas na geracao. Nenhum JSON de mapa alterado. Novo CI pendente.

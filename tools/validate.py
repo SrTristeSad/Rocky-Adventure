@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.28.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.29.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -737,9 +737,22 @@ for name, dims in [("icons",(64,144)),("objects",(128,224)),("guardian",(256,192
     assert len(list(root))>=8 and root.attrib["shape-rendering"]=="crispEdges"
 medieval_src=(ROOT/"scripts/medieval_art.gd").read_text(encoding="utf-8")
 assert "func guardian_frames()" in medieval_src and "func turret_frames()" in medieval_src
-assert 'medieval_props = str(data.get("theme",""))=="forest"' in world_src
+assert 'medieval_props = str(data.get("theme",""))=="forest" or desert_art' in world_src
 assert 'frames = Medieval.guardian_frames()' in boss_src
 assert 'sprite.sprite_frames = Medieval.turret_frames()' in enemy_src
 assert 'Medieval.prop(self,"chest"' in world_src and 'Medieval.icon(self,"spike"' in world_src
 assert 'test_medieval_art(w)' in smoke
 print("PASS: 80 original editable pixel-art cells, forest prop/guardian/turret atlas integration and preserved guardian rules.")
+
+# Original sandstone atlases; five desert maps retain their physics and metadata.
+for name,dims in [("tiles",(80,144)),("ruins",(640,112)),("decor",(144,64)),("background",(512,398)),("mobs",(128,128)),("sentinel",(192,192))]:
+    root=ET.parse(ROOT/"assets"/"medieval"/("desert_"+name+".svg")).getroot()
+    assert (int(root.attrib["width"]),int(root.attrib["height"]))==dims
+    assert len(list(root))>=4 and root.attrib["shape-rendering"]=="crispEdges"
+desert_src=(ROOT/"scripts"/"desert_art.gd").read_text(encoding="utf-8")
+assert 'Desert.masonry(data)' in world_src and 'Desert.terrain(' in world_src
+assert 'Desert.landmark(' in world_src and 'Desert.sand(' in world_src
+assert 'Desert.mob_frames(kind)' in enemy_src and 'frames = Desert.guardian_frames()' in boss_src
+assert 'return int(data.get("stage",0)) in [3,5]' in desert_src
+assert 'test_desert_art(w)' in smoke
+print("PASS: desert sandstone/temple tiles, layered dunes, five ruin types, props, mobs and sentinel, original stage geometry.")

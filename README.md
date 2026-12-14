@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.28
+# Rocky Adventure — protótipo 0.29
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, Hero Knight e High Forest são a nova direção artística, quando o pacote local de arte está instalado. O protótipo antigo continua como fallback em uma cópia limpa do GitHub.
 
@@ -276,3 +276,9 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - Três atlases SVG originais editáveis (80 células, incluindo estados estáticos repetidos), importados como texturas pelo Godot: ícones, objetos e Guardião do Bosque. Moedas, cristais, chaves, corações, espinhos, molas, caixas, contrapesos, baús, estandartes, portas e grades recebem a paleta medieval; os lançadores passam a ter aparência de bestas fixas e disparam virotes. O chefe recebe visual de urso de pedra encantado, com musgo e runa, e quatro animações. Os pontos de colisão, velocidade de disparo, vida e regras permanecem intactos.
 - Os novos recursos da floresta estão no GitHub, inclusive na cópia sem os pacotes locais licenciados. Não é preciso substituir o ZIP de arte v0.24. As demais regiões ainda conservam parte da direção artística anterior; não foi feita uma troca completa de todos os biomas.
 - CI da v0.27 aprovado (49381937469). Validação da v0.28 verifica dimensões, células não vazias após importação, seleção de atlas, perfil do chefe e regressão das 30 fases. Teste visual com o Hero Knight/High Forest reais ainda necessário.
+
+## Mudanças 0.29 — deserto medieval
+
+- As cinco fases do deserto (2-1 a 2-5) passam a usar seis atlases originais SVG de pixel art. O chão natural de arenito e a alvenaria do templo/pirâmide têm variantes próprias, inclusive plataformas móveis e frágeis. Areia movediça tem nova superfície animada, e o fundo possui duas camadas de paralaxe com dunas e colunas distantes. Cinco ruínas (arco, colunata, pirâmide, obelisco, muralha) e três decorações (rochas, palmeira e vegetação rasteira) usam os pontos já existentes, sem colisões adicionais.
+- As caixas, baús, estandartes, portas, armadilhas e ícones medievais da v0.28 são compartilhados com o deserto. Serpente, ave e ídolo de arenito substituem os sprites antigos; o Guardião do Selo recebe uma aparência de sentinela de pedra com runas e quatro animações. O tipo interno `desert_cactus` continua por compatibilidade com a lógica e os testes; sua rajada continua a mesma e é exibida como virotes. As cinco fases, a IA, os danos e as regras de combate não mudam. As outras quatro regiões continuam na arte anterior.
+- Novos recursos diretamente no GitHub, sem reinstalar o pacote licenciado v0.24. A versão 0.28 passou no CI (49382901027). Testes da v0.29 verificam importação, conteúdo das células, variantes dos pisos, seleção dos sprites, colisões das plataformas, chefe e campanha. A qualidade visual ainda depende de avaliação em jogo.

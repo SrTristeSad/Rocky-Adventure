@@ -1,6 +1,7 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+const Desert = preload("res://scripts/desert_art.gd")
 const Medieval = preload("res://scripts/medieval_art.gd")
 const Fantasy = preload("res://scripts/fantasy_art.gd")
 var forest_skin: String = ""
@@ -96,6 +97,9 @@ func _ready() -> void:
 		apply_forest_skin()
 	if world.medieval_props and kind=="cannon":
 		sprite.sprite_frames = Medieval.turret_frames()
+		faces_right = true
+	elif world.desert_art and kind in ["snake","bird","cactus"]:
+		sprite.sprite_frames = Desert.mob_frames(kind)
 		faces_right = true
 	configure_forest_combat()
 	add_child(sprite)
