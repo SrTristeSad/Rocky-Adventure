@@ -686,6 +686,78 @@ func test_fantasy(game) -> void:
 	game.show_menu()
 	art.fixtures.clear()
 
+func test_potions(w) -> void:
+	var buffs = w.potions
+	if buffs.items.is_empty():
+		return
+	var bot = w.hero
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var original_coins: int = w.coins
+	var original_gems: int = w.gems
+	var original_gate: bool = w.gate_open
+	expect(bot.attack_damage()==1 and is_equal_approx(bot.ground_speed(),115.0),"Potion leaked into new stage")
+	for i in range(buffs.items.size()):
+		var item: Dictionary = buffs.items[i]
+		var kind: String = item["kind"]
+		bot.position = Vector2(-1000,-1000)
+		expect(not buffs.collect(i),"Distant potion collected")
+		bot.position = item["p"]+Vector2(0,9)
+		if kind=="heal":
+			bot.hp = 3
+			expect(not buffs.collect(i) and not item["taken"],"Full health wasted potion")
+			bot.hp = 2
+			expect(buffs.collect(i) and bot.hp==3,"Healing potion failed")
+		else:
+			expect(buffs.collect(i) and buffs.active(kind),"Timed potion failed")
+			var duration: float = buffs.DURATIONS[kind]
+			buffs.tick(0.5)
+			expect(is_equal_approx(buffs.time_left(kind),duration-0.5),"Potion timer did not decay")
+			buffs.apply(kind)
+			expect(is_equal_approx(buffs.time_left(kind),duration),"Repeated potion stacked duration")
+		expect(not buffs.collect(i),"Potion collected twice")
+	expect(w.coins==original_coins and w.gems==original_gems and w.gate_open==original_gate,"Potion changed objectives/economy")
+	buffs.apply("strength")
+	expect(bot.attack_damage()==2,"Strength did not double combat damage")
+	buffs.apply("haste")
+	expect(is_equal_approx(bot.ground_speed(),143.75),"Haste changed ground speed incorrectly")
+	buffs.apply("ward")
+	bot.hp = 3
+	bot.invulnerable = 0.0
+	bot.guarding = false
+	bot.roll_timer = 0.0
+	bot.shield_time = 0.0
+	bot.hurt(0.0)
+	expect(bot.hp==2 and buffs.active("ward"),"Potion blocked environmental hazard")
+	bot.invulnerable = 0.0
+	bot.hurt(100.0,true)
+	expect(bot.hp==2 and not buffs.active("ward"),"Ward did not absorb exactly one combat hit")
+	bot.invulnerable = 0.0
+	bot.hurt(100.0,true)
+	expect(bot.hp==1,"Ward absorbed a second hit")
+	buffs.tick(20.0)
+	expect(bot.attack_damage()==1 and is_equal_approx(bot.ground_speed(),115.0),"Potion did not expire")
+	if not w.bonus.is_empty() and w.secrets.mode=="panel":
+		buffs.apply("haste")
+		buffs.tick(1.25)
+		var left: float = buffs.time_left("haste")
+		w.reveal_bonus()
+		w.travel_bonus(true)
+		expect(w.in_bonus and is_equal_approx(buffs.time_left("haste"),left),"Bonus entry refilled or cleared potion")
+		buffs.tick(0.5)
+		w.travel_bonus(false)
+		expect(not w.in_bonus and is_equal_approx(buffs.time_left("haste"),left-0.5),"Bonus return refilled or cleared potion")
+	buffs.apply("strength")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	expect(not buffs.active("strength"),"Checkpoint revived temporary buff")
+	for item in buffs.items:
+		expect(item["taken"],"Checkpoint duplicated collected potion")
+	w.snapshot = original
+	w.restore_checkpoint()
+	for item in buffs.items:
+		expect(not item["taken"],"Retry did not restore potion after checkpoint")
+	expect(not buffs.active("strength") and not buffs.active("haste") and not buffs.active("ward"),"Retry retained timed buffs")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -728,6 +800,7 @@ func run() -> void:
 			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
+		test_potions(w)
 		test_scenery(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)

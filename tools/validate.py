@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.24.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.25.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -679,3 +679,24 @@ assert 'assets/fantasy/' in (ROOT/'.gitignore').read_text(encoding='utf-8')
 if (ROOT/'assets'/'fantasy'/'knight.png').exists():
     assert png_size(ROOT/'assets'/'fantasy'/'knight.png')==(1000,770)
 print("PASS: optional knight/forest art migration, original geometry, shield, three-step combo, dodge, mob skins and asset-safe test fixture.")
+
+# Authored consumables, safe standing points, bounded effects, checkpoint semantics.
+potion_levels=[(i,d) for i,d in enumerate(levels,1) if d.get("potions")]
+assert [i for i,d in potion_levels]==[1,2,3,4,5]
+assert sum(len(d["potions"]) for i,d in potion_levels)==12
+assert {a[2] for i,d in potion_levels for a in d["potions"]}=={"strength","ward","haste","heal"}
+for i,d in potion_levels:
+    for x,y,kind in d["potions"]:
+        assert any(g[1]==y and g[0]+.4<=x<=g[0]+g[2]-.4 for g in d["ground"])
+        obstacles=d["ground"]+d.get("hazards",[])+d.get("pulse",[])+d.get("lava",[])+([d["gate"]] if d.get("gate") else [])+[q["door"] for q in d.get("puzzles",[]) if "door" in q]
+        assert not any(rect_overlap([x-.4,y-1.5,.8,1.5],g) for g in obstacles)
+        assert all(math.hypot(a[0]-x,a[1]-y)>=1.4 for a in [d["spawn"]]+d.get("checkpoints",[])+d.get("crates",[]))
+potion_src=(ROOT/'scripts'/'potions.gd').read_text(encoding='utf-8')
+assert 'remaining[kind] = float(DURATIONS[kind])' in potion_src
+assert 'item["taken"] = true' in potion_src and 'clear_effects()' in potion_src
+assert 'potions.tick(delta)' in world_src and 'potions.collect_nearby()' in world_src
+assert 'potions.restore(snapshot.get("potions",[]))' in world_src
+assert 'if blockable and world.potions.absorb_hit()' in hero
+assert 'damage(p.attack_damage())' in enemy_src and 'hp = maxi(0,hp-p.attack_damage())' in boss_src
+assert 'test_potions(w)' in smoke
+print("PASS: twelve authored consumables, four types, safe terrain, nonstacking effects, combat-only ward and checkpoint/bonus regression.")

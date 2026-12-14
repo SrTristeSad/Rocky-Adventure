@@ -71,6 +71,12 @@ func apply_module(id: String) -> void:
 func recovery_rate() -> float:
 	return 2.0 if overclock_time > 0.0 else 1.0
 
+func attack_damage() -> int:
+	return world.potions.attack_damage()
+
+func ground_speed() -> float:
+	return SPEED*world.potions.speed_multiplier()
+
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 9 # Terrain + movable counterweights.
@@ -240,7 +246,7 @@ func _physics_process(delta: float) -> void:
 		var accel: float = 1000.0
 		if world.data["theme"] == "snow":
 			accel = 210.0 if absf(move) > 0.01 else 80.0
-		var target: float = move * SPEED + world.wind_at(position)
+		var target: float = move * ground_speed() + world.wind_at(position)
 		if attack_timer > 0.0 and is_on_floor():
 			target *= 0.42
 		if guarding:
@@ -425,6 +431,9 @@ func hurt(push: float, blockable: bool = false) -> void:
 			world.cue("impact",position-Vector2(0,12),0.5,Color("b7def0"))
 			world.add_fx("spark",position+Vector2(facing*10,-12))
 			return
+	if blockable and world.potions.absorb_hit():
+		invulnerable = 0.35
+		return
 	if shield_time > 0.0:
 		shield_time = 0.0
 		invulnerable = 0.55

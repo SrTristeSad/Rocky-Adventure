@@ -20,6 +20,7 @@ const Breaches = preload("res://scripts/breaches.gd")
 const CollapseChain = preload("res://scripts/collapse_chain.gd")
 const Feedback = preload("res://scripts/feedback.gd")
 const SecretRules = preload("res://scripts/secret_rules.gd")
+const Potions = preload("res://scripts/potions.gd")
 var puzzles = Puzzles.new()
 var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
@@ -29,6 +30,7 @@ var breaches = Breaches.new()
 var collapse_chain = CollapseChain.new()
 var feedback = Feedback.new()
 var secrets = SecretRules.new()
+var potions = Potions.new()
 var sound_enabled: bool = true
 var shake_enabled: bool = true
 var scenery = Scenery.new()
@@ -179,6 +181,7 @@ func _ready() -> void:
 	breaches.setup(self)
 	collapse_chain.setup(self)
 	secrets.setup(self)
+	potions.setup(self)
 	capture_checkpoint()
 
 func bonus_point(a: Array) -> Vector2:
@@ -306,7 +309,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
@@ -509,6 +512,7 @@ func restore_checkpoint() -> void:
 	suspension.restore(snapshot.get("suspension",[]))
 	breaches.restore(snapshot.get("breaches",[]))
 	secrets.restore(snapshot.get("secrets",{}))
+	potions.restore(snapshot.get("potions",[]))
 	if data.has("gate"):
 		if is_instance_valid(gate_body) and not gate_body.is_queued_for_deletion():
 			remove_child(gate_body)
@@ -535,6 +539,7 @@ func _physics_process(delta: float) -> void:
 	status_time = maxf(0.0,status_time-delta)
 	if hero.dying:
 		return
+	potions.tick(delta)
 	update_bonus()
 	puzzles.step(delta)
 	machines.step(delta)
@@ -598,6 +603,7 @@ func _physics_process(delta: float) -> void:
 			cue("pickup" if item["kind"]=="coin" else "confirm",item["p"])
 			if item["kind"] != "coin":
 				burst(item["p"],Color("81f0b7"))
+	potions.collect_nearby()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
 		var c: Vector2 = point(checks[i])
@@ -858,6 +864,7 @@ func _draw() -> void:
 			path = "rocky/Objects/"+kind+".png"
 			count = 5
 		draw_frame(path,p,Vector2(16,16),int(clock*8.0)%count)
+	potions.draw_items(camera_pos)
 	for crate in crates:
 		if not crate["broken"]:
 			var at: Vector2 = crate["p"]

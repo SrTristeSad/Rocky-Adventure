@@ -331,7 +331,7 @@ func _physics_process(delta: float) -> void:
 			world.cue("impact",position-Vector2(0,9),0.4,Color("a6b9c7"))
 			world.add_fx("spark",position-Vector2(0,9))
 		else:
-			damage(1)
+			damage(p.attack_damage())
 		if dead:
 			return
 	# Jumping is for traversal. Contact from above does not damage enemies.

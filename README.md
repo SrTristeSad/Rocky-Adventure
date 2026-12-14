@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.24
+# Rocky Adventure — protótipo 0.25
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, Hero Knight e High Forest são a nova direção artística, quando o pacote local de arte está instalado. O protótipo antigo continua como fallback em uma cópia limpa do GitHub.
 
@@ -248,3 +248,10 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - High Forest: novo terreno de grama e pedra, plataformas de madeira, céu, árvores, arbustos, rochas e decoração nos cinco mapas da floresta. Javali substitui a cobra, caracol tem janela de defesa e recuperação, abelha substitui aves/morcegos. Canhões, chefe, objetos e efeitos ainda precisam de nova arte; outras regiões aguardam migração. Nenhum JSON de fase, save ou requisito foi alterado.
 - Instalação local: extraia o pacote de arte v0.24 entregue ao usuário na raiz do projeto (ao lado de project.godot). Deve criar assets/fantasy/ com knight.png, forest_tiles.png, forest_sky.png, forest_props.png e forest_mobs.png. Abra o editor para importar. Se faltarem os arquivos, o jogo usa a arte anterior. Os arquivos originais de Sven Thole e Anokolisa não foram publicados no GitHub. A pasta é ignorada pelo Git devido às licenças de redistribuição; use apenas os pacotes legitimamente obtidos. Créditos: Hero Knight — Sven Thole; Legacy Fantasy High Forest — Anokolisa.
 - CI testa a migração usando texturas sintéticas quando os recursos licenciados não estão presentes; isso verifica as regras e a seleção de sprites, não a qualidade visual dos arquivos locais. A validação da v0.23 passou (49364966796).
+
+## Mudanças 0.25 — poções e bônus ambientais
+
+- Doze poções posicionadas manualmente nas cinco fases da floresta. Força: dano 2 durante 12 s; Proteção: absorve um golpe de combate em até 14 s; Agilidade: velocidade horizontal terrestre +25% durante 8 s; Cura: +1 vida, sem consumir se a vida estiver cheia. As quatro possuem frascos originais em pixel art desenhados por código e símbolos distintos. Efeitos funcionam no cavaleiro e no fallback do robô.
+- Coleta por contato, barras de tempo no HUD, sinais sonoros e partículas. Recoletar a mesma categoria atualiza sua duração, sem acumular multiplicadores. A proteção não absorve espinhos, afogamento, serra, eletricidade ou lava; defesa manual/esquiva têm prioridade, e o módulo de escudo mantém sua regra independente. Força aumenta o dano em guardiões somente nas janelas de vulnerabilidade existentes. Não muda alcance, altura do salto nem requisitos de enigmas. Agilidade não afeta natação, gancho ou velocidade da esquiva.
+- Os temporizadores só avançam durante o jogo ativo. Entrar/sair de sala bônus conserva o tempo restante. Checkpoint preserva poções já coletadas, mas uma morte apaga os bônus; poções posteriores ao checkpoint reaparecem para a nova tentativa. Nenhum bônus é salvo na campanha ou rende moedas permanentes. Campo JSON `potions` contém [x,y,tipo], com y no chão/plataforma.
+- CI da v0.24 aprovado (49367072753). Smoke test verifica coleta, cura, duração, dano, velocidade, proteção de um único golpe, perigos ambientais, restauração e portais. Os sprites licenciados da v0.24 permanecem locais e compatíveis. Nova validação da v0.25 pendente; o balanceamento em partida real precisa de avaliação.

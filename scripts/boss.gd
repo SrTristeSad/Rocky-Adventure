@@ -206,7 +206,7 @@ func finish_guardian() -> void:
 	world.update_gate()
 
 func receive_damage(p) -> void:
-	hp -= 1
+	hp = maxi(0,hp-p.attack_damage())
 	last_swing = p.swing_id
 	p.invulnerable = maxf(p.invulnerable,0.55)
 	hit_flash = 0.5

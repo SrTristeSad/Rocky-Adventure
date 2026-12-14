@@ -1,6 +1,7 @@
 extends Control
 
 const Art = preload("res://scripts/art.gd")
+const Potions = preload("res://scripts/potions.gd")
 const DESIGN := Vector2(480,270)
 var game
 var age: float = 0.0
@@ -91,6 +92,20 @@ func _draw() -> void:
 		var module_y: float = 51.0 if p.knight else 30.0
 		draw_rect(Rect2(474-mw-8,module_y,mw+8,15),Color(0.07,0.13,0.18,0.86))
 		text_at(module_text,Vector2(470-mw,module_y+11),10,module_tint)
+	# Compact buff badges occupy the left edge, separate from module/guardian UI.
+	if game.state=="play":
+		var effect_y: float = 104.0 if age<2.8 else 56.0
+		for kind in Potions.TIMED:
+			var left: float = w.potions.time_left(kind)
+			if left<=0.0:
+				continue
+			var tint: Color = Potions.COLORS[kind]
+			draw_rect(Rect2(6,effect_y,94,20),Color(0.06,0.11,0.15,0.90))
+			Potions.draw_icon(self,Vector2(7,effect_y+1),kind)
+			text_at("%s %ds" % [Potions.LABELS[kind],ceili(left)],Vector2(24,effect_y+12),10,tint)
+			draw_rect(Rect2(24,effect_y+15,70,3),Color("394852"))
+			draw_rect(Rect2(24,effect_y+15,70*clampf(left/float(Potions.DURATIONS[kind]),0.0,1.0),3),tint)
+			effect_y += 23.0
 	# Show the approximate horizontal journey, not a percentage of objectives.
 	var journey_x: float = w.point(w.bonus["entry"]).x if w.in_bonus else p.position.x
 	var progress: float = clampf(journey_x/(float(w.data["width"])*16.0),0.0,1.0)
