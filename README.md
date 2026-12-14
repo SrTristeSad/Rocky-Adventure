@@ -1,4 +1,4 @@
-# Rocky Adventure — protótipo 0.10
+# Rocky Adventure — protótipo 0.11
 
 Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Protagonista: Ball and Chain Bot, com os sprites originais fornecidos.
 
@@ -149,3 +149,12 @@ O personagem usa as sete animações originais do Ball and Chain Bot. Pulo e nat
 - HUD mostra o aviso e a distância da perseguição. A arte usa os sprites originais de tornado, pingentes de gelo, bola de fogo e exclamação.
 - Dados editáveis: `chase` usa `start` e `end` em tiles, `speed` em pixels/segundo, `kind` (`sand` ou `alarm`) e `warning`. `falling_traps` usa `[x,y,altura_da_queda,tipo]` em tiles, com `ice` ou `fire`. `scripts/stage_events.gd` centraliza as máquinas de estado. Os eventos são suspensos em salas secretas; não alteram as moedas, a campanha ou os dados de salvamento.
 - Quatro mapas receberam eventos; os 26 demais continuam inalterados. Validação estática de geometria, velocidades e integração; smoke test adicional para os estados e reset. O teste de motor e o balanceamento em jogo ainda estão pendentes.
+
+
+## Mudanças 0.11 — direção artística das regiões
+
+- Seis paisagens de fundo inéditas, com paletas próprias e duas camadas de paralaxe independentes. As texturas são desenhadas em resolução nativa, sem o antigo redimensionamento fracionário.
+- Trinta ilustrações de arquitetura pixel art: cabanas e torres de madeira, templos e obeliscos, estações de montanha e bastiões, ruínas e naufrágios, estruturas industriais e fortalezas vulcânicas. Cada fase recebe uma composição de três marcos decorativos, com um marco característico próprio.
+- A arquitetura é apenas cenário, em paleta de baixo contraste, atrás do terreno, dos itens e dos personagens. Não altera colisões, rotas, obstáculos, chefes, controles ou objetivos. Os marcos subaquáticos têm tonalidade diferente; a água recebe faixas de profundidade e pequenos reflexos animados. As salas secretas conservam seus fundos próprios.
+- Os 30 JSONs de jogabilidade, o salvamento e a arte original do protagonista não foram alterados. Os novos recursos estão em `assets/scenery/`, com posições editáveis em `stages.json`. O script `tools/build_scenery.py` (Pillow) permite regenerar a arte e as composições; não é necessário para jogar.
+- Validação estática de dimensões, composição, cobertura e integração. O teste visual no motor ainda é necessário.

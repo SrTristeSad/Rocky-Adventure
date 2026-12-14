@@ -8,6 +8,8 @@ const Enemy = preload("res://scripts/enemy.gd")
 const Boss = preload("res://scripts/boss.gd")
 const Platform = preload("res://scripts/terrain.gd")
 const StageEvents = preload("res://scripts/stage_events.gd")
+const Scenery = preload("res://scripts/scenery.gd")
+var scenery = Scenery.new()
 var stage_events = StageEvents.new()
 const T: float = 16.0
 var data: Dictionary
@@ -108,6 +110,7 @@ func _ready() -> void:
 		anchors.append(point(a))
 	setup_bonus()
 	stage_events.setup(self)
+	scenery.setup(data)
 	checkpoint = point(data["spawn"])
 	hero = Hero.new()
 	hero.world = self
@@ -568,12 +571,6 @@ func draw_frame(path: String, pos: Vector2, cell: Vector2, index: int = 0, tint:
 	var src := Rect2(Vector2(index*cell.x,0),cell)
 	draw_texture_rect_region(texture,Rect2(pos,cell),src,tint)
 
-func background_layer(path: String, factor: float, y: float, size: Vector2, camera_x: float, tint: Color = Color.WHITE) -> void:
-	var texture: Texture2D = Art.tex(path)
-	var start: float = floorf((camera_x*factor-300.0)/size.x)*size.x + camera_x*(1.0-factor)
-	for i in range(5):
-		draw_texture_rect(texture,Rect2(start+size.x*i,y,size.x,size.y),false,tint)
-
 func draw_anchor(index: int) -> void:
 	var at: Vector2 = anchors[index]
 	var selected: bool = is_instance_valid(hero) and hero.hook_candidate == index
@@ -662,16 +659,8 @@ func _draw() -> void:
 		"dirt": sky = Color("3b3a4d")
 		"lava": sky = Color("44283e")
 	draw_rect(Rect2(-64,-64,width+128,height+128),sky)
-	if theme == "desert":
-		background_layer("rocky/Backgrounds/desert_a.png",0.08,camera_pos.y-135,Vector2(384,192),camera_pos.x)
-		background_layer("rocky/Backgrounds/mountains_b.png",0.28,camera_pos.y-65,Vector2(384,192),camera_pos.x,Color("a87967"))
-	elif theme == "dirt" or theme == "lava":
-		background_layer("rocky/Backgrounds/mountains_b.png",0.18,camera_pos.y-135,Vector2(384,192),camera_pos.x,Color("b4899f") if theme == "lava" else Color("b1b8ca"))
-	else:
-		background_layer("rocky/Backgrounds/clouds.png",0.10,camera_pos.y-150,Vector2(384,192),camera_pos.x,Color(1,1,1,0.65))
-		background_layer("rocky/Backgrounds/mountains_a.png",0.22,camera_pos.y-65,Vector2(384,192),camera_pos.x,Color("9eb1c1"))
-		if theme != "snow":
-			background_layer("rocky/Backgrounds/trees.png",0.42,camera_pos.y-42,Vector2(384,192),camera_pos.x,Color("9cb6ac"))
+	if not in_bonus:
+		scenery.draw_background(self,camera_pos)
 	if not bonus.is_empty() and in_bonus:
 		var backdrop := Rect2(bonus_origin,Vector2(BONUS_WIDTH,height))
 		draw_rect(backdrop,Art.ground_color(theme).darkened(0.64))
@@ -680,8 +669,11 @@ func _draw() -> void:
 				var brick: Vector2 = bonus_origin+Vector2(col*32+(row%2)*16,row*32)
 				draw_rect(Rect2(brick,Vector2(30,30)),Color(0.04,0.08,0.12,0.13),false,1.0)
 	for r in water_rects:
-		draw_rect(r,Color("247eaf"))
-		draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
+		if in_bonus:
+			draw_rect(r,Color("247eaf"))
+			draw_rect(Rect2(r.position+Vector2(0,9),r.size-Vector2(0,9)),Color("246797"))
+		else:
+			scenery.draw_water(self,r,camera_pos,clock)
 		for i in range(int(r.size.x/32.0)):
 			draw_frame("rocky/Deco/water_a_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*6.0)%8)
 		for i in range(int(r.size.x/24.0)):
@@ -696,6 +688,8 @@ func _draw() -> void:
 		draw_rect(r,Color("e56a44"))
 		for i in range(int(r.size.x/48.0)+1):
 			draw_frame("rocky/Deco/lava.png",r.position+Vector2(i*48,-8),Vector2(48,48),int(clock*7)%8)
+	if not in_bonus:
+		scenery.draw_landmarks(self,camera_pos,water_rects)
 	for a in data.get("decor",[]):
 		var tex: Texture2D = Art.tex("rocky/Deco/"+str(a[2])+".png")
 		var s: Vector2 = tex.get_size()

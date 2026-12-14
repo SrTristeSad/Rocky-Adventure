@@ -234,7 +234,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.10.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.11.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -385,3 +385,29 @@ assert 'var hit: Rect2' in events and 'trap["state"] = "spent"' in events
 assert 'func test_stage_events(' in smoke and 'test_stage_events(w)' in smoke
 assert 'stage_events.hint()' in hud_src
 print('PASS: two chase sections, seven warned falling traps, clear columns, initial escape margin, speed/time reference and checkpoint integration; motor test pending.')
+
+# Decorative scenery: no changes to the simulation or campaign manifests.
+scenery = ROOT/'assets/scenery'
+assert png_size(scenery/'far.png') == (512,270*6)
+assert png_size(scenery/'near.png') == (512,128*6)
+assert png_size(scenery/'landmarks.png') == (128*5,112*6)
+compositions = json.loads((scenery/'stages.json').read_text(encoding='utf-8'))
+assert set(compositions) == {f'{i:02d}' for i in range(1,31)}
+for i,d in enumerate(levels,1):
+    markers = compositions[f'{i:02d}']
+    assert len(markers)==3 and len({p[2] for p in markers})==3
+    assert (d['stage']-1) in {p[2] for p in markers}
+    for x,y,variant in markers:
+        assert 4<=x<=d['width']-4 and 7<=y<d['height'] and 0<=variant<5
+        assert support([x,y],d['ground'])
+        assert all(abs(x-p[0])>=10 for p in markers if p[0]!=x)
+    assert len({p[0] for p in markers})==3
+scenery_src = (ROOT/'scripts/scenery.gd').read_text(encoding='utf-8')
+assert 'scenery.setup(data)' in world_src and 'scenery.draw_background(self,camera_pos)' in world_src
+assert 'scenery.draw_landmarks(self,camera_pos,water_rects)' in world_src
+assert world_src.index('scenery.draw_landmarks') < world_src.index('var tiles: Texture2D',world_src.index('func _draw()'))
+assert 'draw_texture_rect_region' in scenery_src and 'CollisionShape' not in scenery_src
+assert 'test_scenery(w)' in smoke
+assert 'scenery.draw_water(self,r,camera_pos,clock)' in world_src
+assert 'pool.intersection(view)' in scenery_src
+print('PASS: six pairs of parallax layers, 30 architecture cells, 90 supported decorative landmarks, native dimensions, complete stage coverage and non-collision integration; motor test pending.')

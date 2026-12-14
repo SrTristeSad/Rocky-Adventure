@@ -36,3 +36,4 @@ PASS: six distinct guardian profiles and arena bounds, solid floors/underwater p
 PASS: twelve optional bonus rooms, two per region, supported entrances and chests, approximate round-trip routes, oxygen pockets, original chest/brick atlases and reward/checkpoint safeguards.
 PASS: workshop catalog and integration, legacy balance migration structure, best-run accounting reference, purchase/rollback guards, module persistence and smoke-test structure (runtime pending).
 PASS: two chase sections, seven warned falling traps, clear columns, initial escape margin, speed/time reference and checkpoint integration; motor test pending.
+PASS: six pairs of parallax layers, 30 architecture cells, 90 supported decorative landmarks, native dimensions, complete stage coverage and non-collision integration; motor test pending.

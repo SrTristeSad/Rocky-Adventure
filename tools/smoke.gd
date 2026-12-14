@@ -193,6 +193,11 @@ func test_stage_events(w) -> void:
 		w.restore_checkpoint()
 		expect(event.traps[0]["state"]=="idle" and w.hero.hp==3,"Checkpoint did not reset trap")
 
+func test_scenery(w) -> void:
+	expect(w.scenery.region_index == int(w.data["region"])-1,"Scenery region mismatch")
+	expect(w.scenery.placements.size()==3,"Scenery composition missing")
+	expect(w.scenery.far_atlas != null and w.scenery.near_atlas != null and w.scenery.landmarks != null,"Scenery textures missing")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -232,6 +237,7 @@ func run() -> void:
 			expect(bot.hook_index==-1 and bot.hook_cooldown>0.0,"Grapple cancellation failed")
 			bot.reset_at(w.checkpoint)
 			expect(bot.air_hooks==0 and bot.hook_index==-1 and bot.hook_cooldown==0.0,"Checkpoint did not reset grapple")
+		test_scenery(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
 			test_bonus(w,i+1)
