@@ -1037,6 +1037,27 @@ func test_reef_art(w) -> void:
 		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Reef guardian mapping")
 		expect(boss.body_radius==24.0 and boss.body_height==30.0 and boss.max_hp==5,"Reef guardian rules")
 
+func test_mine_art(w) -> void:
+	var art = preload("res://scripts/mine_art.gd")
+	var source = preload("res://scripts/art.gd")
+	expect(w.mine_art==(str(w.data["theme"])=="dirt"),"Mine art region")
+	if not w.mine_art:
+		return
+	for asset in [[art.TILES,Vector2(80,128)],[art.RUINS,Vector2(640,112)],[art.DECOR,Vector2(144,64)],[art.BACKGROUND,Vector2(512,398)],[art.MOBS,Vector2(128,128)],["medieval/mine_slimes.svg",Vector2(64,64)],[art.SENTINEL,Vector2(192,192)]]:
+		var tex: Texture2D = source.tex(asset[0])
+		expect(is_instance_valid(tex) and tex.get_size()==asset[1],"Mine atlas size")
+	for platform in w.platforms:
+		expect(platform.mine and platform.mine_masonry==art.masonry(w.data),"Mine platform art")
+		expect(platform.collider.shape.size==platform.bounds,"Mine platform geometry")
+	for enemy in w.enemy_nodes:
+		var frame: AtlasTexture = enemy.sprite.sprite_frames.get_frame_texture("move",0)
+		expect(frame.atlas==source.tex("medieval/mine_slimes.svg" if enemy.kind.begins_with("slime") else art.MOBS) and enemy.faces_right,"Mine creature mapping")
+	if is_instance_valid(w.boss_node):
+		var boss = w.boss_node
+		var frame: AtlasTexture = boss.sprite.sprite_frames.get_frame_texture("attack",0)
+		expect(frame.atlas==source.tex(art.SENTINEL) and boss.sprite.sprite_frames.get_frame_count("attack")==4,"Mine guardian mapping")
+		expect(boss.body_radius==15.0 and boss.body_height==29.0 and boss.max_hp==5,"Mine guardian rules")
+
 func run() -> void:
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -1084,6 +1105,7 @@ func run() -> void:
 		test_desert_art(w)
 		test_ice_art(w)
 		test_reef_art(w)
+		test_mine_art(w)
 		test_potions(w)
 		test_forest_combat(w)
 		test_scenery(w)

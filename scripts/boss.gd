@@ -1,6 +1,7 @@
 extends Node2D
 
 const Art = preload("res://scripts/art.gd")
+const Mine = preload("res://scripts/mine_art.gd")
 const Reef = preload("res://scripts/reef_art.gd")
 const Ice = preload("res://scripts/ice_art.gd")
 const Desert = preload("res://scripts/desert_art.gd")
@@ -118,6 +119,11 @@ func _ready() -> void:
 		frames = Reef.guardian_frames()
 		cell = Vector2i(64,32)
 		scale_factor = 1.15
+		faces_right = true
+	elif kind=="mine_cannon":
+		frames = Mine.guardian_frames()
+		cell = Vector2i(48,48)
+		scale_factor = 1.25
 		faces_right = true
 	sprite = AnimatedSprite2D.new()
 	sprite.sprite_frames = frames
