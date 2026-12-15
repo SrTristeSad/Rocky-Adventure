@@ -1,0 +1,18 @@
+name: Rocky CI runner control
+
+on:
+  push:
+    branches: [validation/baseline-v051]
+    paths: ['.github/workflows/runner-control.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Confirm shell execution
+        shell: bash
+        run: printf 'ROCKY_RUNNER_CONTROL_OK\n'
