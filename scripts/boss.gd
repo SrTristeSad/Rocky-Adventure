@@ -47,6 +47,39 @@ var body_height: float
 var faces_right: bool
 var phase_color: Color = Color.WHITE
 
+# Normal warning, enraged warning, vulnerable recovery. The underwater fight
+# has a longer window to compensate for swimming and oxygen management.
+const TIMINGS: Dictionary = {
+	"forest_bear": [1.10,0.90,2.80],
+	"desert_cactus": [1.05,0.85,2.60],
+	"ice_bear": [1.00,0.80,2.45],
+	"reef_shark": [1.10,0.90,2.55],
+	"mine_cannon": [0.95,0.76,2.35],
+	"flame": [0.88,0.70,2.10]
+}
+
+func enraged() -> bool:
+	return hp*2<=max_hp
+
+func warning_time() -> float:
+	return float(TIMINGS[kind][1 if enraged() else 0])
+
+func recovery_time() -> float:
+	return float(TIMINGS[kind][2])
+
+func phase_fraction() -> float:
+	if duration<=0.0:
+		return 0.0
+	return clampf(timer/duration,0.0,1.0)
+
+func vulnerable() -> bool:
+	return phase=="recover" and hit_flash<=0.0
+
+func body_dangerous() -> bool:
+	# A cooling guardian cannot punish the player for approaching its weak spot.
+	# Already-fired projectiles are still handled by the world.
+	return phase in ["approach","charge","attack"]
+
 func setup(info: Array, owner_world) -> void:
 	world = owner_world
 	position = Vector2(float(info[0]),float(info[1]))*16.0
@@ -156,8 +189,7 @@ func begin_charge(p) -> void:
 	attack_style = kind
 	if kind == "flame":
 		attack_style = "fire_wave" if round_index%2 == 0 else "fire_volley"
-	var warning: float = 0.88 if hp*2 > max_hp else 0.70
-	set_phase("charge",warning,"charge")
+	set_phase("charge",warning_time(),"charge")
 
 func begin_attack() -> void:
 	attack_origin = position
@@ -216,8 +248,8 @@ func attack_step(delta: float) -> void:
 			world.add_fx("land",position)
 			world.burst(position-Vector2(0,6),Color("a7e4fc"))
 		round_index += 1
-		# More than one full windup fits inside each opening.
-		set_phase("recover",2.25 if kind != "flame" else 2.10,"idle")
+		# Each region has a distinct window, still closed by a successful hit.
+		set_phase("recover",recovery_time(),"idle")
 
 func approach(p, delta: float) -> void:
 	direction = 1.0 if p.position.x >= position.x else -1.0
@@ -299,22 +331,39 @@ func _physics_process(delta: float) -> void:
 	var dy: float = p.position.y-position.y
 	var contact: bool = absf(dx) < body_radius+6.0 and dy > -body_height-8.0 and dy < 9.0
 	var chain: bool = p.swing_id != last_swing and p.can_hit(position)
-	if phase == "recover" and hit_flash <= 0.0 and chain:
+	if vulnerable() and chain:
 		receive_damage(p)
 	else:
 		if chain and p.swing_id!=last_block_visual:
 			last_block_visual = p.swing_id
 			world.feedback.combat("block",position-Vector2(0,body_height*0.5),p.facing)
-		if contact:
+		if contact and body_dangerous():
 			p.hurt((1.0 if dx >= 0.0 else -1.0)*145.0,true)
 	queue_redraw()
 
 func cue() -> String:
 	match phase:
-		"charge": return "PREPARE-SE"
+		"charge":
+			match attack_style:
+				"forest_bear","reef_shark": return "INVESTIDA"
+				"ice_bear": return "SALTO MARCADO"
+				"desert_cactus": return "TRÊS DISPAROS"
+				"mine_cannon","fire_volley": return "RAJADA"
+				"fire_wave": return "ONDA DE FOGO"
+			return "PREPARE-SE"
 		"attack": return "DESVIE"
 		"recover": return "ATAQUE AGORA"
 	return "OBSERVE"
+
+func phase_caption() -> String:
+	if phase in ["charge","attack","recover"]:
+		return "%s · %.1fs" % [cue(),maxf(0.0,timer)]
+	return cue()
+
+func warning_ray(height: float, end_x: float, tint: Color) -> void:
+	draw_line(Vector2(0,height),Vector2(end_x,height),tint,2.0)
+	var side: float = signf(end_x)
+	draw_polyline(PackedVector2Array([Vector2(end_x-side*6.0,height-4),Vector2(end_x,height),Vector2(end_x-side*6.0,height+4)]),tint,1.5)
 
 func _draw() -> void:
 	if not active or phase == "dead":
@@ -327,11 +376,28 @@ func _draw() -> void:
 			draw_line(target-Vector2(22,0),target+Vector2(22,0),warning,3.0)
 			draw_line(target-Vector2(0,16),target,warning,2.0)
 		elif attack_style == "fire_wave":
-			draw_line(Vector2(arena_left-position.x,-5),Vector2(arena_right-position.x,-5),warning,2.0)
+			warning_ray(-8.0,arena_left-position.x,warning)
+			warning_ray(-8.0,arena_right-position.x,warning)
+			if enraged():
+				for side in [-1.0,1.0]:
+					var end: float = (arena_right if side>0.0 else arena_left)-position.x
+					var length: float = minf(absf(end),80.0)
+					draw_line(Vector2(0,-15),Vector2(side*length,-15-length*75.0/125.0),warning,1.5)
+		elif attack_style in ["mine_cannon","fire_volley"]:
+			# Both actual firing heights, not a generic center line.
+			var end_x: float = (arena_right if direction>0.0 else arena_left)-position.x
+			warning_ray(-9.0 if attack_style=="mine_cannon" else -12.0,end_x,warning)
+			warning_ray(-38.0 if attack_style=="mine_cannon" else -44.0,end_x,warning)
+		elif attack_style=="desert_cactus":
+			var end_x: float = (arena_right if direction>0.0 else arena_left)-position.x
+			warning_ray(-15.0,end_x,warning)
+			var length: float = minf(absf(end_x),88.0)
+			for slope in [-58.0,58.0]:
+				draw_line(Vector2(0,-15),Vector2(direction*length,-15+length*float(slope)/145.0),warning,1.5)
 		else:
 			var end_x: float = (right if direction > 0.0 else left)-position.x
-			draw_line(Vector2(0,-14),Vector2(end_x,-14),warning,2.0)
-			draw_circle(Vector2(0,-body_height-9),4.0,Color("ffd18c"))
+			warning_ray(-14.0,end_x,warning)
+		draw_circle(Vector2(0,-body_height-9),4.0,Color("ffd18c"))
 	elif phase == "recover":
 		draw_arc(Vector2(0,-body_height*0.5),body_radius+7.0,0.0,TAU,24,Color(0.49,0.90,0.73,0.85),1.5)
 		for i in range(3):

@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.49.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.50.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1121,3 +1121,20 @@ assert "draw_air_pocket(r,7)" in world_src and "draw_air_pocket(r,6)" in world_s
 assert "test_oxygen_balance(w)" in smoke
 from audit_oxygen import main as audit_oxygen_main
 audit_oxygen_main()
+
+# Regional guardian pacing: preserve HP, hit damage, attack speeds and patterns.
+timings=ast.literal_eval(boss_src.split("const TIMINGS: Dictionary = ",1)[1].split("\n\nfunc enraged",1)[0])
+assert set(timings)==set(boss_profiles)
+for kind,(normal,rage,recovery) in timings.items():
+    assert .70<=rage<normal<=1.10
+    assert 2.10<=recovery<=2.80
+    assert recovery>1.42 # a full legacy attack plus recovery fits
+assert timings["forest_bear"]==[1.10,.90,2.80]
+assert timings["flame"]==[.88,.70,2.10]
+assert 'set_phase("charge",warning_time(),"charge")' in boss_src
+assert 'set_phase("recover",recovery_time(),"idle")' in boss_src
+assert 'if vulnerable() and chain:' in boss_src and 'if contact and body_dangerous():' in boss_src
+assert 'return phase in ["approach","charge","attack"]' in boss_src
+assert "guardian.phase_caption()" in hud_src and "guardian.phase_fraction()" in hud_src
+assert "test_guardian_balance(w,i+1)" in smoke and "Guardian projectile count" in smoke
+print("PASS: six regional timing profiles, recover contact safety, precise telegraphs, phase countdown and expanded boss regression.")

@@ -225,19 +225,27 @@ func _draw() -> void:
 	# Dedicated guardian HUD leaves the existing key/switch/oxygen indicators intact.
 	if game.state == "play" and is_instance_valid(w.boss_node) and w.boss_node.active and not w.boss_beaten:
 		var guardian = w.boss_node
-		var tone: Color = Color("7de6bc") if guardian.phase == "recover" else Color("ffd18c")
+		var tone: Color = Color("7de6bc") if guardian.phase == "recover" else (Color("fa9872") if guardian.phase=="attack" else Color("ffd18c"))
 		var gx: float = 104.0 if touch else 78.0
-		var gy: float = 111.0 if touch else 222.0
+		# Leave the bottom warning/hint area free, especially underwater.
+		var gy: float = 111.0 if touch else 187.0
 		var gw: float = 272.0 if touch else 324.0
-		draw_rect(Rect2(gx,gy,gw,25),Color(0.07,0.13,0.18,0.94))
-		draw_rect(Rect2(gx,gy,gw,25),Color("687f88"),false,1.0)
-		text_at(guardian.display_name,Vector2(gx+7,gy+10),10,Color("f6e3b0"))
-		var cue: String = guardian.cue()
-		var cw: float = ThemeDB.fallback_font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
-		text_at(cue,Vector2(gx+gw-7-cw,gy+10),10,tone)
+		draw_rect(Rect2(gx,gy,gw,29),Color(0.07,0.13,0.18,0.94))
+		draw_rect(Rect2(gx,gy,gw,29),Color("687f88"),false,1.0)
+		var cue: String = guardian.phase_caption()
+		var font_size: int = 10
+		var cw: float = ThemeDB.fallback_font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+		var nw: float = ThemeDB.fallback_font.get_string_size(guardian.display_name,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+		if cw+nw>gw-22.0:
+			font_size = 9
+			cw = ThemeDB.fallback_font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+		text_at(guardian.display_name,Vector2(gx+7,gy+10),font_size,Color("f6e3b0"))
+		text_at(cue,Vector2(gx+gw-7-cw,gy+10),font_size,tone)
 		var step: float = (gw-16.0)/float(guardian.max_hp)
 		for i in range(guardian.max_hp):
 			draw_rect(Rect2(gx+8+i*step,gy+14,step-2,6),Color("ec805f") if i < guardian.hp else Color("354550"))
+		draw_rect(Rect2(gx+8,gy+23,gw-16,3),Color("354550"))
+		draw_rect(Rect2(gx+8,gy+23,(gw-16)*guardian.phase_fraction(),3),tone)
 	if w.status_time > 0.0 and game.state == "play":
 		var value: String = w.status
 		var tw: float = ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x

@@ -12,6 +12,80 @@ func expect(condition: bool, message: String) -> void:
 		failures += 1
 		printerr(message)
 
+func test_guardian_balance(w, stage: int) -> void:
+	var g = w.boss_node
+	if not is_instance_valid(g):
+		return
+	var bot = w.hero
+	var origin: Vector2 = g.origin
+	var full_hp: int = g.max_hp
+	var base: Array = g.TIMINGS[g.kind]
+	g.active = true
+	for rage in [false,true]:
+		g.hp = maxi(1,floori(float(full_hp)*0.5)) if rage else full_hp
+		for variant in range(2 if g.kind=="flame" else 1):
+			g.position = origin
+			g.round_index = variant
+			w.shots.clear()
+			bot.reset_at(origin-Vector2(40,0))
+			g.begin_charge(bot)
+			expect(is_equal_approx(g.timer,float(base[1 if rage else 0])) and g.phase_fraction()==1.0,"Guardian warning duration: %d" % stage)
+			expect(g.phase_caption().contains("s") and g.cue()!="PREPARE-SE","Guardian attack-specific cue")
+			var locked_aim: float = g.aim_x
+			var locked_direction: float = g.direction
+			bot.position = origin+Vector2(40,0)
+			g._physics_process(0.01)
+			expect(g.aim_x==locked_aim and g.direction==locked_direction,"Guardian retargeted after warning")
+			g.begin_attack()
+			for tick in range(90):
+				if g.phase!="attack":
+					break
+				g.timer -= 1.0/60.0
+				g.attack_step(1.0/60.0)
+			expect(g.phase=="recover" and is_equal_approx(g.timer,float(base[2])),"Guardian recovery duration: %d" % stage)
+			expect(g.vulnerable() and not g.body_dangerous(),"Guardian opening is unsafe")
+			var expected: int = 0
+			match g.attack_style:
+				"desert_cactus": expected = 3
+				"ice_bear": expected = 2
+				"mine_cannon","fire_volley": expected = 4 if rage else 3
+				"fire_wave": expected = 4 if rage else 2
+			expect(w.shots.size()==expected,"Guardian projectile count: %d %s" % [stage,g.attack_style])
+			for shot in w.shots:
+				expect(bool(shot["guardian"]),"Guardian attack lost projectile ownership")
+			expect(g.position.x>=g.left and g.position.x<=g.right,"Guardian escaped patrol")
+	g.position = origin
+	g.hp = full_hp
+	g.hit_flash = 0.0
+	w.shots.clear()
+	# Use the real hit/contact path rather than directly calling receive_damage.
+	bot.reset_at(origin)
+	bot.invulnerable = 0.0
+	g.set_phase("recover",g.recovery_time(),"idle")
+	g._physics_process(0.0)
+	expect(bot.hp==3 and g.hp==full_hp,"Vulnerable body contact still damages hero")
+	g.begin_charge(bot)
+	g._physics_process(0.0)
+	expect(bot.hp==2,"Guardian contact no longer dangerous outside recovery")
+	bot.reset_at(origin-Vector2(40,0))
+	bot.begin_attack(1.0)
+	bot.present_animation(bot.ATTACK_NAMES[bot.combo_step] if bot.knight else "attack",1.0,2 if bot.knight else 0)
+	expect(bot.can_hit(origin),"Guardian melee test cannot reach target")
+	g.begin_charge(bot)
+	g._physics_process(0.0)
+	expect(g.hp==full_hp,"Guardian took damage during warning")
+	g.set_phase("recover",g.recovery_time(),"idle")
+	g._physics_process(0.0)
+	expect(g.hp==full_hp-bot.attack_damage() and g.phase=="approach","Valid melee strike did not close guardian opening")
+	var once: int = g.hp
+	g.hit_flash = 0.0
+	g.set_phase("recover",g.recovery_time(),"idle")
+	g._physics_process(0.0)
+	expect(g.hp==once,"One swing damaged guardian twice")
+	g.timer = g.duration*0.5
+	expect(is_equal_approx(g.phase_fraction(),0.5),"Guardian timer bar fraction")
+	w.restore_checkpoint()
+
 func test_guardian(w, stage: int) -> void:
 	var guardian = w.boss_node
 	expect(is_instance_valid(guardian),"Missing guardian: %d" % stage)
@@ -1875,6 +1949,7 @@ func run() -> void:
 			test_secret_rules(w)
 			test_bonus(w,i+1)
 		if i%5 == 4:
+			test_guardian_balance(w,i+1)
 			test_guardian(w,i+1)
 		else:
 			expect(not w.data.has("boss"),"Unexpected guardian outside region finale")

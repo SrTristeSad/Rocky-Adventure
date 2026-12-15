@@ -354,3 +354,7 @@ Sete checkpoints adicionais em fases com trechos de pelo menos 50 blocos (inclui
 ## Balanceamento aquático — v0.49
 
 Três novas bolsas de ar em Ruínas Submersas e duas em Gruta do Mergulho. A reserva permanece em 12 segundos, com as taxas anteriores de consumo e recuperação. As bolsas são identificadas por AR e a interface mostra uma barra de reserva, aviso de oxigênio baixo, aviso crítico, recuperação e a chave quando aplicável. Mantidos os 45 segundos de Canais do Relógio e todos os objetivos, inimigos e volumes de água. A auditoria aproximada das cinco fases pode ser reproduzida com `python tools/audit_oxygen.py`; detalhes em `docs/aquatic-audit-v049.md`. O teste geométrico não substitui uma partida completa.
+
+## Balanceamento dos guardiões — v0.50
+
+Cada um dos seis guardiões recebe tempos próprios de aviso e recuperação. Os confrontos iniciais são mais tolerantes; o Predador da Maré tem uma janela adequada à natação e o guardião final conserva os tempos anteriores. O corpo do guardião não causa dano por contato durante a recuperação, mas os projéteis continuam perigosos. Avisos específicos, linhas nas alturas de disparo e contagem regressiva indicam o momento de desviar ou atacar. HP, quantidade de projéteis, padrões de ataque, arenas e objetivos foram preservados. Consulte `docs/guardian-audit-v050.md`. Os testes ampliados exercitam os estados normais/enfurecidos e a resolução de contato e golpe, mas ainda precisam de confirmação no motor e de partidas humanas.
