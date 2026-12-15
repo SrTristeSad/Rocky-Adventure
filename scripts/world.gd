@@ -6,6 +6,7 @@ signal reset_controls
 const Art = preload("res://scripts/art.gd")
 const HazardSignals = preload("res://scripts/hazard_signals.gd")
 const Ground = preload("res://scripts/ground_art.gd")
+const RenderWindow = preload("res://scripts/render_window.gd")
 const Volcano = preload("res://scripts/volcano_art.gd")
 const Mine = preload("res://scripts/mine_art.gd")
 const Reef = preload("res://scripts/reef_art.gd")
@@ -839,6 +840,9 @@ func draw_bonus() -> void:
 		draw_bonus_door(point(bonus["entry"]),bonus_unlocked)
 		secrets.draw()
 
+func render_profile(camera: Vector2) -> Dictionary:
+	return RenderWindow.profile(self,camera)
+
 func _draw() -> void:
 	if data.is_empty():
 		return
@@ -846,6 +850,7 @@ func _draw() -> void:
 	var width: float = bonus_origin.x+BONUS_WIDTH if in_bonus else float(data["width"])*T
 	var height: float = float(data["height"])*T
 	var camera_pos: Vector2 = hero.camera.get_screen_center_position() if is_instance_valid(hero) else Vector2(240,135)
+	var view: Rect2 = RenderWindow.view(camera_pos)
 	var sky: Color = Color("93cbd0")
 	match theme:
 		"desert": sky = Color("f4c88f")
@@ -877,7 +882,7 @@ func _draw() -> void:
 				var brick: Vector2 = bonus_origin+Vector2(col*32+(row%2)*16,row*32)
 				draw_rect(Rect2(brick,Vector2(30,30)),Color(0.04,0.08,0.12,0.13),false,1.0)
 	for r in water_rects:
-		if not r.has_area():
+		if not r.has_area() or not r.intersects(view):
 			continue
 		if in_bonus:
 			draw_rect(r,Color("247eaf"))
@@ -888,17 +893,22 @@ func _draw() -> void:
 			if reef_art:
 				Reef.underwater(self,r,camera_pos)
 		if r.size.y>=32.0:
-			for i in range(int(r.size.x/32.0)):
+			var surface_span: Vector2i = RenderWindow.water_surface(r,view)
+			for i in range(surface_span.x,surface_span.y):
 				draw_frame("rocky/Deco/water_a_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*6.0)%8)
 		else:
-			draw_rect(Rect2(r.position,Vector2(r.size.x,minf(r.size.y,2.0))),Color("8cdeee"))
-		if r.size.y<6.0:
-			continue
-		for i in range(int(r.size.x/24.0)):
+			var line: Rect2 = Rect2(r.position,Vector2(r.size.x,minf(r.size.y,2.0))).intersection(view)
+			if line.has_area():
+				draw_rect(line,Color("8cdeee"))
+		var bubble_span: Vector2i = RenderWindow.water_bubbles(r,view)
+		for i in range(bubble_span.x,bubble_span.y):
 			var bx: float = r.position.x+i*24+10
 			var by: float = r.position.y+fposmod(i*37.0-clock*12.0,r.size.y)
-			draw_circle(Vector2(bx,by),2,Color(0.8,0.95,1,0.45),false,1.0)
+			if view.grow(2.0).has_point(Vector2(bx,by)):
+				draw_circle(Vector2(bx,by),2,Color(0.8,0.95,1,0.45),false,1.0)
 	for r in sand_rects:
+		if not r.grow(32.0).intersects(view):
+			continue
 		if desert_art:
 			Desert.sand(self,r,clock,camera_pos)
 			continue
@@ -906,6 +916,8 @@ func _draw() -> void:
 		for i in range(int(r.size.x/32.0)):
 			draw_frame("rocky/Enemies/quicksand_8frames.png",r.position+Vector2(i*32,0),Vector2(32,32),int(clock*7)%8)
 	for r in lava_rects:
+		if not r.grow(48.0).intersects(view):
+			continue
 		if volcano_art:
 			Volcano.magma(self,r,clock,camera_pos)
 			continue
@@ -957,31 +969,66 @@ func _draw() -> void:
 			draw_texture(tex,point(a)-Vector2(s.x/2.0,s.y))
 	var tiles: Texture2D = Fantasy.texture("forest_tiles") if fantasy_forest else (Art.tex(Desert.TILES) if desert_art else (Art.tex(Ice.TILES) if ice_art else (Art.tex(Reef.TILES) if reef_art else (Art.tex(Mine.TILES) if mine_art else (Art.tex(Volcano.TILES) if volcano_art else Art.tex("rocky/Tilesets/tileset_"+theme+".png"))))))
 	var masonry: bool = desert_masonry or (ice_art and Ice.masonry(data)) or (reef_art and Reef.masonry(data)) or (mine_art and Mine.masonry(data)) or (volcano_art and Volcano.masonry(data))
+	var ground_tint: Color = Art.ground_color(theme)
+	if fantasy_forest:
+		ground_tint = Color("302e24")
+	elif desert_art:
+		ground_tint = Desert.ground_color(masonry)
+	elif ice_art:
+		ground_tint = Ice.ground_color(masonry)
+	elif reef_art:
+		ground_tint = Reef.ground_color(masonry)
+	elif mine_art:
+		ground_tint = Mine.ground_color(masonry)
+	elif volcano_art:
+		ground_tint = Volcano.ground_color(masonry)
 	for r in ground_rects:
+		if not r.intersects(view):
+			continue
 		var cols: int = int(r.size.x/T)
 		var rows: int = int(r.size.y/T)
 		if rows > 1:
-			# Keep the visual silhouette solid where the collider is solid.
-			draw_rect(Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)),Color("302e24") if fantasy_forest else (Desert.ground_color(desert_masonry) if desert_art else (Ice.ground_color(Ice.masonry(data)) if ice_art else (Reef.ground_color(Reef.masonry(data)) if reef_art else (Mine.ground_color(Mine.masonry(data)) if mine_art else (Volcano.ground_color(Volcano.masonry(data)) if volcano_art else Art.ground_color(theme)))))))
+			var fill: Rect2 = Rect2(r.position+Vector2(0,7),r.size-Vector2(0,7)).intersection(view)
+			if fill.has_area():
+				draw_rect(fill,ground_tint)
 		# Preserve the user-supplied forest pack intact when it is installed.
 		var layered: bool = rows>1 and not fantasy_forest
 		if layered:
 			Ground.draw_body(self,r,camera_pos,theme,masonry)
-		for x in range(cols):
-			var xx: float = r.position.x + x*T
-			if xx < camera_pos.x-290 or xx > camera_pos.x+290:
-				continue
-			for y in range(1 if layered else rows):
-				var region: Rect2 = Fantasy.tile(x,y,cols,rows) if fantasy_forest else (Desert.terrain(x,y,cols,rows,desert_masonry) if desert_art else (Ice.terrain(x,y,cols,rows,Ice.masonry(data)) if ice_art else (Reef.terrain(x,y,cols,rows,Reef.masonry(data)) if reef_art else (Mine.terrain(x,y,cols,rows,Mine.masonry(data)) if mine_art else (Volcano.terrain(x,y,cols,rows,Volcano.masonry(data)) if volcano_art else Art.terrain_region(theme,x,y,cols,rows))))))
+		var xs: Vector2i = RenderWindow.columns(r,view)
+		var ys: Vector2i = RenderWindow.rows(r,view,1 if layered else rows)
+		for x in range(xs.x,xs.y):
+			var xx: float = r.position.x+x*T
+			for y in range(ys.x,ys.y):
+				var region: Rect2
+				if fantasy_forest:
+					region = Fantasy.tile(x,y,cols,rows)
+				elif desert_art:
+					region = Desert.terrain(x,y,cols,rows,masonry)
+				elif ice_art:
+					region = Ice.terrain(x,y,cols,rows,masonry)
+				elif reef_art:
+					region = Reef.terrain(x,y,cols,rows,masonry)
+				elif mine_art:
+					region = Mine.terrain(x,y,cols,rows,masonry)
+				elif volcano_art:
+					region = Volcano.terrain(x,y,cols,rows,masonry)
+				else:
+					region = Art.terrain_region(theme,x,y,cols,rows)
 				draw_texture_rect_region(tiles,Rect2(xx,r.position.y+y*T,T,T),region)
 	for r in danger_rects:
-		for i in range(int(r.size.x/16.0)):
+		if not r.intersects(view):
+			continue
+		var xs: Vector2i = RenderWindow.columns(r,view)
+		for i in range(xs.x,xs.y):
 			if medieval_props:
 				Medieval.icon(self,"spike",r.position+Vector2(i*16,0))
 			else:
 				draw_frame("rocky/Enemies/spikes.png",r.position+Vector2(i*16,0),Vector2(16,16))
 	for a in data.get("springs",[]):
 		var pad: Vector2 = point(a)
+		if not view.grow(16.0).has_point(pad):
+			continue
 		if medieval_props:
 			Medieval.icon(self,"spring",pad-Vector2(8,16))
 		else:
@@ -998,14 +1045,21 @@ func _draw() -> void:
 				draw_air_pocket(r,7)
 	for a in data.get("wind",[]):
 		var r: Rect2 = area(a)
+		if not r.grow(12.0).intersects(view):
+			continue
 		var direction: float = signf(wind_at(r.get_center()))
 		for i in range(12):
 			var p := r.position + Vector2(fposmod(i*47.0+clock*direction*42.0,r.size.x),fposmod(i*23.0,r.size.y))
 			draw_line(p,p+Vector2(10*direction,0),Color(1,0.98,0.8,0.55),1.0)
 	for i in range(anchors.size()):
-		draw_anchor(i)
+		# Never hide an attached rope, even when its socket is outside the view.
+		if view.grow(14.0).has_point(anchors[i]) or (is_instance_valid(hero) and hero.hook_index==i):
+			draw_anchor(i)
 	for a in data.get("saws",[]):
-		draw_saw(a)
+		var start: Vector2 = point(a)
+		var rail := Rect2(start,Vector2(float(a[2]),float(a[3]))*T).abs().grow(16.0)
+		if rail.intersects(view):
+			draw_saw(a)
 	for item in pickups:
 		if item["taken"]:
 			continue
@@ -1027,6 +1081,8 @@ func _draw() -> void:
 	for crate in crates:
 		if not crate["broken"]:
 			var at: Vector2 = crate["p"]
+			if not view.grow(32.0).has_point(at):
+				continue
 			if medieval_props:
 				Medieval.prop(self,"crate",at)
 			else:
@@ -1048,6 +1104,8 @@ func _draw() -> void:
 	collapse_chain.draw()
 	var checks: Array = data.get("checkpoints",[])
 	for i in range(checks.size()):
+		if not view.grow(32.0).has_point(point(checks[i])):
+			continue
 		var tint: Color = Color("81f0b7") if i == active_checkpoint else Color(0.8,0.8,1.0,0.78)
 		if medieval_props:
 			Medieval.prop(self,"banner",point(checks[i]),int(clock*5)%2+(2 if i==active_checkpoint else 0))
@@ -1055,13 +1113,15 @@ func _draw() -> void:
 			draw_frame("rocky/Objects/flag.png",point(checks[i])-Vector2(8,32),Vector2(32,32),int(clock*7)%9,tint)
 	var switches: Array = data.get("switches",[])
 	for i in range(switches.size()):
+		if not view.grow(20.0).has_point(point(switches[i])):
+			continue
 		if medieval_props:
 			Medieval.icon(self,"switch",point(switches[i])-Vector2(8,16),1 if switch_states[i] else 0)
 		else:
 			draw_frame("rocky/Objects/button.png",point(switches[i])-Vector2(8,16),Vector2(16,16),3 if switch_states[i] else 0)
 		if switch_states[i]:
 			draw_circle(point(switches[i])-Vector2(0,18),3,Color("81f0b7"))
-	if data.has("gate") and not gate_open:
+	if data.has("gate") and not gate_open and area(data["gate"]).grow(16.0).intersects(view):
 		var gate: Rect2 = area(data["gate"])
 		if medieval_props:
 			Medieval.gate(self,gate)
@@ -1082,6 +1142,8 @@ func _draw() -> void:
 	else:
 		draw_frame("rocky/Objects/flag.png",flag-Vector2(8,32),Vector2(32,32),int(clock*8)%9,Color("fff3c2"))
 	for shot in shots:
+		if not view.grow(16.0).has_point(shot["p"]):
+			continue
 		if medieval_props and theme in ["forest","desert"] and str(shot["kind"]) in ["cannon","cactus"]:
 			var motion: Vector2 = shot["v"]
 			draw_set_transform(shot["p"],motion.angle(),Vector2.ONE)
@@ -1106,13 +1168,16 @@ func _draw() -> void:
 		draw_frame(path,Vector2(-8,-8),Vector2(16,16),frame,tint)
 		draw_set_transform(Vector2.ZERO)
 	for particle in particles:
-		draw_rect(Rect2(particle["p"],Vector2(2,2)),particle["c"])
+		if view.grow(2.0).has_point(particle["p"]):
+			draw_rect(Rect2(particle["p"],Vector2(2,2)),particle["c"])
 	feedback.draw_effects()
 	for effect in fx_events:
 		var cfg: Array = FX[effect["kind"]]
 		var cell := Vector2(float(cfg[1]),float(cfg[2]))
 		var index: int = mini(int(float(effect["age"])*float(cfg[4])),int(cfg[3])-1)
 		var at: Vector2 = effect["p"]-cell*0.5
+		if not view.grow(cell.length()).has_point(effect["p"]):
+			continue
 		if effect["kind"] == "step" or effect["kind"] == "land":
 			at.y -= cell.y*0.20
 		draw_frame("rocky/FX/"+str(cfg[0])+".png",at,cell,index)

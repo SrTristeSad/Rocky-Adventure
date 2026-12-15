@@ -2,6 +2,7 @@ extends SceneTree
 # Render the real game, not a mock-up. Camera-only views do not alter the level.
 var output_dir: String
 var failures: int = 0
+var render_samples: Array[Dictionary] = []
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -20,6 +21,11 @@ func capture_view(game, index: int, view: String, target: Vector2) -> bool:
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
+	var metrics: Dictionary = w.render_profile(camera.get_screen_center_position())
+	metrics["stage"] = index+1
+	metrics["view"] = view
+	metrics["canvas_draw_calls"] = int(root.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
+	render_samples.append(metrics)
 	var image: Image = root.get_texture().get_image()
 	if image == null or image.is_empty():
 		push_error("Empty rendered stage %02d %s" % [index+1,view])
@@ -73,6 +79,13 @@ func run() -> void:
 			var ok: bool = await capture_view(game,i,view,target-Vector2(0,34))
 			if not ok:
 				failures += 1
+	var metrics_file: FileAccess = FileAccess.open(output_dir.path_join("render-work.json"),FileAccess.WRITE)
+	if metrics_file==null:
+		failures += 1
+		push_error("Could not save render work samples")
+	else:
+		metrics_file.store_string(JSON.stringify(render_samples,"  "))
+		metrics_file.close()
 	game.clear_world()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
 	print("Visual capture failures: %d" % failures)

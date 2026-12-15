@@ -1840,6 +1840,40 @@ func test_ground_art(w) -> void:
 		if visible.has_area():
 			expect(r.encloses(visible) and visible.position.y>=r.position.y+16.0,"Ground art outside collider")
 
+func test_render_window(w) -> void:
+	var window = preload("res://scripts/render_window.gd")
+	# Exact cell boundaries, fractional world positions, outside and empty clips.
+	expect(window.span(0.0,16.0,10,16.0,48.0)==Vector2i(1,3),"Render span boundaries")
+	expect(window.span(0.5,16.0,10,0.0,16.1)==Vector2i(0,1),"Fractional render origin")
+	expect(window.span(0.0,16.0,10,-80.0,-16.0)==Vector2i.ZERO,"Left of render span")
+	expect(window.span(0.0,16.0,10,160.0,200.0)==Vector2i(10,10),"Right of render span")
+	expect(window.span(0.0,16.0,10,24.0,24.0)==Vector2i.ZERO,"Empty render span")
+	# Compare the selected intervals to brute-force visible cells, including the
+	# secret-room terrain. No visible tile may disappear at the camera boundary.
+	for camera in [w.point(w.data["spawn"]),w.point(w.data["goal"]),Vector2(float(w.data["width"])*8.0,float(w.data["height"])*8.0),w.bonus_origin+Vector2(240,135)]:
+		var clip: Rect2 = window.view(camera)
+		for r in w.ground_rects:
+			var rect: Rect2 = r
+			var cols: int = int(rect.size.x/16.0)
+			var rows: int = int(rect.size.y/16.0)
+			var xs: Vector2i = window.columns(rect,clip)
+			var ys: Vector2i = window.rows(rect,clip,rows)
+			for x in range(cols):
+				for y in range(rows):
+					var cell := Rect2(rect.position+Vector2(x*16,y*16),Vector2(16,16))
+					var selected: bool = rect.intersects(clip) and x>=xs.x and x<xs.y and y>=ys.x and y<ys.y
+					expect(selected==cell.intersects(clip),"Render tile selection differs from brute force")
+		for r in w.water_rects:
+			var rect: Rect2 = r
+			var span: Vector2i = window.water_surface(rect,clip)
+			for i in range(int(rect.size.x/32.0)):
+				var selected: bool = span.x<=i and i<span.y
+				var cell := Rect2(rect.position+Vector2(i*32,0),Vector2(32,32))
+				expect(selected==(rect.size.y>=32.0 and cell.intersects(clip)),"Water surface render selection")
+		var metrics: Dictionary = w.render_profile(camera)
+		for key in metrics["before"]:
+			expect(int(metrics["after"][key])<=int(metrics["before"][key]),"Render work increased: %s" % key)
+
 func test_mechanism_art(w) -> void:
 	var art = preload("res://scripts/mechanism_art.gd")
 	var source = preload("res://scripts/art.gd")
@@ -1926,6 +1960,7 @@ func run() -> void:
 		test_scenery(w)
 		test_backdrop(w)
 		test_ground_art(w)
+		test_render_window(w)
 		test_mechanism_art(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)

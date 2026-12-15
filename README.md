@@ -358,3 +358,7 @@ Três novas bolsas de ar em Ruínas Submersas e duas em Gruta do Mergulho. A res
 ## Balanceamento dos guardiões — v0.50
 
 Cada um dos seis guardiões recebe tempos próprios de aviso e recuperação. Os confrontos iniciais são mais tolerantes; o Predador da Maré tem uma janela adequada à natação e o guardião final conserva os tempos anteriores. O corpo do guardião não causa dano por contato durante a recuperação, mas os projéteis continuam perigosos. Avisos específicos, linhas nas alturas de disparo e contagem regressiva indicam o momento de desviar ou atacar. HP, quantidade de projéteis, padrões de ataque, arenas e objetivos foram preservados. Consulte `docs/guardian-audit-v050.md`. Os testes ampliados exercitam os estados normais/enfurecidos e a resolução de contato e golpe, mas ainda precisam de confirmação no motor e de partidas humanas.
+
+## Otimização gráfica — v0.51
+
+Os laços de terreno, água e espinhos passam a selecionar apenas células próximas à câmera, com margem de 32 px. Elementos gráficos distantes deixam de enviar comandos de desenho, sem modificar a simulação, o conteúdo ou a resolução. As 90 capturas do GitHub agora incluem contadores comparáveis de trabalho de renderização e um resumo JSON. Consulte `docs/render-audit-v051.md`. As contagens não equivalem a ganho de FPS e o desempenho em Android precisa ser medido em um aparelho real.

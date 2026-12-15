@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.50.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.51.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1138,3 +1138,16 @@ assert 'return phase in ["approach","charge","attack"]' in boss_src
 assert "guardian.phase_caption()" in hud_src and "guardian.phase_fraction()" in hud_src
 assert "test_guardian_balance(w,i+1)" in smoke and "Guardian projectile count" in smoke
 print("PASS: six regional timing profiles, recover contact safety, precise telegraphs, phase countdown and expanded boss regression.")
+
+# Render-only clip windows and capture instrumentation. Physics paths untouched.
+render_src=(ROOT/"scripts"/"render_window.gd").read_text(encoding="utf-8")
+assert "const HALF := Vector2(272,167)" in render_src
+assert "floori((low-origin)/step)" in render_src and "ceili((high-origin)/step)" in render_src
+assert "RenderWindow.columns(r,view)" in world_src and "RenderWindow.rows(r,view,1 if layered else rows)" in world_src
+assert "RenderWindow.water_surface(r,view)" in world_src and "RenderWindow.water_bubbles(r,view)" in world_src
+assert "hero.hook_index==i" in world_src and "rail.intersects(view)" in world_src
+assert "return RenderWindow.profile(self,camera)" in world_src
+assert "render-work.json" in capture_src and "RENDER_INFO_DRAW_CALLS_IN_FRAME" in capture_src
+assert "test_render_window(w)" in smoke and "Render tile selection differs from brute force" in smoke
+assert "render-summary.json" in (ROOT/"tools"/"visual_gallery.py").read_text(encoding="utf-8")
+print("PASS: bounded terrain/liquid render loops, camera-edge regression and 90-view work-counter instrumentation.")
