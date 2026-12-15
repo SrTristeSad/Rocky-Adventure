@@ -31,6 +31,9 @@ var probe = PerformanceProbe.new()
 var diagnostic_focused: bool = true
 var diagnostic_button: Button
 var report_button: Button
+# Debug-only, in-memory campaign sandbox. Never writes the normal save.
+var test_session: bool = false
+var normal_session: Dictionary = {}
 const LEVELS: int = 30
 const REGION_SIZE: int = 5
 const REGIONS: Array[String] = ["Floresta","Deserto","Montanhas de Gelo","Costa Submersa","Minas Abandonadas","Fortaleza Vulcânica"]
@@ -65,7 +68,7 @@ func save_diagnostics() -> void:
 	var metadata: Dictionary = {"project_version":str(ProjectSettings.get_setting("application/config/version","")),
 		"os":OS.get_name(),"engine":str(Engine.get_version_info().get("string","")),
 		"renderer":str(ProjectSettings.get_setting("rendering/renderer/rendering_method","")),
-		"stage_name":str(world.data["name"]),"logical_viewport":[480,270]}
+		"stage_name":str(world.data["name"]),"logical_viewport":[480,270],"test_session":test_session}
 	var result: Error = probe.save_report(probe.REPORT_PATH,metadata)
 	if is_instance_valid(report_button):
 		report_button.text = "Relatório salvo" if result==OK else "Erro ao salvar"
@@ -151,6 +154,8 @@ func load_progress() -> void:
 			selected_module = saved_module
 
 func save_progress() -> bool:
+	if test_session:
+		return true # Intentionally volatile; no writes to the normal campaign.
 	var config := ConfigFile.new()
 	config.set_value("progress","records",records)
 	config.set_value("workshop","spent",spent_coins)
@@ -332,6 +337,8 @@ func requirements(index: int) -> Array:
 func map_available(index: int) -> bool:
 	if index < 0 or index >= LEVELS:
 		return false
+	if test_session:
+		return true
 	for required in requirements(index):
 		if not records.has(str(required)):
 			return false
@@ -363,6 +370,54 @@ func continue_campaign() -> void:
 
 func return_to_campaign() -> void:
 	current = next_unfinished()
+	show_menu()
+
+func test_mode_available() -> bool:
+	# A release build cannot enable this through a command-line switch.
+	return OS.is_debug_build() and (OS.has_feature("rocky_test") or OS.get_cmdline_user_args().has("--rocky-test"))
+
+func toggle_test_session() -> void:
+	if state!="menu" or not test_mode_available():
+		return
+	if test_session:
+		end_test_session()
+	else:
+		begin_test_session()
+
+func begin_test_session() -> void:
+	# Internal entry point also exercised by smoke tests.
+	if state!="menu" or test_session:
+		return
+	normal_session = {"records":records.duplicate(true),"spent":spent_coins,
+		"selected":selected_module,"current":current,"touch":touch_mode,
+		"sound":sound_enabled,"shake":shake_enabled,"probe":probe.enabled,
+		"shop_notice":shop_notice}
+	test_session = true
+	records = {}
+	spent_coins = 0
+	selected_module = "none"
+	shop_notice = ""
+	# Preserve current input/feedback preferences initially, but changes in
+	# the sandbox remain temporary. Enable profiling for this test session.
+	probe.reset_stage(0)
+	probe.set_enabled(true)
+	show_menu()
+
+func end_test_session() -> void:
+	if state!="menu" or not test_session or normal_session.is_empty():
+		return
+	records = normal_session["records"].duplicate(true)
+	spent_coins = int(normal_session["spent"])
+	selected_module = str(normal_session["selected"])
+	current = int(normal_session["current"])
+	touch_mode = int(normal_session["touch"])
+	sound_enabled = bool(normal_session["sound"])
+	shake_enabled = bool(normal_session["shake"])
+	shop_notice = str(normal_session["shop_notice"])
+	probe.reset_stage(0)
+	probe.set_enabled(bool(normal_session["probe"]))
+	normal_session.clear()
+	test_session = false
 	show_menu()
 
 func show_menu() -> void:
@@ -482,7 +537,7 @@ func pause_game() -> void:
 	world.feedback.reset()
 	world.hero.frozen = true
 	world.process_mode = Node.PROCESS_MODE_DISABLED
-	var box: VBoxContainer = panel("PAUSADO",str(world.data["name"]))
+	var box: VBoxContainer = panel("PAUSADO · TESTE" if test_session else "PAUSADO",str(world.data["name"]))
 	button(box,"Continuar",resume_game)
 	var settings := HBoxContainer.new()
 	settings.add_theme_constant_override("separation",6)
@@ -543,7 +598,9 @@ func on_finish() -> void:
 	var saved: bool = save_progress()
 	var text: String = "Cristais: %d/3  |  Moedas: %d\nTempo: %.1f s  |  Quedas: %d" % [world.gems,world.coins,world.elapsed,world.deaths]
 	text += "\nOficina: +%d moedas  |  Saldo: %d" % [earned,wallet()]
-	if not saved:
+	if test_session:
+		text += "\nModo teste: resultado temporário, sem salvar."
+	elif not saved:
 		text += "\nAtenção: progresso não salvo no disco."
 	text += "\nMedalhas: %d/3  ·  Cristais + sem perder tentativa" % medals
 	if not world.bonus.is_empty():

@@ -16,6 +16,7 @@ var summary: Label
 var detail: Label
 var play_button: Button
 var continue_button: Button
+var test_button: Button
 
 func setup(owner_game, index: int) -> void:
 	game = owner_game
@@ -115,6 +116,8 @@ func _ready() -> void:
 	play_button = make_button(actions,"Jogar fase",play_selected,true)
 	continue_button = make_button(actions,"Continuar campanha",continue_campaign,true)
 	make_button(actions,"Oficina (B)",open_workshop,true)
+	if game.test_mode_available():
+		test_button = make_button(actions,"Sair do teste" if game.test_session else "Modo teste",toggle_test,true)
 	refresh()
 	stage_buttons[selected].grab_focus()
 
@@ -164,7 +167,11 @@ func refresh() -> void:
 			status.text = "Bloqueada"
 			status.add_theme_color_override("font_color",MUTED)
 	region_title.text = "%d. %s   %d/%d" % [region+1,game.REGIONS[region],completed,game.REGION_SIZE]
-	summary.text = "Campanha %02d/%d   |   Baús %02d/12   |   Moedas %d" % [game.records.size(),game.LEVELS,game.treasures_found(),game.wallet()]
+	if game.test_session:
+		summary.text = "TESTE · 30 fases livres · progresso temporário (%d/%d)" % [game.records.size(),game.LEVELS]
+		summary.add_theme_color_override("font_color",GOLD)
+	else:
+		summary.text = "Campanha %02d/%d   |   Baús %02d/12   |   Moedas %d" % [game.records.size(),game.LEVELS,game.treasures_found(),game.wallet()]
 	previous_button.disabled = region==0
 	next_button.disabled = region==game.REGIONS.size()-1
 	var index: int = stage_index(selected)
@@ -180,6 +187,9 @@ func refresh() -> void:
 		detail.text = "Medalhas %d/3   |   Baú %s" % [int(record.get("medals",1)),"recuperado" if bool(record.get("treasure",false)) else "não recuperado"]
 	else:
 		detail.text = str(game.level_data(index).get("objective","Alcance a saída"))
+
+func toggle_test() -> void:
+	game.call_deferred("toggle_test_session")
 
 func play_selected() -> void:
 	var index: int = stage_index(selected)

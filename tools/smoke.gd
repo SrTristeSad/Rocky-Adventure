@@ -1269,6 +1269,49 @@ func test_feedback(game) -> void:
 	game.shake_enabled = true
 	game.save_progress()
 
+func test_alpha_sandbox(game) -> void:
+	# The smoke runner already redirects the campaign save to a temporary file.
+	var old_records: Dictionary = game.records.duplicate(true)
+	var old_spent: int = game.spent_coins
+	var old_selected: String = game.selected_module
+	var old_current: int = game.current
+	var old_touch: int = game.touch_mode
+	var old_sound: bool = game.sound_enabled
+	var old_shake: bool = game.shake_enabled
+	var old_probe: bool = game.probe.enabled
+	var old_notice: String = game.shop_notice
+	var original_save: PackedByteArray = FileAccess.get_file_as_bytes(game.save_path)
+	game.begin_test_session()
+	expect(game.test_session and game.records.is_empty() and game.spent_coins==0,"Sandbox did not isolate campaign")
+	for index in range(game.LEVELS):
+		expect(game.map_available(index),"Sandbox stage locked: %d" % index)
+	expect(not game.map_available(-1) and not game.map_available(game.LEVELS),"Sandbox bypassed bounds")
+	expect(game.probe.enabled and game.campaign_menu.summary.text.begins_with("TESTE"),"Sandbox status or profiling missing")
+	game.begin_test_session()
+	expect(game.normal_session["records"]==old_records,"Nested entry overwrote campaign backup")
+	game.start_level(29)
+	expect(is_instance_valid(game.world) and game.current==29 and game.state=="play","Sandbox could not open final stage directly")
+	game.records["29"] = {"gems":3,"coins":99,"time":1.0,"medals":3}
+	game.spent_coins = 5
+	game.selected_module = "repair"
+	game.touch_mode = (old_touch+1)%3
+	game.sound_enabled = not old_sound
+	game.shake_enabled = not old_shake
+	game.shop_notice = "sandbox"
+	expect(game.save_progress(),"Volatile save contract")
+	expect(FileAccess.get_file_as_bytes(game.save_path)==original_save,"Sandbox wrote normal save")
+	game.end_test_session()
+	expect(game.test_session,"Sandbox exited during gameplay")
+	game.show_menu()
+	game.end_test_session()
+	expect(not game.test_session and game.normal_session.is_empty(),"Sandbox exit failed")
+	expect(game.records==old_records and game.spent_coins==old_spent and game.selected_module==old_selected,"Sandbox contaminated campaign")
+	expect(game.current==old_current and game.touch_mode==old_touch and game.sound_enabled==old_sound and game.shake_enabled==old_shake,"Sandbox contaminated settings")
+	expect(game.probe.enabled==old_probe and game.shop_notice==old_notice,"Sandbox contaminated diagnostics/shop")
+	expect(FileAccess.get_file_as_bytes(game.save_path)==original_save,"Sandbox changed normal save on exit")
+	expect(not game.map_available(29),"Campaign finale stayed unlocked after sandbox")
+	print("PASS: debug test sandbox, all 30 stage gates, normal campaign and save isolation")
+
 func test_campaign_menu(game) -> void:
 	var menu = game.campaign_menu
 	expect(is_instance_valid(menu) and menu.stage_buttons.size()==5,"Campaign stage list missing")
@@ -2057,6 +2100,7 @@ func run() -> void:
 	expect(game.map_available(0),"Stage 1 must be available")
 	expect(not game.map_available(29),"Final stage must be locked")
 	test_campaign_menu(game)
+	test_alpha_sandbox(game)
 	test_fantasy(game)
 	await test_touch_controls(game)
 	for i in range(30):

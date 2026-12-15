@@ -386,3 +386,7 @@ A branch experimental recebeu o preset Android Teste e o comando `android-teste.
 ## Revisão Android experimental — v0.54.1
 
 O comando `android-teste.bat verify --apk <arquivo>` confere o APK existente, incluindo assinatura e manifesto. O comando `android-teste.bat device --apk <arquivo>` verifica, instala/atualiza e abre apenas o pacote de teste no dispositivo autorizado, sem apagar dados. Confere a permanência do processo e o acesso ao relatório privado. Cinco novos testes unitários de verificação e sequência de instalação simulada passaram; não houve teste em telefone real. Consulte `docs/android-test-v054.md` para instruções. A main não foi modificada.
+
+## Sandbox de testes — v0.55 experimental
+
+O menu do APK debug com a feature `rocky_test` permite abrir diretamente qualquer uma das 30 fases, incluindo os seis guardiões. A sessão temporária não altera o arquivo de campanha e restaura o progresso, oficina e configurações anteriores ao sair. O diagnóstico é ativado inicialmente. A versão release não oferece esse modo. Consulte `docs/test-sandbox-v055.md`. A verificação de manifesto e abertura pelo ADB da v0.54.1 foi preservada. O teste de isolamento foi adicionado, mas a validação no Godot e a exportação real ainda estão pendentes; a main permanece intacta.

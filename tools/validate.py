@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.54.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.55.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1194,7 +1194,7 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=55' in preset and 'version/name=""' in preset
+assert 'version/code=56' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest
@@ -1207,3 +1207,16 @@ assert "verify_package(apk, tools, step)" in android_runner
 assert "parse_badging(output, PACKAGE, code, version, ABIS)" in android_runner
 assert "launch_smoke(step, command, apk, report" in android_runner
 print("PASS: APK manifest contract and simulated non-destructive ADB launch smoke.")
+
+# Debug sandbox is opt-in, bounded, non-persistent and uses existing stages.
+game_src=(ROOT/"scripts"/"game.gd").read_text(encoding="utf-8")
+campaign_src=(ROOT/"scripts"/"campaign_menu.gd").read_text(encoding="utf-8")
+assert 'custom_features="rocky_test"' in preset
+assert 'OS.is_debug_build() and (OS.has_feature("rocky_test") or OS.get_cmdline_user_args().has("--rocky-test"))' in game_src
+assert 'func begin_test_session()' in game_src and 'func end_test_session()' in game_src
+assert 'if test_session:\n\t\treturn true # Intentionally volatile' in game_src
+assert 'if index < 0 or index >= LEVELS:\n\t\treturn false\n\tif test_session:' in game_src
+assert 'normal_session["records"].duplicate(true)' in game_src
+assert 'if game.test_mode_available():' in campaign_src and "game.test_session" in campaign_src
+assert "test_alpha_sandbox(game)" in smoke and "Sandbox wrote normal save" in smoke
+print("PASS: debug-only test sandbox wiring and campaign isolation regression.")
