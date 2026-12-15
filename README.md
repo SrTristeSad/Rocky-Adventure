@@ -370,3 +370,7 @@ Moedas, cristais, chaves e caixas passam a usar uma grade espacial de 64 px para
 ## Correção de auditoria — v0.52.1
 
 A execução 49588667661 falhou, e o endpoint de logs retornou BlobNotFound. A inspeção encontrou uma expectativa incorreta na regressão de coordenadas negativas: -64 e -0,5 pertencem à mesma célula. Corrigido o teste, com separação explícita entre candidatos e filtro exato. Uma reprodução independente da consulta nos 30 mapas comparou 2.401 posições, sem divergências: 51.188 -> 3.239 candidatos a itens e 5.040 -> 303 candidatos a caixas. O script `tools/audit_interactions.py` permite repetir a auditoria. A validação do motor ainda precisa ser confirmada; não foi possível identificar todos os motivos da falha anterior. Os logs das próximas validações também serão preservados como artefato, quando disponíveis, mesmo em caso de falha. Nenhuma mecânica ou mapa foi alterado nesta correção.
+
+## Diagnóstico experimental — v0.53
+
+Disponível na branch `development/android-diagnostics`, sem alterar a main enquanto a validação da v0.52.1 estiver inconclusiva. O menu de pausa oferece um diagnóstico opcional de FPS, duração de quadros, memória do motor, processamento, física e chamadas de desenho; a coleta é local e desativada por padrão. Salve o relatório JSON pelo menu de pausa ou resultado de fase. Consulte `docs/android-diagnostics-v053.md` para a metodologia e limitações. O painel não altera as regras ou os saves da campanha.

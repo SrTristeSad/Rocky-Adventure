@@ -252,3 +252,11 @@ func _draw() -> void:
 		var y: float = 48.0 if w.module_id != "none" else 32.0
 		draw_rect(Rect2((480.0-tw)*0.5-6,y,tw+12,18),Color(0.07,0.13,0.18,0.82))
 		text_at(value,Vector2((480.0-tw)*0.5,y+13),12,Color("f4dc9f"))
+
+	# Developer/test overlay, hidden by default. Avoid the title, module,
+	# guard, oxygen, touch and guardian bars.
+	if game.probe.enabled and game.state=="play" and age>=2.8:
+		var lines: Array[String] = game.probe.hud_lines()
+		draw_rect(Rect2(317,70,158,36),Color(0.06,0.11,0.15,0.90))
+		for i in range(lines.size()):
+			text_at(lines[i],Vector2(322,80+i*10),9,Color("b7e2df"))

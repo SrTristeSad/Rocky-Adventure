@@ -12,6 +12,48 @@ func expect(condition: bool, message: String) -> void:
 		failures += 1
 		printerr(message)
 
+func test_performance_probe() -> void:
+	var Probe = preload("res://scripts/performance_probe.gd")
+	var p = Probe.new()
+	p.reset_stage(1)
+	expect(not p.enabled and not p.observe(0) and p.frames==0,"Performance probe default must be off")
+	p.set_enabled(true)
+	expect(not p.observe(1000000),"First frame must establish baseline")
+	for i in range(1,61):
+		p.observe(1000000+i*16667)
+	expect(p.frames==60 and p.history.size()==1,"One-second diagnostic window")
+	expect(absf(float(p.latest["fps"])-60.0)<0.01,"Measured FPS")
+	expect(absf(float(p.latest["avg_frame_ms"])-16.667)<0.01,"Frame duration")
+	expect(p.slow_frames==0,"Smooth frames flagged as slow")
+	var before: int = p.elapsed_us
+	p.suspend()
+	p.observe(9000000)
+	expect(p.elapsed_us==before,"Paused time entered diagnostics")
+	p.observe(9050000)
+	expect(p.slow_frames==1 and p.worst_us==50000,"Long frame was not recorded")
+	p.set_enabled(false)
+	p.observe(20000000)
+	expect(p.elapsed_us==before+50000,"Disabled probe collected data")
+	var report: Dictionary = p.report({"test":true})
+	expect(report["stage"]==1 and report["summary"]["frames"]==61 and report["metadata"]["test"],"Diagnostic summary")
+	var path: String = "user://rocky_probe_%d.json" % Time.get_ticks_usec()
+	expect(p.save_report(path,{"test":true})==OK,"Diagnostic JSON save")
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	expect(saved is Dictionary and saved.get("summary",{}).get("frames",0)==61,"Diagnostic JSON round trip")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	p.reset_stage(2)
+	expect(p.frames==0 and p.history.is_empty() and p.latest.is_empty() and not p.enabled,"New stage retained old samples")
+	expect(p.save_report(path)==ERR_UNAVAILABLE,"Empty diagnostic export")
+	p.set_enabled(true)
+	p.observe(0)
+	for i in range(1,p.MAX_SAMPLES+3):
+		p.observe(i*1000000)
+	expect(p.history.size()==p.MAX_SAMPLES and p.dropped_samples==2,"Bounded diagnostic history")
+	expect(p.frames==p.MAX_SAMPLES+2,"History truncation lost aggregate metrics")
+	p.reset_stage(3)
+	expect(p.enabled and p.frames==0 and p.dropped_samples==0,"Stage reset changed diagnostic toggle")
+	print("PASS: optional frame probe, pause isolation, long frames, bounded history and local JSON export")
+
 func test_guardian_balance(w, stage: int) -> void:
 	var g = w.boss_node
 	if not is_instance_valid(g):
@@ -1996,6 +2038,7 @@ func test_mechanism_art(w) -> void:
 		expect(collider.shape.size==deck.size and collider.one_way_collision,"Suspended deck art changed collision")
 
 func run() -> void:
+	test_performance_probe()
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
 	game.save_path = "user://rocky_smoke_%d.cfg" % Time.get_ticks_usec()

@@ -5,6 +5,7 @@ const CampaignMenu = preload("res://scripts/campaign_menu.gd")
 const HUD = preload("res://scripts/hud.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
+const PerformanceProbe = preload("res://scripts/performance_probe.gd")
 # Separate campaign save: the six-stage prototype remains intact.
 const SAVE: String = "user://rocky_campaign.cfg"
 # Modules are optional, paid only when activated during a stage.
@@ -26,6 +27,10 @@ var shake_button: Button
 var touch_mode: int = 0
 var touch_button: Button
 var touch_controls: Control
+var probe = PerformanceProbe.new()
+var diagnostic_focused: bool = true
+var diagnostic_button: Button
+var report_button: Button
 const LEVELS: int = 30
 const REGION_SIZE: int = 5
 const REGIONS: Array[String] = ["Floresta","Deserto","Montanhas de Gelo","Costa Submersa","Minas Abandonadas","Fortaleza Vulcânica"]
@@ -39,6 +44,35 @@ var hud: Control
 var campaign_menu: Control
 var overlay: Control
 var state: String = "menu"
+
+func _process(_delta: float) -> void:
+	if probe.enabled and state=="play" and diagnostic_focused:
+		probe.observe(Time.get_ticks_usec())
+
+func diagnostic_label() -> String:
+	return "Diag.: ligado" if probe.enabled else "Diag.: desligado"
+
+func toggle_diagnostics() -> void:
+	probe.set_enabled(not probe.enabled)
+	if is_instance_valid(diagnostic_button):
+		diagnostic_button.text = diagnostic_label()
+	if is_instance_valid(report_button):
+		report_button.disabled = probe.frames<=0
+
+func save_diagnostics() -> void:
+	if probe.frames<=0 or not is_instance_valid(world):
+		return
+	var metadata: Dictionary = {"project_version":str(ProjectSettings.get_setting("application/config/version","")),
+		"os":OS.get_name(),"engine":str(Engine.get_version_info().get("string","")),
+		"renderer":str(ProjectSettings.get_setting("rendering/renderer/rendering_method","")),
+		"stage_name":str(world.data["name"]),"logical_viewport":[480,270]}
+	var result: Error = probe.save_report(probe.REPORT_PATH,metadata)
+	if is_instance_valid(report_button):
+		report_button.text = "Relatório salvo" if result==OK else "Erro ao salvar"
+	if result==OK:
+		print("Performance report: ",ProjectSettings.globalize_path(probe.REPORT_PATH))
+	else:
+		push_warning("Relatório de desempenho não salvo: "+error_string(result))
 
 func _ready() -> void:
 	install_input()
@@ -234,6 +268,7 @@ func clear_ui() -> void:
 	campaign_menu = null
 
 func clear_world() -> void:
+	probe.suspend()
 	release_touch()
 	if is_instance_valid(world):
 		remove_child(world)
@@ -351,6 +386,7 @@ func start_level(index: int) -> void:
 		show_menu()
 		return
 	state = "play"
+	probe.reset_stage(index+1)
 	world = World.new()
 	world.data = d
 	world.module_id = selected_module
@@ -410,9 +446,14 @@ func cycle_touch_mode() -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
+		diagnostic_focused = false
+		probe.suspend()
 		release_touch()
 		if OS.has_feature("mobile") and state=="play":
 			pause_game.call_deferred()
+	elif what==NOTIFICATION_APPLICATION_FOCUS_IN or what==NOTIFICATION_APPLICATION_RESUMED:
+		diagnostic_focused = true
+		probe.suspend()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == "play" and event.is_action_pressed("module"):
@@ -435,6 +476,7 @@ func pause_game() -> void:
 	if state!="play" or not is_instance_valid(world):
 		return
 	state = "pause"
+	probe.suspend()
 	release_touch()
 	sync_touch_controls()
 	world.feedback.reset()
@@ -450,6 +492,13 @@ func pause_game() -> void:
 	shake_button = button(settings,"Tremor: ligado" if shake_enabled else "Tremor: desligado",toggle_feedback.bind("shake"))
 	shake_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	touch_button = button(box,touch_label(),cycle_touch_mode)
+	var diagnostics := HBoxContainer.new()
+	diagnostics.add_theme_constant_override("separation",6)
+	box.add_child(diagnostics)
+	diagnostic_button = button(diagnostics,diagnostic_label(),toggle_diagnostics)
+	diagnostic_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	report_button = button(diagnostics,"Salvar relatório",save_diagnostics,probe.frames<=0)
+	report_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(box,"Reiniciar fase",start_level.bind(current))
 	button(box,"Voltar às fases",show_menu)
 
@@ -477,10 +526,12 @@ func resume_game() -> void:
 		overlay = null
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.hero.frozen = false
+	probe.suspend()
 	state = "play"
 	sync_touch_controls()
 
 func on_finish() -> void:
+	probe.suspend()
 	state = "win"
 	sync_touch_controls()
 	var key: String = str(current)
@@ -504,12 +555,17 @@ func on_finish() -> void:
 	if records.size()<LEVELS:
 		var next: Button = button(box,"Próxima fase",continue_campaign)
 		next.grab_focus()
+	if probe.frames>0:
+		report_button = button(box,"Salvar relatório",save_diagnostics)
 	button(box,"Jogar novamente",start_level.bind(current))
 	button(box,"Voltar às fases",return_to_campaign)
 
 func on_failed() -> void:
+	probe.suspend()
 	state = "failed"
 	sync_touch_controls()
 	var box: VBoxContainer = panel("FIM DAS TENTATIVAS","A fase não foi concluída. O progresso das outras fases permanece.")
+	if probe.frames>0:
+		report_button = button(box,"Salvar relatório",save_diagnostics)
 	button(box,"Tentar novamente",start_level.bind(current))
 	button(box,"Voltar às fases",show_menu)
