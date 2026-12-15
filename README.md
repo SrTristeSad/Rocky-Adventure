@@ -374,3 +374,7 @@ A execução 49588667661 falhou, e o endpoint de logs retornou BlobNotFound. A i
 ## Diagnóstico experimental — v0.53
 
 Disponível na branch `development/android-diagnostics`, sem alterar a main enquanto a validação da v0.52.1 estiver inconclusiva. O menu de pausa oferece um diagnóstico opcional de FPS, duração de quadros, memória do motor, processamento, física e chamadas de desenho; a coleta é local e desativada por padrão. Salve o relatório JSON pelo menu de pausa ou resultado de fase. Consulte `docs/android-diagnostics-v053.md` para a metodologia e limitações. O painel não altera as regras ou os saves da campanha.
+
+## Validação local independente do CI
+
+Enquanto o GitHub Actions não fornece os logs de falha, a branch experimental inclui `validar-local.bat` e `tools/validate_local.py`. Rode `validar-local.bat --static-only` para a análise estática, ou informe o executável do Godot 4.3 com `--godot` para rodar os testes no motor. A opção `--visual` inclui as 90 capturas. Os logs ficam em `.validation/`. Quatro testes unitários do executor passaram em Linux; a execução completa do jogo e do BAT em Windows ainda precisa ser confirmada. Consulte `docs/local-validation.md`.

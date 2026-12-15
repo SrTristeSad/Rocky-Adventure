@@ -16,3 +16,7 @@ FPS e intervalo não são a frequência física configurada. Tempos de processam
 
 ## Verificação
 Testes determinísticos de intervalos, pausa, quadro longo, desligamento, exportação JSON, capacidade máxima e troca de fase foram adicionados ao smoke test. A branch tem gatilho de validação separado. Não existe ainda medição feita em aparelho Android real nem APK novo validado.
+
+## Validação alternativa
+
+A execução da v0.53 experimental (49596074635) e o controle isolado da v0.51 (49597596320) falharam sem logs acessíveis. A investigação prossegue sem alterar a main. O runner local e o BAT foram adicionados para executar os mesmos testes no PC e guardar a primeira falha. Veja `docs/local-validation.md`.

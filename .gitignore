@@ -4,3 +4,7 @@
 
 # Licensed user-owned art, installed locally.
 assets/fantasy/
+
+# Local validation output and Python cache.
+.validation/
+__pycache__/
