@@ -1,0 +1,104 @@
+name: Build Rocky Android test APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-test.yml'
+      - 'export_presets.cfg'
+      - 'tools/android_test.py'
+      - 'tools/android_verify.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rocky-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare Java 17 and Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          java_home="$JAVA_HOME_17_X64"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -x "$java_home/bin/java"
+          test -d "$sdk"
+          export JAVA_HOME="$java_home"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          if [ ! -x "$sdk/build-tools/34.0.0/apksigner" ] || [ ! -x "$sdk/build-tools/34.0.0/aapt" ] || [ ! -d "$sdk/platforms/android-34" ]; then
+            sdkmanager --sdk_root="$sdk" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          fi
+          test -x "$sdk/build-tools/34.0.0/apksigner"
+          test -x "$sdk/build-tools/34.0.0/aapt"
+          test -x "$sdk/platform-tools/adb"
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+          java -version
+      - name: Install matching Godot editor and Android templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/4.3-stable"
+          curl --fail --location --retry 2 --max-time 180 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          godot="$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$godot"
+          curl --fail --location --retry 2 --max-time 360 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          data="$RUNNER_TEMP/rocky-godot-data"
+          config="$RUNNER_TEMP/rocky-godot-config"
+          templates="$data/godot/export_templates/4.3.stable"
+          mkdir -p "$templates" "$config/godot"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" templates/android_debug.apk templates/android_release.apk templates/version.txt -d "$templates"
+          test -s "$templates/android_debug.apk"
+          test "$(cat "$templates/version.txt" | tr -d '\r\n')" = "4.3.stable"
+          echo "XDG_DATA_HOME=$data" >> "$GITHUB_ENV"
+          echo "XDG_CONFIG_HOME=$config" >> "$GITHUB_ENV"
+          echo "GODOT_BIN=$godot" >> "$GITHUB_ENV"
+          "$godot" --version
+      - name: Create disposable debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/rocky-test.keystore"
+          keytool -genkeypair -keystore "$key" -storepass android -alias androiddebugkey -keypass android -dname "CN=Rocky Adventure Test, O=Local Test, C=BR" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
+          chmod 600 "$key"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Validate and export APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/android_test.py build --godot "$GODOT_BIN" --sdk "$ANDROID_HOME" --output "$RUNNER_TEMP/rocky-apk"
+      - name: Upload verified debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-android-test
+          path: |
+            ${{ runner.temp }}/rocky-apk/*/rocky-test.apk
+            ${{ runner.temp }}/rocky-apk/*/build-summary.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve Android build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-android-build-logs
+          path: |
+            ${{ runner.temp }}/rocky-apk/*/*.log
+            ${{ runner.temp }}/rocky-apk/*/build-summary.json
+          if-no-files-found: warn
+          retention-days: 14

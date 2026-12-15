@@ -36,3 +36,7 @@ Uma reprodução local em Linux acumulou 1/60 s por quadro durante 600 s e amost
 A gravação agora serializa uma vez em UTF-8, escreve os bytes, descarrega o buffer, compara byte a byte o temporário e valida a estrutura após leitura. Não exige igualdade binária do float antes e depois da conversão textual. A precisão textual original do Godot continua a mesma; não há mudança de formato, tempo de gameplay ou regras de recompensa. O protocolo de rotação, backup, recuperação e repetição de saves continua intacto.
 
 O smoke test recebeu valores fracionários acumulados a partir de quadros, comparação de um payload diferente ainda válido, bytes iguais com schema inválido e expectativa vazia. O run 49610935535 da v0.56.1 falhou sem logs acessíveis. Godot não está instalado no ambiente e não foi possível baixar o executável (DNS indisponível). A regressão do motor permanece pendente; a main não foi alterada. Versão Android code 60.
+
+## Validação recuperada e integração da v0.56.2
+
+A execução 49613035008 (segunda tentativa, job 152794163021) passou em 15/12/2026: 19 testes Python, 30 fases instanciadas com zero falhas, recuperação do save e modo de teste, auditoria de 2.401 consultas e captura visual sem falhas. A main foi avançada para o commit validado 51a01d761156d1b02481d4dfa158e6b13a3509af. Isso confirma os testes de execução no Godot 4.3 no Linux, não um playthrough completo ou teste físico Android.
