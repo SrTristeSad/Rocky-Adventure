@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.45.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.46.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1005,3 +1005,34 @@ assert "test_water_currents(w)" in smoke
 root=ET.parse(ROOT/"assets"/"medieval"/"current_valves.svg").getroot()
 assert (int(root.attrib["width"]),int(root.attrib["height"]))==(64,32)
 print("PASS: three optional wet-only directional currents, unobstructed volumes, bounded swim assistance and checkpoint wiring.")
+
+# Optional minecart routes: a 2-tile one-way deck spans a clear rail.
+cart_stages=[(i,d) for i,d in enumerate(levels,1) if d.get("mine_carts")]
+assert [i for i,d in cart_stages]==[23,25]
+assert sum(len(d["mine_carts"]) for i,d in cart_stages)==3
+for i,d in cart_stages:
+    assert d["theme"]=="dirt" and not d.get("moving")
+    for q in d["mine_carts"]:
+        x,y=q["left"]
+        rx,ry=q["right"]
+        assert y==ry and 2<=rx-x<=8
+        assert any(g[1]==y and g[0]+g[2]==x for g in d["ground"])
+        assert any(g[1]==y and g[0]==rx+2 for g in d["ground"])
+        obstacles=d["ground"]+d.get("hazards",[])+d.get("pulse",[])+d.get("fragile",[])
+        assert not any(rect_overlap([x,y-1.5,rx+2-x,3],g) for g in obstacles)
+        assert len(q["stations"])==2
+        for sx,sy in q["stations"]:
+            assert any(g[1]==sy and g[0]+.75<=sx<=g[0]+g[2]-.75 for g in d["ground"])
+            assert not any(rect_overlap([sx-.44,sy-1.5,.88,1.5],g) for g in obstacles)
+            if d.get("bonus"): assert math.dist((sx,sy),d["bonus"]["entry"])>=3
+cart_src=(ROOT/"scripts"/"mine_carts.gd").read_text(encoding="utf-8")
+assert "AnimatableBody2D.new()" in cart_src and "collider.one_way_collision = true" in cart_src
+assert 'TouchInput.just_pressed("interact")' in cart_src and 'on_deck(cart,feet,grounded)' in cart_src
+assert "body.position.x = float(cart[\"x\"])" in cart_src
+assert 'mine_carts.setup(self)' in world_src and 'mine_carts.step(delta)' in world_src
+assert 'mine_carts.snapshot()' in world_src and 'mine_carts.restore(snapshot.get("mine_carts",[]))' in world_src
+assert 'mine_carts.draw(camera_pos)' in world_src and 'w.mine_carts.hint()' in hud_src
+assert 'await test_mine_carts(w)' in smoke
+root=ET.parse(ROOT/"assets"/"medieval"/"mine_carts.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(56,24)
+print("PASS: three optional bidirectional minecart tracks, clear rider volume, station support and checkpoint wiring.")

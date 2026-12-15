@@ -434,6 +434,75 @@ func test_water_currents(w) -> void:
 		expect(not current["enabled"],"Retry retained open valve")
 	expect(w.water_rects==original_water,"Retry modified water volume")
 
+func test_mine_carts(w) -> void:
+	var system = w.mine_carts
+	expect(system.carts.size()==w.data.get("mine_carts",[]).size(),"Minecart manifest")
+	if system.carts.is_empty():
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var bot = w.hero
+	var tex: Texture2D = preload("res://scripts/art.gd").tex(system.ATLAS)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(56,24),"Minecart atlas")
+	bot.frozen = true
+	for i in range(system.carts.size()):
+		var cart: Dictionary = system.carts[i]
+		var body: AnimatableBody2D = cart["body"]
+		var col: CollisionShape2D = cart["collider"]
+		var stations: Array = cart["stations"]
+		var left: Vector2 = cart["left"]
+		var right: Vector2 = cart["right"]
+		var boarding: Vector2 = left+Vector2(16,0)
+		expect(col.one_way_collision and col.shape.size==Vector2(32,8) and body.collision_layer==1,"Minecart deck collision")
+		expect(int(cart["dock"])==0 and not cart["moving"],"Minecart initial dock")
+		expect(not system.request(boarding,false),"Airborne cart command")
+		expect(not system.request(Vector2(-500,-500),true),"Remote cart command")
+		expect(system.request(stations[0],true) and not cart["moving"],"Cart left without passenger")
+		expect(system.request(boarding,true) and cart["moving"] and int(cart["target"])==1,"Boarded departure failed")
+		expect(not system.depart(i,0),"Moving cart reversed mid-trip")
+		system.advance(i,0.2)
+		expect(float(cart["x"])>left.x and float(cart["x"])<right.x,"Minecart skipped transit")
+		expect(int(system.snapshot()[i])==0,"Transit checkpoint not docked")
+		system.advance(i,10.0)
+		expect(not cart["moving"] and int(cart["dock"])==1 and float(cart["x"])==right.x,"Minecart arrival failed")
+		expect(system.request(stations[0],true) and int(cart["target"])==0,"Remote station call failed")
+		system.advance(i,10.0)
+		expect(int(cart["dock"])==0 and float(cart["x"])==left.x,"Minecart return failed")
+		expect(system.request(stations[1],true) and int(cart["target"])==1,"Opposite call failed")
+		system.advance(i,10.0)
+		expect(int(cart["dock"])==1,"Minecart return to opposite station failed")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	bot.frozen = true
+	await process_frame
+	for cart in system.carts:
+		expect(int(cart["dock"])==1 and not cart["moving"] and is_equal_approx(cart["body"].position.x,float(cart["right"].x)),"Checkpoint lost cart dock")
+	w.snapshot = original
+	w.restore_checkpoint()
+	bot.frozen = true
+	await process_frame
+	for cart in system.carts:
+		expect(int(cart["dock"])==0 and not cart["moving"] and is_equal_approx(cart["body"].position.x,float(cart["left"].x)),"Retry retained cart dock")
+	# On the non-combat stage, verify that the real Godot moving platform carries
+	# a standing hero with no movement input or manual position updates.
+	if int(w.data["stage"])==3:
+		var first: Dictionary = system.carts[0]
+		var start: Vector2 = first["left"]+Vector2(16,-4)
+		bot.reset_at(start)
+		bot.frozen = false
+		for tick in range(10):
+			await physics_frame
+		expect(bot.is_on_floor(),"Hero did not land on cart")
+		var initial_x: float = bot.position.x
+		expect(system.request(bot.position,bot.is_on_floor()),"Physical boarding failed")
+		for tick in range(65):
+			await physics_frame
+		expect(int(first["dock"])==1 and not first["moving"],"Physical cart trip did not finish")
+		expect(bot.position.x>initial_x+36.0 and bot.is_on_floor(),"Moving cart did not carry grounded hero")
+		bot.frozen = true
+		w.snapshot = original
+		w.restore_checkpoint()
+	bot.frozen = false
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1599,6 +1668,7 @@ func run() -> void:
 		await test_sandstone_steps(w)
 		test_frozen_springs(w)
 		test_water_currents(w)
+		await test_mine_carts(w)
 		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
