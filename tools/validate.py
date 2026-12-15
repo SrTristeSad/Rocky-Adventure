@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.44.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.45.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -976,3 +976,32 @@ assert 'test_frozen_springs(w)' in smoke
 root=ET.parse(ROOT/"assets"/"medieval"/"frozen_springs.svg").getroot()
 assert (int(root.attrib["width"]),int(root.attrib["height"]))==(72,24)
 print("PASS: three frozen springs, supported approaches, reachable elevated platforms and shared jump impulse.")
+
+# Optional local currents. Keep the original reservoirs and a clear valve approach.
+current_stages=[(i,d) for i,d in enumerate(levels,1) if d.get("water_currents")]
+assert [i for i,d in current_stages]==[16,18,19]
+assert sum(len(d["water_currents"]) for i,d in current_stages)==3
+for i,d in current_stages:
+    assert d["theme"]=="water" and not d.get("waterworks")
+    for q in d["water_currents"]:
+        x,y=q["valve"]
+        px,py,pw,ph=d["water"][q["pool"]]
+        ax,ay,aw,ah=q["area"]
+        fx,fy=q["flow"]
+        assert (fx==0 and -55<=fy<0) or (fy==0 and 0<fx<=55)
+        assert px<=ax<ax+aw<=px+pw and py<=ay<ay+ah<=py+ph
+        assert px<=x-1.5 and x+1<=px+pw and py<=y-2<y<=py+ph
+        assert any(g[1]==y and g[0]+1<=x<=g[0]+g[2]-1 for g in d["ground"])
+        assert not any(rect_overlap(q["area"],g) or rect_overlap([x-1.44,y-1.5,2.19,1.5],g) for g in d["ground"]+d.get("hazards",[]))
+current_src=(ROOT/"scripts"/"water_currents.gd").read_text(encoding="utf-8")
+assert "MAX_FLOW: float = 55.0" in current_src and "total.limit_length(MAX_FLOW)" in current_src
+assert "rect.intersection(world.water_rects[pool])" in current_src and "edge_weight(wet,at)" in current_src
+assert 'world.hero.can_hit(current["valve"])' in current_src
+assert "water_currents.setup(self)" in world_src and "water_currents.step()" in world_src
+assert "water_currents.snapshot()" in world_src and 'water_currents.restore(snapshot.get("water_currents",[]))' in world_src
+assert "water_currents.draw(camera_pos)" in world_src and "w.water_currents.hint()" in hud_src
+assert "world.water_current_at(position+Vector2(0,-1))" in hero and "swim_target(move,vertical)" in hero
+assert "test_water_currents(w)" in smoke
+root=ET.parse(ROOT/"assets"/"medieval"/"current_valves.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(64,32)
+print("PASS: three optional wet-only directional currents, unobstructed volumes, bounded swim assistance and checkpoint wiring.")

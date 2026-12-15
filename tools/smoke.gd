@@ -375,6 +375,65 @@ func test_frozen_springs(w) -> void:
 		expect(int(pad["layers"])==2 and int(pad["last_swing"])==-1,"Retry retained broken ice")
 	expect(w.spring_cooldown==0.0,"Retry retained spring cooldown")
 
+func test_water_currents(w) -> void:
+	var system = w.water_currents
+	expect(system.currents.size()==w.data.get("water_currents",[]).size(),"Current manifest")
+	if system.currents.is_empty():
+		expect(w.water_current_at(w.hero.position)==Vector2.ZERO,"Current on unrelated stage")
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var original_water: Array[Rect2] = w.water_rects.duplicate()
+	var bot = w.hero
+	var tex: Texture2D = preload("res://scripts/art.gd").tex(system.ATLAS)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(64,32),"Current valve atlas")
+	for i in range(system.currents.size()):
+		var current: Dictionary = system.currents[i]
+		var wet: Rect2 = system.wet_area(current)
+		var center: Vector2 = wet.get_center()
+		var flow: Vector2 = current["flow"]
+		var valve: Vector2 = current["valve"]
+		expect(wet.has_area() and w.water_current_at(center)==Vector2.ZERO,"Inactive current produced force")
+		bot.reset_at(valve-Vector2(16,0))
+		system.step()
+		expect(not current["enabled"],"Idle hero activated valve")
+		bot.begin_attack(-1.0)
+		bot.present_animation(bot.ATTACK_NAMES[bot.combo_step] if bot.knight else "attack",1.0,2 if bot.knight else 0)
+		system.step()
+		expect(not current["enabled"],"Wrong-facing attack activated valve")
+		bot.reset_at(valve-Vector2(16,0))
+		bot.begin_attack(1.0)
+		bot.present_animation(bot.ATTACK_NAMES[bot.combo_step] if bot.knight else "attack",1.0,2 if bot.knight else 0)
+		expect(bot.can_hit(valve) and w.is_water(bot.position-Vector2(0,1)),"Valve approach not accessible underwater")
+		system.step()
+		expect(current["enabled"] and not system.activate(i),"Valve did not activate exactly once")
+		expect(w.water_current_at(center).is_equal_approx(flow),"Active current direction or strength")
+		expect(w.water_current_at(Vector2(-500,-500))==Vector2.ZERO,"Current escaped wet region")
+		expect(w.water_current_at(Vector2(wet.position.x,center.y))==Vector2.ZERO,"Current edge abrupt")
+		expect(w.water_current_at(Vector2(wet.position.x+6.0,center.y)).is_equal_approx(flow*0.5),"Current edge fade")
+		bot.position = center+Vector2(0,1)
+		var against: Vector2 = -flow.normalized()
+		var target: Vector2 = bot.swim_target(against.x,against.y)
+		expect(target.dot(against)>0.0,"Swimmer cannot oppose current")
+		expect(bot.swim_target(0.0,0.0).is_equal_approx(Vector2(0,8)+flow),"Current not applied to swim target")
+		expect(bot.swim_target(1.0,-1.0).is_equal_approx(Vector2(92,-85)+flow),"Current modified authored swim response")
+		var saved_pool: Rect2 = w.water_rects[int(current["pool"])]
+		w.water_rects[int(current["pool"])] = Rect2(saved_pool.end,Vector2.ZERO)
+		expect(w.water_current_at(center)==Vector2.ZERO,"Dry current still active")
+		w.water_rects[int(current["pool"])] = saved_pool
+		w.in_bonus = true
+		expect(w.water_current_at(center)==Vector2.ZERO,"Main current leaked into annex")
+		w.in_bonus = false
+	expect(w.water_rects==original_water,"Current modified water volume")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	for current in system.currents:
+		expect(current["enabled"],"Checkpoint lost open valve")
+	w.snapshot = original
+	w.restore_checkpoint()
+	for current in system.currents:
+		expect(not current["enabled"],"Retry retained open valve")
+	expect(w.water_rects==original_water,"Retry modified water volume")
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1539,6 +1598,7 @@ func run() -> void:
 		await test_vine_lifts(w)
 		await test_sandstone_steps(w)
 		test_frozen_springs(w)
+		test_water_currents(w)
 		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():

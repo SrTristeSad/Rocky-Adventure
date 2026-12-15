@@ -35,6 +35,7 @@ const VineLifts = preload("res://scripts/vine_lifts.gd")
 const SandstoneSteps = preload("res://scripts/sandstone_steps.gd")
 const FrozenSprings = preload("res://scripts/frozen_springs.gd")
 const Waterworks = preload("res://scripts/waterworks.gd")
+const WaterCurrents = preload("res://scripts/water_currents.gd")
 const Suspension = preload("res://scripts/suspension.gd")
 const Breaches = preload("res://scripts/breaches.gd")
 const CollapseChain = preload("res://scripts/collapse_chain.gd")
@@ -48,6 +49,7 @@ var vine_lifts = VineLifts.new()
 var sandstone_steps = SandstoneSteps.new()
 var frozen_springs = FrozenSprings.new()
 var waterworks = Waterworks.new()
+var water_currents = WaterCurrents.new()
 var suspension = Suspension.new()
 var breaches = Breaches.new()
 var collapse_chain = CollapseChain.new()
@@ -210,6 +212,7 @@ func _ready() -> void:
 	sandstone_steps.setup(self)
 	frozen_springs.setup(self)
 	waterworks.setup(self)
+	water_currents.setup(self)
 	suspension.setup(self)
 	breaches.setup(self)
 	collapse_chain.setup(self)
@@ -342,7 +345,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"vine_lifts":vine_lifts.snapshot(),"sandstone_steps":sandstone_steps.snapshot(),"frozen_springs":frozen_springs.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"vine_lifts":vine_lifts.snapshot(),"sandstone_steps":sandstone_steps.snapshot(),"frozen_springs":frozen_springs.snapshot(),"waterworks":waterworks.snapshot(),"water_currents":water_currents.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
@@ -474,6 +477,9 @@ func is_sand(p: Vector2) -> bool:
 			return true
 	return false
 
+func water_current_at(p: Vector2) -> Vector2:
+	return water_currents.flow_at(p)
+
 func wind_at(p: Vector2) -> float:
 	var wind: float = 0.0
 	for a in data.get("wind",[]):
@@ -566,6 +572,7 @@ func restore_checkpoint() -> void:
 	sandstone_steps.restore(snapshot.get("sandstone_steps",[]))
 	frozen_springs.restore(snapshot.get("frozen_springs",[]))
 	waterworks.restore(snapshot.get("waterworks",[]))
+	water_currents.restore(snapshot.get("water_currents",[]))
 	suspension.restore(snapshot.get("suspension",[]))
 	breaches.restore(snapshot.get("breaches",[]))
 	secrets.restore(snapshot.get("secrets",{}))
@@ -614,6 +621,7 @@ func _physics_process(delta: float) -> void:
 	sandstone_steps.step(delta)
 	frozen_springs.step()
 	waterworks.step(delta)
+	water_currents.step()
 	suspension.step(delta)
 	collapse_chain.step(delta)
 	secrets.step()
@@ -1010,6 +1018,7 @@ func _draw() -> void:
 	sandstone_steps.draw(camera_pos)
 	frozen_springs.draw(camera_pos)
 	waterworks.draw()
+	water_currents.draw(camera_pos)
 	suspension.draw()
 	breaches.draw()
 	collapse_chain.draw()

@@ -181,6 +181,8 @@ func _draw() -> void:
 	if puzzle_message.is_empty():
 		puzzle_message = w.waterworks.hint()
 	if puzzle_message.is_empty():
+		puzzle_message = w.water_currents.hint()
+	if puzzle_message.is_empty():
 		puzzle_message = w.suspension.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.breaches.hint()

@@ -221,6 +221,10 @@ func step_attack_intent(delta: float, requested: bool, aim: float) -> bool:
 		return true
 	return false
 
+func swim_target(horizontal: float, vertical: float) -> Vector2:
+	# Current assists the swim target rather than applying an unbounded impulse.
+	return Vector2(horizontal*92.0,vertical*93.0+8.0)+world.water_current_at(position+Vector2(0,-1))
+
 func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if frozen:
@@ -301,8 +305,9 @@ func _physics_process(delta: float) -> void:
 		var vertical: float = TouchInput.axis("up", "down")
 		if TouchInput.pressed("jump"):
 			vertical = -1.0
-		velocity.x = move_toward(velocity.x, move * 92.0, 420.0 * delta)
-		velocity.y = move_toward(velocity.y, vertical * 93.0 + 8.0, 400.0 * delta)
+		var target_swim: Vector2 = swim_target(move,vertical)
+		velocity.x = move_toward(velocity.x,target_swim.x,420.0*delta)
+		velocity.y = move_toward(velocity.y,target_swim.y,400.0*delta)
 		if vertical < -0.5 and position.y - world.surface_y(position + Vector2(0,-1)) < 12.0:
 			velocity.y = -220.0
 		if air <= 0.0:
