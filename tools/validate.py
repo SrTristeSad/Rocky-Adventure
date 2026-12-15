@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.53.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.54.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1186,3 +1186,18 @@ assert "toggle_diagnostics" in game_src and "save_diagnostics" in game_src
 assert 'game.probe.enabled and game.state=="play"' in hud_src and "game.probe.hud_lines()" in hud_src
 assert "test_performance_probe()" in smoke and "Paused time entered diagnostics" in smoke
 print("PASS: opt-in diagnostics, bounded history, pause/focus separation and local report wiring.")
+
+# Android test packaging includes FileAccess JSON, not only imported resources.
+preset=(ROOT/"export_presets.cfg").read_text(encoding="utf-8")
+assert 'name="Android Teste"' in preset and 'platform="Android"' in preset
+assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
+assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
+assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
+assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
+assert 'version/code=54' in preset and 'version/name=""' in preset
+assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
+assert 'keystore/' not in preset
+import unittest
+suite=unittest.defaultTestLoader.discover(str(ROOT/"tools"),pattern="test_android_test.py")
+assert unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
+print("PASS: Android export preset and APK/report fixture tests (not a real APK).")

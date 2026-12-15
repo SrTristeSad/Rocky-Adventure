@@ -378,3 +378,7 @@ Disponível na branch `development/android-diagnostics`, sem alterar a main enqu
 ## Validação local independente do CI
 
 Enquanto o GitHub Actions não fornece os logs de falha, a branch experimental inclui `validar-local.bat` e `tools/validate_local.py`. Rode `validar-local.bat --static-only` para a análise estática, ou informe o executável do Godot 4.3 com `--godot` para rodar os testes no motor. A opção `--visual` inclui as 90 capturas. Os logs ficam em `.validation/`. Quatro testes unitários do executor passaram em Linux; a execução completa do jogo e do BAT em Windows ainda precisa ser confirmada. Consulte `docs/local-validation.md`.
+
+## Pacote Android experimental — v0.54
+
+A branch experimental recebeu o preset Android Teste e o comando `android-teste.bat build`, que exige validação completa, exportação debug, conferência dos 30 mapas e assinatura. O comando `android-teste.bat report` recupera o diagnóstico local do APK debug via ADB. Veja `docs/android-test-v054.md` para requisitos, logs e checklist. O pacote usa identificador provisório separado da futura publicação, sem chaves no repositório. Ainda não foi gerado ou instalado um APK real; o GitHub Actions continua sem logs e a main permanece intacta.

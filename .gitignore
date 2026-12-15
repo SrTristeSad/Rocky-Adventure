@@ -8,3 +8,9 @@ assets/fantasy/
 # Local validation output and Python cache.
 .validation/
 __pycache__/
+
+# Local Android signing material must never be committed.
+*.keystore
+*.jks
+*.apk
+*.aab
