@@ -61,3 +61,7 @@ Cinco novos testes Python do parser e da sequência de ADB foram executados nest
 ## Atualização v0.55
 
 O preset de teste passou a incluir a feature `rocky_test` (versão de código 56). O modo teste permite selecionar todas as fases sem escrever o progresso da campanha. As verificações da v0.54.1 continuam intactas. Veja `docs/test-sandbox-v055.md`.
+
+## Correção v0.55.1 — exportador Android
+
+A revisão encontrou uma corrupção real em tools/android_test.py, com código duplicado dentro de expressões regulares e uma segunda implementação de build. O arquivo foi reconstruído, preservando os comandos build, verify, device e report, a assinatura e a inspeção do manifesto. A versão do projeto é 0.55.1, code 57. O executor rejeita configurações de versão ausentes ou ambíguas, impede a exportação após falha no smoke test e coloca pacotes com manifesto inválido em quarentena (.unverified). Seis testes novos exercitam a entrada Python, versão, fluxo de build, rejeição, quarentena e verificação sem instalação. A validação local Python dos 19 testes passou; as ferramentas de exportação e os APKs nesses testes são simulados. O Godot e o SDK não estão disponíveis neste ambiente, portanto o motor, APK real e Android físico continuam pendentes. Nenhuma mecânica ou save de campanha foi alterado.
