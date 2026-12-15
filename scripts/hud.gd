@@ -173,6 +173,8 @@ func _draw() -> void:
 	if puzzle_message.is_empty():
 		puzzle_message = w.tree_bridges.hint()
 	if puzzle_message.is_empty():
+		puzzle_message = w.vine_lifts.hint()
+	if puzzle_message.is_empty():
 		puzzle_message = w.waterworks.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.suspension.hint()

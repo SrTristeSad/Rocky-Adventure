@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.41.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.42.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -891,3 +891,30 @@ assert "HazardSignals.safe_boundary(world,float(chase" in events
 assert "w.nearby_pulse_hint()" in hud_src and "event_message = w.collapse_chain.hint()" in hud_src
 assert "test_hazard_signals(w)" in smoke
 print("PASS: synchronized timed hazard cues, falling-trap warnings, chase boundary and priority hints.")
+
+# Optional natural deck releases: no existing terrain is removed or blocked.
+vine_stages=[(i,d) for i,d in enumerate(levels,1) if d.get("vine_lifts")]
+assert [i for i,d in vine_stages]==[2,3]
+assert sum(len(d["vine_lifts"]) for i,d in vine_stages)==3
+for i,d in vine_stages:
+    assert d["theme"]=="forest"
+    for lift in d["vine_lifts"]:
+        x,y,w,h=lift["deck"]
+        landing=lift["landing_y"]
+        kx,ky=lift["knot"]
+        assert 0<=x<x+w<=d["width"] and 0<=y<landing<landing+h<=d["height"]
+        assert 1.0<=landing-y<=4.0 and 2.0<=w<=5.0
+        assert any(g[1]==ky and g[0]+.44<=kx<=g[0]+g[2]-.44 for g in d["ground"])
+        assert not any(rect_overlap([kx-.44,ky-1.5,.88,1.5],g) for g in d.get("hazards",[]))
+        assert not any(rect_overlap([x,y,w,landing-y+h],g) for g in d["ground"]+d.get("hazards",[]))
+vine_src=(ROOT/"scripts"/"vine_lifts.gd").read_text(encoding="utf-8")
+assert 'world.body_for(landing,true)' in vine_src and 'collider.disabled = true' in vine_src
+assert 'world.hero.can_hit(lift["knot"])' in vine_src
+assert 'collider.set_deferred("disabled",false)' in vine_src
+assert 'vine_lifts.setup(self)' in world_src and 'vine_lifts.step(delta)' in world_src
+assert 'vine_lifts.snapshot()' in world_src and 'vine_lifts.restore(snapshot.get("vine_lifts",[]))' in world_src
+assert 'vine_lifts.draw(camera_pos)' in world_src and 'w.vine_lifts.hint()' in hud_src
+assert 'await test_vine_lifts(w)' in smoke
+root=ET.parse(ROOT/"assets"/"medieval"/"vine_knots.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(48,24)
+print("PASS: three optional vine crossings, clear swept geometry, supported knots, snapshot and collision wiring.")

@@ -210,6 +210,45 @@ func test_workshop(game) -> void:
 	game.save_path = valid_path
 	game.show_menu()
 
+func test_vine_lifts(w) -> void:
+	var system = w.vine_lifts
+	expect(system.lifts.size()==w.data.get("vine_lifts",[]).size(),"Vine lift manifest")
+	if system.lifts.is_empty():
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var tex: Texture2D = preload("res://scripts/art.gd").tex(system.KNOTS)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(48,24),"Vine knot atlas")
+	w.hero.frozen = true
+	for i in range(system.lifts.size()):
+		var lift: Dictionary = system.lifts[i]
+		var collider: CollisionShape2D = lift["collider"]
+		var start: Rect2 = lift["deck"]
+		var end: Rect2 = lift["landing"]
+		expect(lift["state"]=="tied" and collider.disabled and collider.one_way_collision,"Bundled deck started solid")
+		expect(collider.shape.size==end.size,"Vine deck collision geometry")
+		expect(system.activate(i) and not system.activate(i),"Duplicate vine release")
+		system.advance(i,system.LOWER_TIME*0.5)
+		var half: Rect2 = system.deck_rect(lift)
+		expect(lift["state"]=="lowering" and collider.disabled and half.position.y>start.position.y and half.position.y<end.position.y,"Premature deck collision")
+		expect(not bool(system.snapshot()[i]),"Partial descent persisted")
+		system.advance(i,system.LOWER_TIME)
+		await process_frame
+		expect(lift["state"]=="ready" and not collider.disabled and system.deck_rect(lift).is_equal_approx(end),"Settled deck failed")
+		expect(bool(system.snapshot()[i]),"Settled deck not recorded")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	w.hero.frozen = true
+	await process_frame
+	for lift in system.lifts:
+		expect(lift["state"]=="ready" and not lift["collider"].disabled,"Checkpoint lost ready vine deck")
+	w.snapshot = original
+	w.restore_checkpoint()
+	w.hero.frozen = true
+	await process_frame
+	for lift in system.lifts:
+		expect(lift["state"]=="tied" and lift["collider"].disabled,"Retry retained released deck")
+	w.hero.frozen = false
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1371,6 +1410,7 @@ func run() -> void:
 		test_linked_bridge(w)
 		test_collapse_chain(w)
 		test_breaches(w)
+		await test_vine_lifts(w)
 		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
