@@ -38,7 +38,11 @@ func _ready() -> void:
 	sprite = AnimatedSprite2D.new()
 	var frames := SpriteFrames.new()
 	var atlas: Texture2D = Art.GuardAtlas if elite else Art.SkeletonAtlas
-	var counts: Array[int] = [6,10,15,5,15] if elite else COUNTS
+	var counts: Array[int] = []
+	if elite:
+		counts.assign([6,10,15,5,15])
+	else:
+		counts.assign(COUNTS)
 	for row in range(NAMES.size()):
 		var anim: String = NAMES[row]
 		frames.add_animation(anim)
