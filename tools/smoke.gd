@@ -596,6 +596,54 @@ func test_steam_vents(w) -> void:
 		w.snapshot = original
 		w.restore_checkpoint()
 
+func test_stage_interact_touch(game) -> void:
+	var w = game.world
+	var control = game.touch_controls
+	var old_mode: int = game.touch_mode
+	game.touch_mode = 1
+	game.sync_touch_controls()
+	var expected: bool = not w.bonus.is_empty() or not w.mine_carts.carts.is_empty() or not w.steam_vents.vents.is_empty()
+	expect(control.available("interact")==expected,"Mobile interact visibility mismatch: %s" % w.data["name"])
+	var at: Vector2 = control.BUTTONS["interact"].get_center()
+	control.finger_down(99,at)
+	var input = preload("res://scripts/touch_input.gd")
+	expect(input.pressed("interact")==expected,"Mobile interact press mismatch: %s" % w.data["name"])
+	control.finger_up(99,at)
+	expect(not input.pressed("interact"),"Mobile interact remained pressed")
+	game.touch_mode = old_mode
+	game.sync_touch_controls()
+
+func test_pacing_checkpoints(w) -> void:
+	var checks: Dictionary = {1:Vector2(79,14),4:Vector2(54,13),6:Vector2(64.5,12),8:Vector2(64.25,17),18:Vector2(48,11),23:Vector2(57.5,15),25:Vector2(53.5,12)}
+	var number: int = (int(w.data["region"])-1)*5+int(w.data["stage"])
+	if not checks.has(number):
+		return
+	var pt: Vector2 = checks[number]*16.0
+	var index: int = -1
+	for i in range(w.data["checkpoints"].size()):
+		if w.point(w.data["checkpoints"][i])==pt:
+			index = i
+			break
+	expect(index>=0,"New pacing checkpoint missing")
+	if index<0:
+		return
+	var old_checkpoint: Vector2 = w.checkpoint
+	var old_index: int = w.active_checkpoint
+	var old_snapshot: Dictionary = w.snapshot.duplicate(true)
+	var old_attempts: int = w.attempts
+	w.hero.reset_at(pt)
+	w.hero.hp = 2
+	w._physics_process(0.0)
+	expect(w.active_checkpoint==index and w.checkpoint==pt,"New checkpoint did not activate: %s" % w.data["name"])
+	expect(w.hero.hp==3,"Checkpoint healing failed")
+	expect(w.attempts==old_attempts,"Checkpoint modified attempt count")
+	w.restore_checkpoint()
+	expect(w.hero.position==pt and w.active_checkpoint==index,"New checkpoint did not restore hero")
+	w.checkpoint = old_checkpoint
+	w.active_checkpoint = old_index
+	w.snapshot = old_snapshot
+	w.restore_checkpoint()
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1724,6 +1772,8 @@ func run() -> void:
 		expect(is_instance_valid(game.world.hero),"Player creation failed: %d" % (i+1))
 		expect(game.world.data.get("stage",0)==i%5+1,"Stage metadata mismatch")
 		var w = game.world
+		test_stage_interact_touch(game)
+		test_pacing_checkpoints(w)
 		if i==0:
 			test_hero_controls(w)
 			test_hero_motion(w)

@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.47.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.48.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1074,3 +1074,31 @@ assert 'await test_steam_vents(w)' in smoke
 root=ET.parse(ROOT/"assets"/"medieval"/"steam_vents.svg").getroot()
 assert (int(root.attrib["width"]),int(root.attrib["height"]))==(128,96)
 print("PASS: three timed steam lifts, safe approaches, one-way landings, shared impulse and checkpoint wiring.")
+
+# Campaign pacing audit: seven new supported checkpoints; timed canal challenge
+# retains its original single-run rule. Existing checkpoints remain in place.
+pacing_checkpoints={1:[79,14],4:[54,13],6:[64.5,12],8:[64.25,17],18:[48,11],23:[57.5,15],25:[53.5,12]}
+def max_checkpoint_gap(d):
+    xs=[d["spawn"][0]]+[p[0] for p in d.get("checkpoints",[])]+[d["goal"][0]]
+    assert xs==sorted(xs)
+    return max(b-a for a,b in zip(xs,xs[1:]))
+for i,d in enumerate(levels,1):
+    if i==19:
+        assert not d["checkpoints"] and d["time_limit"]==45
+    else:
+        assert max_checkpoint_gap(d)<50, (i,"overlong checkpoint gap")
+    if i not in pacing_checkpoints: continue
+    x,y=pacing_checkpoints[i]
+    assert [x,y] in d["checkpoints"]
+    assert any(g[1]==y and g[0]+.75<=x<=g[0]+g[2]-.75 for g in d["ground"])
+    assert not any(rect_overlap([x-.5,y-1.5,1,1.5],g) for g in d["ground"]+d.get("hazards",[])+d.get("pulse",[])+d.get("lava",[])+d.get("sand",[]))
+    assert not any(abs(e[1]-y)<2 and e[2]-1.5<=x<=e[3]+1.5 for e in d["enemies"])
+    assert all(abs(x-e[0])>=3 for e in d.get("falling_traps",[]))
+    assert all(math.dist((x,y),e[:2])>=1.5 for e in d.get("crates",[]))
+    if d.get("bonus"): assert math.dist((x,y),d["bonus"]["entry"])>=2
+    assert not any(rect_overlap([x-.75,y-2,1.5,2],[min(e[0],e[0]+e[2])-1.25,min(e[1],e[1]+e[3])-1.25,abs(e[2])+2.5,abs(e[3])+2.5]) for e in d.get("saws",[]))
+touch_src=(ROOT/"scripts"/"touch_controls.gd").read_text(encoding="utf-8")
+assert "not w.mine_carts.carts.is_empty()" in touch_src and "not w.steam_vents.vents.is_empty()" in touch_src
+assert "test_stage_interact_touch(game)" in smoke
+assert "test_pacing_checkpoints(w)" in smoke
+print("PASS: 30-stage checkpoint spacing audit, seven supported safe additions, timed canal exception and mobile mechanism controls.")

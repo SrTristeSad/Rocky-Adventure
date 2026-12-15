@@ -190,7 +190,12 @@
       1
     ]
   ],
-  "checkpoints": [],
+  "checkpoints": [
+    [
+      48,
+      11
+    ]
+  ],
   "decor": [
     [
       4,
