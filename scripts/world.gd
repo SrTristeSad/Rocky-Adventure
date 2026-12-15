@@ -37,6 +37,7 @@ const FrozenSprings = preload("res://scripts/frozen_springs.gd")
 const Waterworks = preload("res://scripts/waterworks.gd")
 const WaterCurrents = preload("res://scripts/water_currents.gd")
 const MineCarts = preload("res://scripts/mine_carts.gd")
+const SteamVents = preload("res://scripts/steam_vents.gd")
 const Suspension = preload("res://scripts/suspension.gd")
 const Breaches = preload("res://scripts/breaches.gd")
 const CollapseChain = preload("res://scripts/collapse_chain.gd")
@@ -52,6 +53,7 @@ var frozen_springs = FrozenSprings.new()
 var waterworks = Waterworks.new()
 var water_currents = WaterCurrents.new()
 var mine_carts = MineCarts.new()
+var steam_vents = SteamVents.new()
 var suspension = Suspension.new()
 var breaches = Breaches.new()
 var collapse_chain = CollapseChain.new()
@@ -216,6 +218,7 @@ func _ready() -> void:
 	waterworks.setup(self)
 	water_currents.setup(self)
 	mine_carts.setup(self)
+	steam_vents.setup(self)
 	suspension.setup(self)
 	breaches.setup(self)
 	collapse_chain.setup(self)
@@ -348,7 +351,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"vine_lifts":vine_lifts.snapshot(),"sandstone_steps":sandstone_steps.snapshot(),"frozen_springs":frozen_springs.snapshot(),"waterworks":waterworks.snapshot(),"water_currents":water_currents.snapshot(),"mine_carts":mine_carts.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"vine_lifts":vine_lifts.snapshot(),"sandstone_steps":sandstone_steps.snapshot(),"frozen_springs":frozen_springs.snapshot(),"waterworks":waterworks.snapshot(),"water_currents":water_currents.snapshot(),"mine_carts":mine_carts.snapshot(),"steam_vents":steam_vents.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
@@ -577,6 +580,7 @@ func restore_checkpoint() -> void:
 	waterworks.restore(snapshot.get("waterworks",[]))
 	water_currents.restore(snapshot.get("water_currents",[]))
 	mine_carts.restore(snapshot.get("mine_carts",[]))
+	steam_vents.restore(snapshot.get("steam_vents",[]))
 	suspension.restore(snapshot.get("suspension",[]))
 	breaches.restore(snapshot.get("breaches",[]))
 	secrets.restore(snapshot.get("secrets",{}))
@@ -627,6 +631,7 @@ func _physics_process(delta: float) -> void:
 	waterworks.step(delta)
 	water_currents.step()
 	mine_carts.step(delta)
+	steam_vents.step(delta)
 	suspension.step(delta)
 	collapse_chain.step(delta)
 	secrets.step()
@@ -644,6 +649,8 @@ func _physics_process(delta: float) -> void:
 			break
 	if spring_cooldown<=0.0:
 		frozen_springs.launch_near(p,hero.is_on_floor())
+	if spring_cooldown<=0.0:
+		steam_vents.launch_near(p,hero.is_on_floor())
 	for i in range(data.get("pulse",[]).size()):
 		var a: Array = data["pulse"][i]
 		if HazardSignals.pulse_dangerous(pulse_phase(i)) and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
@@ -1025,6 +1032,7 @@ func _draw() -> void:
 	waterworks.draw()
 	water_currents.draw(camera_pos)
 	mine_carts.draw(camera_pos)
+	steam_vents.draw(camera_pos)
 	suspension.draw()
 	breaches.draw()
 	collapse_chain.draw()

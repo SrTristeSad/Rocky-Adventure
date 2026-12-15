@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.46.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.47.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1043,3 +1043,34 @@ assert "world.remove_child(previous)" in cart_src and "previous.queue_free()" in
 assert 'cart["body"] = body' in cart_src
 assert "Restored cart missing at its physical station" in smoke and "Physical return trip failed" in smoke
 print("PASS: minecart checkpoint body recreation and bidirectional physical transport regression.")
+
+# Steam lifts are optional, with clear approaches and one-way elevated landings.
+steam_stages=[(i,d) for i,d in enumerate(levels,1) if d.get("steam_vents")]
+assert [i for i,d in steam_stages]==[26,28]
+assert sum(len(d["steam_vents"]) for i,d in steam_stages)==3
+for i,d in steam_stages:
+    assert d["theme"]=="lava"
+    for q in d["steam_vents"]:
+        x,y=q["pad"]
+        vx,vy=q["valve"]
+        assert y==vy and 1.5<=abs(x-vx)<=3
+        obstacles=d["ground"]+d.get("lava",[])+d.get("hazards",[])+d.get("pulse",[])
+        for sx,sy in [q["pad"],q["valve"]]:
+            assert any(g[1]==sy and g[0]+.75<=sx<=g[0]+g[2]-.75 for g in d["ground"])
+            assert not any(rect_overlap([sx-.5,sy-1.5,1,1.5],g) for g in obstacles)
+            assert all(math.dist((sx,sy),p)>=1.5 for p in d.get("springs",[]))
+            if d.get("bonus"): assert math.dist((sx,sy),d["bonus"]["entry"])>=3
+        targets=[g for g in d["ground"] if g[3]==1 and 2<=y-g[1]<=5 and g[0]+.45<=x<=g[0]+g[2]-.45]
+        assert targets
+        assert not any(rect_overlap([x-.44,targets[0][1]-1.5,.88,y-targets[0][1]+1.5],g) for g in d["ground"] if g[3]!=1)
+steam_src=(ROOT/"scripts"/"steam_vents.gd").read_text(encoding="utf-8")
+assert "CHARGE_TIME: float = 0.90" in steam_src and "ACTIVE_END: float = 2.0" in steam_src and "CYCLE: float = 3.60" in steam_src
+assert 'TouchInput.just_pressed("interact")' in steam_src and 'phase(vent)=="active" and world.try_spring_at' in steam_src
+assert 'steam_vents.setup(self)' in world_src and 'steam_vents.step(delta)' in world_src
+assert 'steam_vents.snapshot()' in world_src and 'steam_vents.restore(snapshot.get("steam_vents",[]))' in world_src
+assert 'steam_vents.draw(camera_pos)' in world_src and 'w.steam_vents.hint()' in hud_src
+assert 'steam_vents.launch_near(p,hero.is_on_floor())' in world_src
+assert 'await test_steam_vents(w)' in smoke
+root=ET.parse(ROOT/"assets"/"medieval"/"steam_vents.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(128,96)
+print("PASS: three timed steam lifts, safe approaches, one-way landings, shared impulse and checkpoint wiring.")

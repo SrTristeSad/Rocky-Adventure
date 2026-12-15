@@ -185,6 +185,8 @@ func _draw() -> void:
 	if puzzle_message.is_empty():
 		puzzle_message = w.mine_carts.hint()
 	if puzzle_message.is_empty():
+		puzzle_message = w.steam_vents.hint()
+	if puzzle_message.is_empty():
 		puzzle_message = w.suspension.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.breaches.hint()

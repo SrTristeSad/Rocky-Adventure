@@ -525,6 +525,77 @@ func test_mine_carts(w) -> void:
 		w.restore_checkpoint()
 	bot.frozen = false
 
+func test_steam_vents(w) -> void:
+	var system = w.steam_vents
+	expect(system.vents.size()==w.data.get("steam_vents",[]).size(),"Steam vent manifest")
+	if system.vents.is_empty():
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var bot = w.hero
+	var tex: Texture2D = preload("res://scripts/art.gd").tex(system.ATLAS)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(128,96),"Steam atlas")
+	if is_instance_valid(tex):
+		var img: Image = tex.get_image()
+		for i in range(4):
+			expect(img.get_region(Rect2i(i*32,0,32,64)).get_used_rect().has_area(),"Empty steam plume frame")
+			expect(img.get_region(Rect2i(i*32,64,32,32)).get_used_rect().has_area(),"Empty steam device frame")
+	for i in range(system.vents.size()):
+		var vent: Dictionary = system.vents[i]
+		var valve: Vector2 = vent["valve"]
+		var pad: Vector2 = vent["pad"]
+		bot.reset_at(valve)
+		w.spring_cooldown = 0.0
+		expect(system.phase(vent)=="off" and not system.launch_near(pad,true),"Closed steam vent launched")
+		expect(not system.request(valve,false) and not system.request(valve+Vector2(16,0),true),"Invalid steam valve command")
+		expect(system.request(valve,true) and system.phase(vent)=="charging","Steam valve failed to start")
+		system.advance(i,system.CHARGE_TIME-0.01)
+		expect(system.phase(vent)=="charging" and not system.launch_near(pad,true),"Steam jet fired before warning ended")
+		system.advance(i,0.02)
+		expect(system.phase(vent)=="active","Steam jet did not start")
+		expect(not system.launch_near(pad,false) and not system.launch_near(pad+Vector2(12,0),true),"Steam jet launched outside pad")
+		bot.position = pad
+		expect(system.launch_near(pad,true) and bot.velocity.y==-370.0 and bot.spring_launch_timer>0.0,"Steam jet impulse")
+		expect(not system.launch_near(pad,true),"Steam jet ignored shared cooldown")
+		w.spring_cooldown = 0.0
+		system.advance(i,system.ACTIVE_END-float(vent["age"])+0.01)
+		expect(system.phase(vent)=="cooling" and not system.launch_near(pad,true),"Cooling jet launched")
+		system.advance(i,system.CYCLE-float(vent["age"])+0.01)
+		expect(system.phase(vent)=="charging","Steam cycle failed to wrap")
+		expect(system.request(valve,true) and system.phase(vent)=="off" and float(vent["age"])==0.0,"Steam valve did not close")
+		expect(system.request(valve,true),"Steam valve did not reopen")
+		system.advance(i,1.2)
+		w.in_bonus = true
+		expect(not system.launch_near(pad,true) and not system.request(valve,true),"Steam leaked into bonus room")
+		w.in_bonus = false
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	for vent in system.vents:
+		expect(vent["enabled"] and system.phase(vent)=="charging" and float(vent["age"])==0.0,"Checkpoint failed to restart steam warning")
+	w.snapshot = original
+	w.restore_checkpoint()
+	for vent in system.vents:
+		expect(system.phase(vent)=="off","Retry retained open steam valve")
+	# In the first tower, the real hero must rise through a one-way platform
+	# and land on it using only the steam impulse and ordinary gravity.
+	if int(w.data["stage"])==3:
+		var first: Dictionary = system.vents[0]
+		var pad: Vector2 = first["pad"]
+		bot.reset_at(pad-Vector2(0,4))
+		expect(system.request(first["valve"],true),"Physical steam valve failed")
+		var launched: bool = false
+		var landed: bool = false
+		for tick in range(180):
+			await physics_frame
+			if bot.velocity.y<-250.0:
+				launched = true
+			if launched and bot.is_on_floor() and absf(bot.position.y-(pad.y-48.0))<3.0:
+				landed = true
+				break
+		expect(launched,"Physical steam launch missing")
+		expect(landed,"Steam failed to reach elevated platform: feet=%s pad=%s" % [bot.position,pad])
+		w.snapshot = original
+		w.restore_checkpoint()
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1691,6 +1762,7 @@ func run() -> void:
 		test_frozen_springs(w)
 		test_water_currents(w)
 		await test_mine_carts(w)
+		await test_steam_vents(w)
 		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():
