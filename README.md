@@ -398,3 +398,7 @@ A revisão encontrou uma corrupção real em tools/android_test.py, com código 
 ## Proteção de campanha — v0.56 experimental
 
 A gravação usa um arquivo temporário verificado, mantém a geração anterior em `.bak` e recupera automaticamente a cópia válida se o principal estiver ilegível. O formato antigo é preservado, assim como a transação de compra da oficina. O modo de teste continua sem escrever os saves. Consulte `docs/campaign-save-v056.md`. As novas regressões no motor aguardam confirmação; a branch principal permanece intacta.
+
+## Recuperação de salvamento — v0.56.1 experimental
+
+Uma falha de escrita agora oferece **Tentar salvar** no resultado, na pausa e no menu. O progresso permanece em memória enquanto a sessão estiver aberta. Compras revertidas não geram cobrança pendente, e o sandbox permanece isolado. Consulte `docs/campaign-save-v056.md`. A regressão no Godot ainda aguarda confirmação; a main não foi alterada.

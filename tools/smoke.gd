@@ -61,6 +61,79 @@ func test_campaign_storage() -> void:
 	expect(Store.load_best(path)["source"]=="missing","Storage fixture cleanup")
 	print("PASS: campaign legacy save, verified commit, backup recovery, pending isolation and write failure")
 
+func test_save_retry(game) -> void:
+	var original: Dictionary = {"path":game.save_path,"records":game.records.duplicate(true),
+		"spent":game.spent_coins,"selected":game.selected_module,"current":game.current,
+		"touch":game.touch_mode,"sound":game.sound_enabled,"shake":game.shake_enabled,
+		"pending":game.save_pending,"notice":game.save_notice}
+	game.show_menu()
+	var path: String = "user://rocky_retry_%d.cfg" % Time.get_ticks_usec()
+	game.save_path = path
+	game.load_progress()
+	game.current = 0
+	expect(game.save_progress(),"Retry fixture initial save")
+	var blocker: String = game.CampaignSave.absolute(path+game.CampaignSave.PENDING)
+	expect(DirAccess.make_dir_absolute(blocker)==OK,"Could not block save fixture")
+	var baseline: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	game.start_level(0)
+	game.world.coins = 13
+	game.world.gems = 2
+	game.world.elapsed = 12.0
+	game.on_finish()
+	expect(game.state=="win" and game.save_pending and game.records.has("0"),"Failed completion lost progress in memory")
+	expect(game.save_retry_button.visible and not game.save_retry_button.disabled,"Result retry missing")
+	expect(not game.retry_pending_save() and game.save_pending,"Retry succeeded while blocked")
+	expect(FileAccess.get_file_as_bytes(path)==baseline,"Failed retry changed committed save")
+	game.return_to_campaign()
+	expect(game.campaign_menu.save_retry_button.visible,"Menu lost pending retry")
+	expect(game.map_available(1),"Failed save hid in-memory unlock")
+	# Sandbox can neither commit pending real progress nor clear it.
+	game.begin_test_session()
+	expect(game.save_pending and not game.campaign_menu.save_retry_button.visible,"Sandbox exposed real retry")
+	expect(not game.retry_pending_save(),"Sandbox retried real save")
+	game.end_test_session()
+	expect(game.save_pending and game.records.has("0"),"Sandbox lost pending campaign")
+	expect(DirAccess.remove_absolute(blocker)==OK,"Could not unblock save fixture")
+	expect(game.retry_pending_save() and not game.save_pending,"Retry did not commit pending result")
+	var saved: ConfigFile = game.CampaignSave.read_valid(path)
+	expect(saved!=null and saved.get_value("progress","records",{})==game.records,"Retry saved wrong result")
+	expect(not game.campaign_menu.save_retry_button.visible,"Successful retry still offered")
+	# Failed module payment is rolled back and must not invent pending changes.
+	game.selected_module = "repair"
+	expect(game.save_progress(),"Could not save module fixture")
+	game.start_level(0)
+	game.world.hero.hp = 2
+	expect(DirAccess.make_dir_absolute(blocker)==OK,"Could not block module payment")
+	var balance: int = game.wallet()
+	expect(not game.activate_module() and game.wallet()==balance and not game.save_pending,"Rolled-back purchase created dirty save")
+	# A real unsaved setting stays pending, even if a later purchase fails.
+	game.pause_game()
+	game.toggle_feedback("sound")
+	expect(game.save_pending and game.save_retry_button.visible,"Pause did not expose failed setting save")
+	game.resume_game()
+	expect(not game.activate_module() and game.save_pending and game.wallet()==balance,"Rolled-back purchase lost earlier dirty save")
+	game.pause_game()
+	expect(DirAccess.remove_absolute(blocker)==OK,"Could not unblock settings")
+	expect(game.retry_pending_save() and not game.save_pending,"Pause retry failed")
+	expect(game.save_retry_button.disabled and game.save_retry_button.text=="Progresso salvo","Pause success feedback missing")
+	saved = game.CampaignSave.read_valid(path)
+	expect(saved!=null and bool(saved.get_value("feedback","sound",true))==game.sound_enabled,"Settings retry not persisted")
+	expect(game.wallet()==balance and not game.world.module_used,"Retry unexpectedly purchased module")
+	game.show_menu()
+	game.CampaignSave.cleanup_test_files(path)
+	game.save_path = original["path"]
+	game.records = original["records"]
+	game.spent_coins = int(original["spent"])
+	game.selected_module = str(original["selected"])
+	game.current = int(original["current"])
+	game.touch_mode = int(original["touch"])
+	game.sound_enabled = bool(original["sound"])
+	game.shake_enabled = bool(original["shake"])
+	game.save_pending = bool(original["pending"])
+	game.save_notice = str(original["notice"])
+	game.show_menu()
+	print("PASS: retry failed campaign result and settings, preserve rollback and sandbox isolation")
+
 func test_performance_probe() -> void:
 	var Probe = preload("res://scripts/performance_probe.gd")
 	var p = Probe.new()
@@ -2154,6 +2227,7 @@ func run() -> void:
 	expect(not game.map_available(29),"Final stage must be locked")
 	test_campaign_menu(game)
 	test_alpha_sandbox(game)
+	test_save_retry(game)
 	test_fantasy(game)
 	await test_touch_controls(game)
 	for i in range(30):

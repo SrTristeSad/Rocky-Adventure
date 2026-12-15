@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.56.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.56.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1194,7 +1194,7 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=58' in preset and 'version/name=""' in preset
+assert 'version/code=59' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest
@@ -1243,3 +1243,12 @@ assert "Backup recuperado" in game_src and "game.save_notice" in campaign_src
 assert "test_campaign_storage()" in smoke and "Interrupted commit lost previous backup" in smoke
 assert "Sandbox changed campaign backup" in smoke
 print("PASS: campaign save transaction, recovery and sandbox regression wiring.")
+
+# Persistent failures remain retryable without replaying a completed stage.
+assert "save_pending = result!=OK" in game_src and "func retry_pending_save() -> bool:" in game_src
+assert "if test_session or not save_pending:" in game_src
+assert game_src.count("save_pending = pending_before")==2
+assert "make_save_retry(input_row)" in game_src and "make_save_retry(report_row)" in game_src
+assert "save_retry_button.visible = game.save_pending and not game.test_session" in campaign_src
+assert "test_save_retry(game)" in smoke and "Rolled-back purchase lost earlier dirty save" in smoke
+print("PASS: pending-save retry controls and rollback regression wiring.")

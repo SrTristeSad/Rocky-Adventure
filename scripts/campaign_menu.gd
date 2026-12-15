@@ -17,6 +17,7 @@ var detail: Label
 var play_button: Button
 var continue_button: Button
 var test_button: Button
+var save_retry_button: Button
 
 func setup(owner_game, index: int) -> void:
 	game = owner_game
@@ -87,7 +88,13 @@ func _ready() -> void:
 	content.add_theme_constant_override("separation",3)
 	margin.add_child(content)
 	text_label(content,"ROCKY ADVENTURE",18,GOLD)
-	summary = text_label(content,"",10,Color("bbcbd1"))
+	var summary_row := HBoxContainer.new()
+	summary_row.add_theme_constant_override("separation",4)
+	content.add_child(summary_row)
+	summary = text_label(summary_row,"",10,Color("bbcbd1"))
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_retry_button = make_button(summary_row,"Tentar salvar",retry_save)
+	save_retry_button.hide()
 	var regions := HBoxContainer.new()
 	regions.add_theme_constant_override("separation",4)
 	content.add_child(regions)
@@ -167,12 +174,17 @@ func refresh() -> void:
 			status.text = "Bloqueada"
 			status.add_theme_color_override("font_color",MUTED)
 	region_title.text = "%d. %s   %d/%d" % [region+1,game.REGIONS[region],completed,game.REGION_SIZE]
+	summary.add_theme_color_override("font_color",Color("bbcbd1"))
+	save_retry_button.visible = game.save_pending and not game.test_session
 	if game.test_session:
 		summary.text = "TESTE · 30 fases livres · progresso temporário (%d/%d)" % [game.records.size(),game.LEVELS]
 		summary.add_theme_color_override("font_color",GOLD)
 	else:
 		summary.text = "Campanha %02d/%d   |   Baús %02d/12   |   Moedas %d" % [game.records.size(),game.LEVELS,game.treasures_found(),game.wallet()]
-		if not game.save_notice.is_empty():
+		if game.save_pending:
+			summary.text = "Save pendente · Campanha %02d/%d" % [game.records.size(),game.LEVELS]
+			summary.add_theme_color_override("font_color",GOLD)
+		elif not game.save_notice.is_empty():
 			summary.text = "%s · Campanha %02d/%d" % [game.save_notice,game.records.size(),game.LEVELS]
 			summary.add_theme_color_override("font_color",GOLD)
 	previous_button.disabled = region==0
@@ -190,6 +202,9 @@ func refresh() -> void:
 		detail.text = "Medalhas %d/3   |   Baú %s" % [int(record.get("medals",1)),"recuperado" if bool(record.get("treasure",false)) else "não recuperado"]
 	else:
 		detail.text = str(game.level_data(index).get("objective","Alcance a saída"))
+
+func retry_save() -> void:
+	game.retry_pending_save()
 
 func toggle_test() -> void:
 	game.call_deferred("toggle_test_session")

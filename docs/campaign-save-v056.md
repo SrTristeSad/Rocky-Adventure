@@ -18,3 +18,11 @@ Não é um sistema de backups ilimitados nem garantia contra falha física, limp
 A regressão no Godot exercita save antigo, gravação confirmada, igualdade após leitura, corrupção da estrutura do principal, recuperação do backup, preservação de bytes válidos, arquivo pendente não confirmado, interrupção simulada entre renomes, bloqueio de escrita por diretório e dados inválidos. Também verifica que o sandbox não modifica os arquivos de campanha e limpa somente saves temporários dos próprios testes. A validação estática verifica a ligação do protocolo com o jogo.
 
 O run 49608717382 da v0.55.1 continua sem logs acessíveis. Os testes do motor desta atualização ainda não foram executados com sucesso; não existe validação em Android real. A main permanece intacta.
+
+## Revisão v0.56.1 — nova tentativa de salvamento
+
+A gravação com falha mantém os resultados ou alterações de configuração em memória e marca o save como pendente. O botão Tentar salvar aparece no resultado, no menu da campanha e na pausa quando necessário. A nova tentativa usa o mesmo protocolo temporário/backup. O jogador não precisa refazer a fase para repetir a gravação. O menu indica o progresso pendente; uma gravação bem-sucedida remove o aviso e atualiza a interface. Enquanto pendente, os resultados continuam disponíveis nesta sessão, mas não há garantia de preservação se o aplicativo fechar antes de salvar.
+
+Uma compra ou seleção de módulo que falha continua sendo revertida: não se cria uma cobrança pendente. Se já existia progresso/configuração não salvo, a reversão preserva esse estado anterior. O sandbox não pode gravar nem tentar salvar o progresso normal pendente.
+
+A regressão nova simula falha real de escrita por um diretório bloqueando o temporário, resultado de fase mantido em memória, tentativa ainda bloqueada, saída ao menu, sessão de teste, recuperação após liberar o caminho, transação revertida e ajuste de som pendente. Os casos são executados com save isolado no smoke test. O run 49609932783 da v0.56 falhou sem logs acessíveis; os testes do motor desta revisão ainda precisam ser confirmados. Nenhum APK real foi gerado e nenhuma alteração de mapas ou dificuldade foi feita. Versão de código Android 59.

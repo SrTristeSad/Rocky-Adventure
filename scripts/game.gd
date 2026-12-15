@@ -18,6 +18,10 @@ const MODULES: Dictionary = {
 }
 var save_path: String = SAVE
 var save_notice: String = ""
+# A failed persistent result/settings write remains retryable in memory.
+var save_pending: bool = false
+var save_retry_button: Button
+var panel_subtitle: Label
 var spent_coins: int = 0
 var selected_module: String = "none"
 var shop_notice: String = ""
@@ -138,6 +142,7 @@ func load_progress() -> void:
 		return
 	var loaded: Dictionary = CampaignSave.load_best(save_path)
 	var config: ConfigFile = loaded["config"]
+	save_pending = false
 	save_notice = ""
 	if loaded["source"]=="backup":
 		save_notice = "Backup recuperado"
@@ -174,12 +179,40 @@ func save_progress() -> bool:
 	config.set_value("feedback","shake",shake_enabled)
 	config.set_value("input","touch_mode",touch_mode)
 	var result: Error = CampaignSave.save_config(save_path,config)
+	save_pending = result!=OK
 	if result != OK:
 		save_notice = "Falha ao salvar · tente novamente"
 		push_warning("Não foi possível salvar o progresso: %s" % error_string(result))
 	else:
 		save_notice = ""
 	return result == OK
+
+func make_save_retry(parent: Control) -> void:
+	save_retry_button = button(parent,"Tentar salvar",retry_pending_save)
+	save_retry_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_save_retry()
+
+func refresh_save_retry() -> void:
+	if is_instance_valid(save_retry_button):
+		save_retry_button.visible = save_pending and not test_session
+		save_retry_button.disabled = false
+		save_retry_button.text = "Tentar salvar"
+	if state=="menu" and is_instance_valid(campaign_menu):
+		campaign_menu.refresh()
+
+func retry_pending_save() -> bool:
+	if test_session or not save_pending:
+		return false
+	var saved: bool = save_progress()
+	refresh_save_retry()
+	if saved:
+		if is_instance_valid(save_retry_button):
+			save_retry_button.visible = true
+			save_retry_button.disabled = true
+			save_retry_button.text = "Progresso salvo"
+		if state=="win" and is_instance_valid(panel_subtitle):
+			panel_subtitle.text = panel_subtitle.text.replace("Atenção: progresso não salvo no disco.","Progresso salvo.")
+	return saved
 
 func earned_coins() -> int:
 	# A replay adds only the improvement over the best completed run.
@@ -230,10 +263,14 @@ func choose_module(id: String) -> void:
 	if wallet() < int(module_info(id)["price"]):
 		return
 	var previous: String = selected_module
+	var pending_before: bool = save_pending
+	var notice_before: String = save_notice
 	selected_module = id
 	shop_notice = ""
 	if not save_progress():
 		selected_module = previous
+		save_pending = pending_before
+		save_notice = notice_before
 		shop_notice = "Falha ao salvar a seleção. Nada foi alterado."
 	show_workshop()
 
@@ -253,9 +290,13 @@ func activate_module() -> bool:
 		world.announce("Moedas insuficientes")
 		return false
 	# Save payment before applying the effect. Checkpoints do not refund purchases.
+	var pending_before: bool = save_pending
+	var notice_before: String = save_notice
 	spent_coins += price
 	if not save_progress():
 		spent_coins -= price
+		save_pending = pending_before
+		save_notice = notice_before
 		world.announce("Falha ao salvar: módulo não cobrado")
 		return false
 	world.module_used = true
@@ -284,6 +325,8 @@ func clear_ui() -> void:
 	overlay = null
 	hud = null
 	campaign_menu = null
+	save_retry_button = null
+	panel_subtitle = null
 
 func clear_world() -> void:
 	probe.suspend()
@@ -307,6 +350,8 @@ func label(parent: Control, value: String, font_size: int, color: Color = Color.
 	return l
 
 func panel(title: String, subtitle: String) -> VBoxContainer:
+	save_retry_button = null
+	panel_subtitle = null
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -325,7 +370,7 @@ func panel(title: String, subtitle: String) -> VBoxContainer:
 	center.add_child(box)
 	label(box,title,21,Color("f8dd96"))
 	if not subtitle.is_empty():
-		label(box,subtitle,11,Color("bacfdd"))
+		panel_subtitle = label(box,subtitle,11,Color("bacfdd"))
 	return box
 
 func button(parent: Control, title: String, callback: Callable, disabled: bool = false) -> Button:
@@ -511,6 +556,7 @@ func cycle_touch_mode() -> void:
 		touch_button.text = touch_label()
 	sync_touch_controls()
 	save_progress()
+	refresh_save_retry()
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
@@ -559,7 +605,12 @@ func pause_game() -> void:
 	sound_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shake_button = button(settings,"Tremor: ligado" if shake_enabled else "Tremor: desligado",toggle_feedback.bind("shake"))
 	shake_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	touch_button = button(box,touch_label(),cycle_touch_mode)
+	var input_row := HBoxContainer.new()
+	input_row.add_theme_constant_override("separation",6)
+	box.add_child(input_row)
+	touch_button = button(input_row,touch_label(),cycle_touch_mode)
+	touch_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	make_save_retry(input_row)
 	var diagnostics := HBoxContainer.new()
 	diagnostics.add_theme_constant_override("separation",6)
 	box.add_child(diagnostics)
@@ -584,6 +635,7 @@ func toggle_feedback(kind: String) -> void:
 	if is_instance_valid(shake_button):
 		shake_button.text = "Tremor: ligado" if shake_enabled else "Tremor: desligado"
 	save_progress()
+	refresh_save_retry()
 
 func resume_game() -> void:
 	if not is_instance_valid(world):
@@ -592,6 +644,8 @@ func resume_game() -> void:
 		root.remove_child(overlay)
 		overlay.queue_free()
 		overlay = null
+	save_retry_button = null
+	panel_subtitle = null
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.hero.frozen = false
 	probe.suspend()
@@ -625,8 +679,15 @@ func on_finish() -> void:
 	if records.size()<LEVELS:
 		var next: Button = button(box,"Próxima fase",continue_campaign)
 		next.grab_focus()
-	if probe.frames>0:
-		report_button = button(box,"Salvar relatório",save_diagnostics)
+	if probe.frames>0 or (save_pending and not test_session):
+		var report_row := HBoxContainer.new()
+		report_row.add_theme_constant_override("separation",6)
+		box.add_child(report_row)
+		if probe.frames>0:
+			report_button = button(report_row,"Salvar relatório",save_diagnostics)
+			report_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if save_pending and not test_session:
+			make_save_retry(report_row)
 	button(box,"Jogar novamente",start_level.bind(current))
 	button(box,"Voltar às fases",return_to_campaign)
 
@@ -635,7 +696,14 @@ func on_failed() -> void:
 	state = "failed"
 	sync_touch_controls()
 	var box: VBoxContainer = panel("FIM DAS TENTATIVAS","A fase não foi concluída. O progresso das outras fases permanece.")
-	if probe.frames>0:
-		report_button = button(box,"Salvar relatório",save_diagnostics)
+	if probe.frames>0 or (save_pending and not test_session):
+		var report_row := HBoxContainer.new()
+		report_row.add_theme_constant_override("separation",6)
+		box.add_child(report_row)
+		if probe.frames>0:
+			report_button = button(report_row,"Salvar relatório",save_diagnostics)
+			report_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if save_pending and not test_session:
+			make_save_retry(report_row)
 	button(box,"Tentar novamente",start_level.bind(current))
 	button(box,"Voltar às fases",show_menu)
