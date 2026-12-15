@@ -249,6 +249,64 @@ func test_vine_lifts(w) -> void:
 		expect(lift["state"]=="tied" and lift["collider"].disabled,"Retry retained released deck")
 	w.hero.frozen = false
 
+func test_sandstone_steps(w) -> void:
+	var system = w.sandstone_steps
+	expect(system.groups.size()==w.data.get("sandstone_steps",[]).size(),"Sandstone group manifest")
+	if system.groups.is_empty():
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var tex: Texture2D = preload("res://scripts/art.gd").tex(system.ATLAS)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(64,48),"Sandstone atlas")
+	w.hero.frozen = true
+	for i in range(system.groups.size()):
+		var group: Dictionary = system.groups[i]
+		var plate: Vector2 = group["plate"]
+		var steps: Array = group["steps"]
+		for step in steps:
+			var collider: CollisionShape2D = step["collider"]
+			expect(collider.disabled and collider.one_way_collision and collider.shape.size==step["rect"].size,"Buried stone must be non-solid")
+		system.press(i,1.0,plate,false)
+		expect(group["state"]=="buried" and group["charge"]==0.0,"Airborne plate activation")
+		system.press(i,1.0,plate+Vector2(40,0),true)
+		expect(group["charge"]==0.0,"Distant plate activation")
+		system.press(i,system.PRESS_TIME*0.5,plate,true)
+		expect(group["state"]=="buried" and group["charge"]>0.0,"Pressure hold missing")
+		system.press(i,1.0,plate+Vector2(40,0),true)
+		expect(group["charge"]==0.0,"Pressure release did not reset")
+		system.press(i,system.PRESS_TIME,plate,true)
+		expect(group["state"]=="rising","Pressure plate did not activate")
+		system.advance(i,system.RISE_TIME*0.5)
+		for step in steps:
+			expect(step["collider"].disabled,"Unsettled stone became solid")
+		expect(not bool(system.snapshot()[i]),"Partial mechanism persisted")
+		system.advance(i,system.RISE_TIME*0.5+0.001)
+		await process_frame
+		expect(not steps[0]["collider"].disabled,"First settled stone remained disabled")
+		if steps.size()>1:
+			expect(steps[1]["collider"].disabled and group["state"]=="rising","Staggered rise failed")
+		system.advance(i,2.0)
+		await process_frame
+		expect(group["state"]=="ready" and bool(system.snapshot()[i]),"Stone crossing failed to finish")
+		for step in steps:
+			expect(not step["collider"].disabled and step["ready"],"Settled stone did not gain collision")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	w.hero.frozen = true
+	await process_frame
+	for group in system.groups:
+		expect(group["state"]=="ready","Checkpoint lost crossing")
+		for step in group["steps"]:
+			expect(not step["collider"].disabled,"Checkpoint lost stone collision")
+	w.snapshot = original
+	w.restore_checkpoint()
+	w.hero.frozen = true
+	await process_frame
+	for group in system.groups:
+		expect(group["state"]=="buried" and group["charge"]==0.0,"Retry retained pressure state")
+		for step in group["steps"]:
+			expect(step["collider"].disabled,"Retry left stone collision active")
+	w.hero.frozen = false
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1411,6 +1469,7 @@ func run() -> void:
 		test_collapse_chain(w)
 		test_breaches(w)
 		await test_vine_lifts(w)
+		await test_sandstone_steps(w)
 		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():

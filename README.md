@@ -318,3 +318,7 @@ Armadilhas periódicas usam os mesmos limiares para dano, sinalização e contag
 ## Pontes de cipós — v0.42
 
 Copas Suspensas recebeu duas pequenas passagens alternativas e Vale dos Espinhos recebeu uma terceira. Ataque a amarra marcada para baixar uma ponte de madeira em 1,15 s; a prancha abre durante a descida e só ganha colisão unidirecional ao ficar estável. O mecanismo não é um requisito de vitória e não substitui as rotas existentes. As pontes concluídas são preservadas no checkpoint, enquanto descidas incompletas voltam ao estado amarrado. A arte das amarras é original e editável. Os mapas preservam os terrenos, inimigos e objetivos anteriores; novos testes verificam volumes livres, posição dos nós, colisões, transições e restauração. A experiência das novas travessias ainda precisa de teste jogável.
+
+## Passagens de arenito — v0.43
+
+Deserto dos Ventos e Dunas Instáveis receberam três placas de pressão opcionais que elevam cinco plataformas de arenito acima da areia movediça. É preciso permanecer com os pés no chão sobre a placa por 0,60 s. As pedras emergem em sequência e cada uma ganha colisão unidirecional apenas quando está estável. As travessias concluídas ficam registradas no checkpoint; uma ativação incompleta é reiniciada. Os terrenos, objetivos, inimigos e rotas anteriores continuam intactos. Novo atlas editável de 64×48 e testes de geometria, ativação, colisão e checkpoint. O tempo e a dificuldade das novas travessias precisam de partida real.

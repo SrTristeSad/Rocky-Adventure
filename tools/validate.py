@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.42.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.43.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -918,3 +918,30 @@ assert 'await test_vine_lifts(w)' in smoke
 root=ET.parse(ROOT/"assets"/"medieval"/"vine_knots.svg").getroot()
 assert (int(root.attrib["width"]),int(root.attrib["height"]))==(48,24)
 print("PASS: three optional vine crossings, clear swept geometry, supported knots, snapshot and collision wiring.")
+
+# Optional pressure-plate crossings above quicksand.
+stone_stages=[(i,d) for i,d in enumerate(levels,1) if d.get("sandstone_steps")]
+assert [i for i,d in stone_stages]==[6,7]
+assert sum(len(d["sandstone_steps"]) for i,d in stone_stages)==3
+assert sum(len(g["steps"]) for i,d in stone_stages for g in d["sandstone_steps"])==5
+for i,d in stone_stages:
+    assert d["theme"]=="desert"
+    for g in d["sandstone_steps"]:
+        px,py=g["plate"]
+        assert any(a[1]==py and a[0]+.75<=px<=a[0]+a[2]-.75 for a in d["ground"])
+        assert not any(rect_overlap([px-.44,py-1.5,.88,1.5],a) for a in d["ground"]+d["hazards"])
+        for x,y,w,h in g["steps"]:
+            sy=g["sand_y"]
+            assert .125<=sy-y<=2 and 1.0<=w<=3.0 and h==.75
+            assert any(b[1]==sy and b[0]<=x and x+w<=b[0]+b[2] for b in d["sand"])
+            assert not any(rect_overlap([x,y-1.5,w,sy+2*h-y+1.5],a) for a in d["ground"]+d["hazards"])
+stone_src=(ROOT/"scripts"/"sandstone_steps.gd").read_text(encoding="utf-8")
+assert 'world.body_for(rect,true)' in stone_src and 'collider.disabled = true' in stone_src
+assert 'world.hero.is_on_floor()' in stone_src and 'collider.set_deferred("disabled",false)' in stone_src
+assert 'sandstone_steps.setup(self)' in world_src and 'sandstone_steps.step(delta)' in world_src
+assert 'sandstone_steps.snapshot()' in world_src and 'sandstone_steps.restore(snapshot.get("sandstone_steps",[]))' in world_src
+assert 'sandstone_steps.draw(camera_pos)' in world_src and 'w.sandstone_steps.hint()' in hud_src
+assert 'await test_sandstone_steps(w)' in smoke
+root=ET.parse(ROOT/"assets"/"medieval"/"sandstone_steps.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(64,48)
+print("PASS: three grounded pressure plates, five optional sandstone steps, clearance and checkpoint integration.")
