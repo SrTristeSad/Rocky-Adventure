@@ -29,6 +29,9 @@ var sound_enabled: bool = true
 var shake_enabled: bool = true
 var sound_button: Button
 var shake_button: Button
+var fullscreen_button: Button
+# Session-only display mode; leave saves and mobile orientation unchanged.
+var previous_window_mode: Window.Mode = Window.MODE_WINDOWED
 # 0 = automatic on mobile, 1 = show (desktop preview too), 2 = hide.
 var touch_mode: int = 0
 var touch_button: Button
@@ -142,6 +145,16 @@ func bind_key(action: String, keys: Array) -> void:
 	for key in keys:
 		var e := InputEventKey.new()
 		e.physical_keycode = key
+		if not InputMap.action_has_event(action,e):
+			InputMap.action_add_event(action,e)
+
+func bind_stick(action: String, axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = -1
+	e.axis = axis
+	e.axis_value = value
+	InputMap.action_set_deadzone(action,0.25)
+	if not InputMap.action_has_event(action,e):
 		InputMap.action_add_event(action,e)
 
 func install_input() -> void:
@@ -160,6 +173,18 @@ func install_input() -> void:
 	bind_key("module",[KEY_B])
 	bind_key("region_prev",[KEY_Q])
 	bind_key("region_next",[KEY_E])
+	bind_key("fullscreen",[KEY_F11])
+	bind_stick("left",JOY_AXIS_LEFT_X,-1.0)
+	bind_stick("right",JOY_AXIS_LEFT_X,1.0)
+	bind_stick("up",JOY_AXIS_LEFT_Y,-1.0)
+	bind_stick("down",JOY_AXIS_LEFT_Y,1.0)
+	if not InputMap.has_action("controller_pause"):
+		InputMap.add_action("controller_pause")
+	var start := InputEventJoypadButton.new()
+	start.device = -1
+	start.button_index = JOY_BUTTON_START
+	if not InputMap.action_has_event("controller_pause",start):
+		InputMap.action_add_event("controller_pause",start)
 	for a in ["left","right","up","down","jump","attack","defend","roll","grapple","interact","module","region_prev","region_next"]:
 		var e := InputEventJoypadButton.new()
 		match a:
@@ -176,7 +201,47 @@ func install_input() -> void:
 			"module": e.button_index = JOY_BUTTON_B
 			"region_prev": e.button_index = JOY_BUTTON_LEFT_SHOULDER
 			"region_next": e.button_index = JOY_BUTTON_RIGHT_SHOULDER
-		InputMap.action_add_event(a,e)
+		if not InputMap.action_has_event(a,e):
+			InputMap.action_add_event(a,e)
+
+func desktop_display_available() -> bool:
+	return OS.has_feature("pc") and DisplayServer.get_name()!="headless"
+
+func fullscreen_label() -> String:
+	return "Janela (F11)" if get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN] else "Tela cheia (F11)"
+
+func toggle_fullscreen() -> void:
+	if not desktop_display_available():
+		return
+	var window: Window = get_window()
+	if window.mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]:
+		window.mode = previous_window_mode
+	else:
+		previous_window_mode = Window.MODE_MAXIMIZED if window.mode==Window.MODE_MAXIMIZED else Window.MODE_WINDOWED
+		window.mode = Window.MODE_FULLSCREEN
+	if is_instance_valid(fullscreen_button):
+		fullscreen_button.text = fullscreen_label()
+	if is_instance_valid(campaign_menu):
+		campaign_menu.refresh_display()
+
+func back_or_pause() -> void:
+	if state=="play":
+		pause_game()
+	elif state=="pause":
+		resume_game()
+	elif state in ["win","failed","shop"]:
+		show_menu()
+
+func _input(event: InputEvent) -> void:
+	# Global display and Start shortcuts are handled before GUI focus.
+	if event.is_echo():
+		return
+	if event.is_action_pressed("fullscreen") and desktop_display_available():
+		toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("controller_pause") and state!="menu":
+		back_or_pause()
+		get_viewport().set_input_as_handled()
 
 func load_progress() -> void:
 	if test_session:
@@ -366,6 +431,7 @@ func clear_ui() -> void:
 	overlay = null
 	hud = null
 	campaign_menu = null
+	fullscreen_button = null
 	save_retry_button = null
 	panel_subtitle = null
 
@@ -616,12 +682,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			activate_module()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
-		if state == "play":
-			pause_game()
-		elif state == "pause":
-			resume_game()
-		elif state == "win" or state == "failed" or state == "shop":
-			show_menu()
+		if not event.is_echo():
+			back_or_pause()
 		get_viewport().set_input_as_handled()
 	elif state == "play" and event.is_action_pressed("restart"):
 		start_level.call_deferred(current)
@@ -646,6 +708,9 @@ func pause_game() -> void:
 	sound_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shake_button = button(settings,"Tremor: ligado" if shake_enabled else "Tremor: desligado",toggle_feedback.bind("shake"))
 	shake_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if desktop_display_available():
+		fullscreen_button = button(settings,fullscreen_label(),toggle_fullscreen)
+		fullscreen_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var input_row := HBoxContainer.new()
 	input_row.add_theme_constant_override("separation",6)
 	box.add_child(input_row)
@@ -687,6 +752,7 @@ func resume_game() -> void:
 		overlay = null
 	save_retry_button = null
 	panel_subtitle = null
+	fullscreen_button = null
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.hero.frozen = false
 	probe.suspend()

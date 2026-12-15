@@ -18,6 +18,7 @@ var play_button: Button
 var continue_button: Button
 var test_button: Button
 var save_retry_button: Button
+var fullscreen_button: Button
 
 func setup(owner_game, index: int) -> void:
 	game = owner_game
@@ -87,7 +88,13 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation",3)
 	margin.add_child(content)
-	text_label(content,"ROCKY ADVENTURE",18,GOLD)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation",4)
+	content.add_child(heading)
+	var heading_label: Label = text_label(heading,"ROCKY ADVENTURE",18,GOLD)
+	heading_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if game.desktop_display_available():
+		fullscreen_button = make_button(heading,game.fullscreen_label(),game.toggle_fullscreen)
 	var summary_row := HBoxContainer.new()
 	summary_row.add_theme_constant_override("separation",4)
 	content.add_child(summary_row)
@@ -151,7 +158,12 @@ func change_region(direction: int) -> void:
 	refresh()
 	stage_buttons[selected].grab_focus()
 
+func refresh_display() -> void:
+	if is_instance_valid(fullscreen_button):
+		fullscreen_button.text = game.fullscreen_label()
+
 func refresh() -> void:
+	refresh_display()
 	var completed: int = 0
 	for local in range(game.REGION_SIZE):
 		var index: int = stage_index(local)

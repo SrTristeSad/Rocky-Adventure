@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.56.2"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.57.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1194,7 +1194,7 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=60' in preset and 'version/name=""' in preset
+assert 'version/code=61' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest
@@ -1271,3 +1271,15 @@ assert 'if not package_test:\n\t\tload_progress()' in game_src
 assert "Packaged stage %02d OK" in game_src and "ROCKY_PACKAGE_SMOKE_OK" in game_src
 assert "textures/vram_compression/import_etc2_astc=true" in (ROOT/"project.godot").read_text(encoding="utf-8")
 print("PASS: Windows portable preset, isolated package smoke and Android texture import.")
+
+# PC controls preserve keyboard/D-pad and touch. Fullscreen is session-only.
+assert 'bind_key("fullscreen",[KEY_F11])' in game_src
+assert 'bind_stick("left",JOY_AXIS_LEFT_X,-1.0)' in game_src and 'bind_stick("right",JOY_AXIS_LEFT_X,1.0)' in game_src
+assert 'bind_stick("up",JOY_AXIS_LEFT_Y,-1.0)' in game_src and 'bind_stick("down",JOY_AXIS_LEFT_Y,1.0)' in game_src
+assert 'InputMap.action_set_deadzone(action,0.25)' in game_src
+assert "JOY_BUTTON_START" in game_src and 'event.is_action_pressed("controller_pause")' in game_src
+assert 'OS.has_feature("pc") and DisplayServer.get_name()!="headless"' in game_src
+assert "window.mode = Window.MODE_FULLSCREEN" in game_src and "window.mode = previous_window_mode" in game_src
+assert "game.desktop_display_available()" in campaign_src and "func refresh_display()" in campaign_src
+assert "test_desktop_controls(game)" in smoke and "Input installation duplicated mappings" in smoke
+print("PASS: desktop fullscreen controls, analog axes and controller pause wiring.")

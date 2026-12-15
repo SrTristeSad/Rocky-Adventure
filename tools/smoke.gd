@@ -1800,6 +1800,53 @@ func test_forest_combat(w) -> void:
 	w.restore_checkpoint()
 	expect(w.coins==int(original["coins"]) and w.defeated.size()==original["defeated"].size(),"Creature reward rollback failed")
 
+func test_desktop_controls(game) -> void:
+	# Verify all four signed stick directions, neutral deadzone and old bindings.
+	var bindings: Array = [["left","right",JOY_AXIS_LEFT_X,-1.0],
+		["right","left",JOY_AXIS_LEFT_X,1.0],["up","down",JOY_AXIS_LEFT_Y,-1.0],
+		["down","up",JOY_AXIS_LEFT_Y,1.0]]
+	for binding in bindings:
+		var action: String = binding[0]
+		var opposite: String = binding[1]
+		var motion := InputEventJoypadMotion.new()
+		motion.device = 0
+		motion.axis = binding[2]
+		motion.axis_value = binding[3]
+		expect(InputMap.event_is_action(motion,action,true),"Missing signed stick direction: "+action)
+		expect(not InputMap.event_is_action(motion,opposite,true),"Stick direction also matched opposite: "+action)
+		expect(is_equal_approx(InputMap.action_get_deadzone(action),0.25),"Stick deadzone changed")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F11
+	key.pressed = true
+	expect(InputMap.event_is_action(key,"fullscreen",true),"Fullscreen shortcut missing")
+	key.physical_keycode = KEY_A
+	expect(InputMap.event_is_action(key,"left",true),"Keyboard movement removed")
+	var dpad := InputEventJoypadButton.new()
+	dpad.button_index = JOY_BUTTON_DPAD_LEFT
+	dpad.pressed = true
+	expect(InputMap.event_is_action(dpad,"left",true),"D-pad movement removed")
+	var before: int = InputMap.action_get_events("left").size()
+	game.install_input()
+	expect(InputMap.action_get_events("left").size()==before,"Input installation duplicated mappings")
+	var start := InputEventJoypadButton.new()
+	start.button_index = JOY_BUTTON_START
+	start.pressed = true
+	expect(InputMap.event_is_action(start,"controller_pause",true),"Controller Start missing")
+	game.start_level(0)
+	game._input(start)
+	expect(game.state=="pause" and game.world.hero.frozen,"Controller Start did not pause")
+	start.pressed = false
+	game._input(start)
+	expect(game.state=="pause","Controller Start release resumed")
+	start.pressed = true
+	game._input(start)
+	expect(game.state=="play" and not game.world.hero.frozen,"Controller Start did not resume")
+	game.show_menu()
+	if DisplayServer.get_name()=="headless":
+		expect(not game.desktop_display_available() and not is_instance_valid(game.campaign_menu.fullscreen_button),"Headless test exposed window controls")
+		game.toggle_fullscreen()
+	print("PASS: four signed analog directions, existing bindings, idempotent setup and controller pause")
+
 func test_touch_controls(game) -> void:
 	var input = preload("res://scripts/touch_input.gd")
 	var old_mode: int = game.touch_mode
@@ -2255,6 +2302,7 @@ func run() -> void:
 	test_campaign_menu(game)
 	test_alpha_sandbox(game)
 	test_save_retry(game)
+	test_desktop_controls(game)
 	test_fantasy(game)
 	await test_touch_controls(game)
 	for i in range(30):

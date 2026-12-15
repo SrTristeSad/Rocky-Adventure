@@ -2,7 +2,7 @@ name: Build Rocky Windows test
 
 on:
   push:
-    branches: [main]
+    branches: [main, development/android-diagnostics]
     paths:
       - '.github/workflows/windows-test.yml'
       - 'export_presets.cfg'
