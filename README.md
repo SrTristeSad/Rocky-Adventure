@@ -402,3 +402,7 @@ A gravação usa um arquivo temporário verificado, mantém a geração anterior
 ## Recuperação de salvamento — v0.56.1 experimental
 
 Uma falha de escrita agora oferece **Tentar salvar** no resultado, na pausa e no menu. O progresso permanece em memória enquanto a sessão estiver aberta. Compras revertidas não geram cobrança pendente, e o sandbox permanece isolado. Consulte `docs/campaign-save-v056.md`. A regressão no Godot ainda aguarda confirmação; a main não foi alterada.
+
+## Correção de salvamento — v0.56.2 experimental
+
+A verificação do save passa a comparar os bytes UTF-8 serializados e a validar a estrutura relida, evitando falsos erros quando o Godot arredonda tempos fracionários no ConfigFile. O backup, formato existente e regras da campanha permanecem intactos. Veja `docs/campaign-save-v056.md`. Novas regressões do motor aguardam confirmação.

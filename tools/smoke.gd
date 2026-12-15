@@ -57,6 +57,33 @@ func test_campaign_storage() -> void:
 	DirAccess.remove_absolute(Store.absolute(path+Store.PENDING))
 	expect(Store.save_config(path,invalid)==ERR_INVALID_DATA,"Invalid data was committed")
 	expect(FileAccess.get_file_as_bytes(path)==primary_bytes,"Invalid config changed committed data")
+	# Real frame-clock values often lose sub-millisecond precision during
+	# Godot 4.3's textual Variant serialization. Do not reject those saves.
+	var elapsed: float = 0.0
+	for frame in range(1,121):
+		elapsed += 1.0/60.0
+		if frame%37!=0:
+			continue
+		var timed: ConfigFile = storage_fixture(41)
+		var timed_records: Dictionary = timed.get_value("progress","records",{})
+		timed_records["0"]["time"] = elapsed
+		timed.set_value("progress","records",timed_records)
+		expect(Store.save_config(path,timed)==OK,"Fractional frame clock rejected by save")
+		var reloaded: ConfigFile = Store.read_valid(path)
+		expect(reloaded!=null,"Fractional time save unreadable")
+		if reloaded!=null:
+			var record: Dictionary = reloaded.get_value("progress","records",{})["0"]
+			expect(absf(float(record["time"])-elapsed)<0.001,"Fractional time precision changed visibly")
+			expect(record["coins"]==41 and record["gems"]==1,"Fractional time save changed rewards")
+		var expected: PackedByteArray = timed.encode_to_text().to_utf8_buffer()
+		expect(Store.verified_pending(path,expected),"Serialized UTF-8 verification failed")
+		var different: PackedByteArray = storage_fixture(42).encode_to_text().to_utf8_buffer()
+		expect(not Store.verified_pending(path,different),"Different valid payload accepted")
+	# Even bytes matching the expectation must parse as a valid campaign.
+	var invalid_bytes: PackedByteArray = invalid.encode_to_text().to_utf8_buffer()
+	expect(invalid.save(path+Store.PENDING)==OK,"Invalid pending fixture write")
+	expect(not Store.verified_pending(path+Store.PENDING,invalid_bytes),"Invalid schema passed byte verification")
+	expect(not Store.verified_pending(path+Store.PENDING,PackedByteArray()),"Empty byte expectation accepted")
 	Store.cleanup_test_files(path)
 	expect(Store.load_best(path)["source"]=="missing","Storage fixture cleanup")
 	print("PASS: campaign legacy save, verified commit, backup recovery, pending isolation and write failure")

@@ -83,6 +83,14 @@ static func equal_config(a: ConfigFile, b: ConfigFile) -> bool:
 				return false
 	return true
 
+static func verified_pending(path: String, expected: PackedByteArray) -> bool:
+	# ConfigFile's text serializer can round floating-point times. Verify
+	# the actual serialized UTF-8 bytes, then independently validate the
+	# parsed campaign schema, rather than comparing the original floats.
+	if expected.is_empty() or FileAccess.get_file_as_bytes(path)!=expected:
+		return false
+	return read_valid(path)!=null
+
 static func save_config(path: String, config: ConfigFile) -> Error:
 	if not valid(config):
 		return ERR_INVALID_DATA
@@ -91,17 +99,18 @@ static func save_config(path: String, config: ConfigFile) -> Error:
 	for file_path in [path,pending,path+BACKUP,path+CORRUPT]:
 		if DirAccess.dir_exists_absolute(absolute(file_path)):
 			return ERR_CANT_CREATE
+	var expected: PackedByteArray = config.encode_to_text().to_utf8_buffer()
 	var file: FileAccess = FileAccess.open(pending,FileAccess.WRITE)
 	if file==null:
 		return FileAccess.get_open_error()
-	file.store_string(config.encode_to_text())
+	file.store_buffer(expected)
 	file.flush()
 	var result: Error = file.get_error()
 	file.close()
 	if result!=OK:
 		remove_if_file(pending)
 		return result
-	if not equal_config(config,read_valid(pending)):
+	if not verified_pending(pending,expected):
 		remove_if_file(pending)
 		return ERR_INVALID_DATA
 	if FileAccess.file_exists(path):

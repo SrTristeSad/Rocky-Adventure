@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.56.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.56.2"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1194,7 +1194,7 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=59' in preset and 'version/name=""' in preset
+assert 'version/code=60' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest
@@ -1235,7 +1235,7 @@ print("PASS: Python tool syntax and single Android runner entry point.")
 save_src=(ROOT/"scripts"/"campaign_save.gd").read_text(encoding="utf-8")
 assert "func load_best(path: String)" in save_src and "func save_config(path: String" in save_src
 assert "read_valid(path+BACKUP)" in save_src and "read_valid(path+PENDING)" not in save_src
-assert "file.flush()" in save_src and "equal_config(config,read_valid(pending))" in save_src
+assert "file.flush()" in save_src and "verified_pending(pending,expected)" in save_src
 assert "path+BACKUP if read_valid(path)!=null else path+CORRUPT" in save_src
 assert "DirAccess.rename_absolute(absolute(pending),absolute(path))" in save_src
 assert "CampaignSave.load_best(save_path)" in game_src and "CampaignSave.save_config(save_path,config)" in game_src
@@ -1252,3 +1252,13 @@ assert "make_save_retry(input_row)" in game_src and "make_save_retry(report_row)
 assert "save_retry_button.visible = game.save_pending and not game.test_session" in campaign_src
 assert "test_save_retry(game)" in smoke and "Rolled-back purchase lost earlier dirty save" in smoke
 print("PASS: pending-save retry controls and rollback regression wiring.")
+
+# Verify on-disk bytes against the actual textual payload, not pre-serialization float equality.
+assert "config.encode_to_text().to_utf8_buffer()" in save_src
+assert "file.store_buffer(expected)" in save_src
+assert "FileAccess.get_file_as_bytes(path)!=expected" in save_src
+assert "return read_valid(path)!=null" in save_src
+assert "equal_config(config,read_valid(pending))" not in save_src
+assert "Fractional frame clock rejected by save" in smoke
+assert "Different valid payload accepted" in smoke and "Invalid schema passed byte verification" in smoke
+print("PASS: serialized-byte verification and fractional-time regression wiring.")

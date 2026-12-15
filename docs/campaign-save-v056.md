@@ -26,3 +26,13 @@ A gravação com falha mantém os resultados ou alterações de configuração e
 Uma compra ou seleção de módulo que falha continua sendo revertida: não se cria uma cobrança pendente. Se já existia progresso/configuração não salvo, a reversão preserva esse estado anterior. O sandbox não pode gravar nem tentar salvar o progresso normal pendente.
 
 A regressão nova simula falha real de escrita por um diretório bloqueando o temporário, resultado de fase mantido em memória, tentativa ainda bloqueada, saída ao menu, sessão de teste, recuperação após liberar o caminho, transação revertida e ajuste de som pendente. Os casos são executados com save isolado no smoke test. O run 49609932783 da v0.56 falhou sem logs acessíveis; os testes do motor desta revisão ainda precisam ser confirmados. Nenhum APK real foi gerado e nenhuma alteração de mapas ou dificuldade foi feita. Versão de código Android 59.
+
+## Revisão v0.56.2 — tempos fracionários
+
+O Godot 4.3-stable serializa floats em VariantWriter por rtos_fix -> rtoss -> String::num_scientific, que usa o formato C %lg nas builds GCC/MSVC. Portanto a comparação exata entre valores em memória e valores relidos do ConfigFile podia rejeitar tempos legítimos de conclusão. Referências: core/variant/variant_parser.cpp e core/string/ustring.cpp na tag oficial 4.3-stable.
+
+Uma reprodução local em Linux acumulou 1/60 s por quadro durante 600 s e amostrou a cada 37 quadros; o snprintf da biblioteca C com %lg produziu 972 diferenças de igualdade exata em 972 amostras (diferença máxima aproximada de 0,000333334 s). É uma demonstração da formatação, não uma execução do Godot ou uma medida de falhas reais dos jogadores.
+
+A gravação agora serializa uma vez em UTF-8, escreve os bytes, descarrega o buffer, compara byte a byte o temporário e valida a estrutura após leitura. Não exige igualdade binária do float antes e depois da conversão textual. A precisão textual original do Godot continua a mesma; não há mudança de formato, tempo de gameplay ou regras de recompensa. O protocolo de rotação, backup, recuperação e repetição de saves continua intacto.
+
+O smoke test recebeu valores fracionários acumulados a partir de quadros, comparação de um payload diferente ainda válido, bytes iguais com schema inválido e expectativa vazia. O run 49610935535 da v0.56.1 falhou sem logs acessíveis. Godot não está instalado no ambiente e não foi possível baixar o executável (DNS indisponível). A regressão do motor permanece pendente; a main não foi alterada. Versão Android code 60.
