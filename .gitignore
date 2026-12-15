@@ -2,8 +2,14 @@
 .export/
 *.tmp
 
-# Licensed user-owned art, installed locally.
-assets/fantasy/
+# Track only the five game-ready fantasy atlases, not the source asset packs.
+assets/fantasy/*
+!assets/fantasy/knight.png
+!assets/fantasy/forest_tiles.png
+!assets/fantasy/forest_sky.png
+!assets/fantasy/forest_props.png
+!assets/fantasy/forest_mobs.png
+!assets/fantasy/CREDITOS.md
 
 # Local validation output and Python cache.
 .validation/
