@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.55.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.56.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1194,7 +1194,7 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=57' in preset and 'version/name=""' in preset
+assert 'version/code=58' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest
@@ -1230,3 +1230,16 @@ runner_defs=[node.name for node in runner_tree.body if isinstance(node,ast.Funct
 for name in ("expected_version","verify_package","check_existing","build","collect","main"):
     assert runner_defs.count(name)==1, name
 print("PASS: Python tool syntax and single Android runner entry point.")
+
+# Campaign persistence: read validated committed files only; preserve old data.
+save_src=(ROOT/"scripts"/"campaign_save.gd").read_text(encoding="utf-8")
+assert "func load_best(path: String)" in save_src and "func save_config(path: String" in save_src
+assert "read_valid(path+BACKUP)" in save_src and "read_valid(path+PENDING)" not in save_src
+assert "file.flush()" in save_src and "equal_config(config,read_valid(pending))" in save_src
+assert "path+BACKUP if read_valid(path)!=null else path+CORRUPT" in save_src
+assert "DirAccess.rename_absolute(absolute(pending),absolute(path))" in save_src
+assert "CampaignSave.load_best(save_path)" in game_src and "CampaignSave.save_config(save_path,config)" in game_src
+assert "Backup recuperado" in game_src and "game.save_notice" in campaign_src
+assert "test_campaign_storage()" in smoke and "Interrupted commit lost previous backup" in smoke
+assert "Sandbox changed campaign backup" in smoke
+print("PASS: campaign save transaction, recovery and sandbox regression wiring.")

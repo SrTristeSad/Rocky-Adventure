@@ -394,3 +394,7 @@ O menu do APK debug com a feature `rocky_test` permite abrir diretamente qualque
 ## Correção v0.55.1 — exportador Android
 
 A revisão encontrou uma corrupção real em tools/android_test.py, com código duplicado dentro de expressões regulares e uma segunda implementação de build. O arquivo foi reconstruído, preservando os comandos build, verify, device e report, a assinatura e a inspeção do manifesto. A versão do projeto é 0.55.1, code 57. O executor rejeita configurações de versão ausentes ou ambíguas, impede a exportação após falha no smoke test e coloca pacotes com manifesto inválido em quarentena (.unverified). Seis testes novos exercitam a entrada Python, versão, fluxo de build, rejeição, quarentena e verificação sem instalação. A validação local Python dos 19 testes passou; as ferramentas de exportação e os APKs nesses testes são simulados. O Godot e o SDK não estão disponíveis neste ambiente, portanto o motor, APK real e Android físico continuam pendentes. Nenhuma mecânica ou save de campanha foi alterado.
+
+## Proteção de campanha — v0.56 experimental
+
+A gravação usa um arquivo temporário verificado, mantém a geração anterior em `.bak` e recupera automaticamente a cópia válida se o principal estiver ilegível. O formato antigo é preservado, assim como a transação de compra da oficina. O modo de teste continua sem escrever os saves. Consulte `docs/campaign-save-v056.md`. As novas regressões no motor aguardam confirmação; a branch principal permanece intacta.

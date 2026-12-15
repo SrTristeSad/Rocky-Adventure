@@ -87,6 +87,6 @@ func run() -> void:
 		metrics_file.store_string(JSON.stringify(render_samples,"  "))
 		metrics_file.close()
 	game.clear_world()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
+	game.CampaignSave.cleanup_test_files(game.save_path)
 	print("Visual capture failures: %d" % failures)
 	quit(1 if failures>0 else 0)

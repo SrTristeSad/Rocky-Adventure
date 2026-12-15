@@ -12,6 +12,55 @@ func expect(condition: bool, message: String) -> void:
 		failures += 1
 		printerr(message)
 
+func storage_fixture(coins: int) -> ConfigFile:
+	var config := ConfigFile.new()
+	config.set_value("progress","records",{"0":{"gems":1,"coins":coins,"time":10.0}})
+	return config
+
+func test_campaign_storage() -> void:
+	var Store = preload("res://scripts/campaign_save.gd")
+	var path: String = "user://rocky_storage_%d.cfg" % Time.get_ticks_usec()
+	Store.cleanup_test_files(path)
+	expect(Store.load_best(path)["source"]=="missing","Missing save not recognized")
+	var legacy: ConfigFile = storage_fixture(12)
+	expect(legacy.save(path)==OK and Store.load_best(path)["source"]=="primary","Legacy save rejected")
+	var newer: ConfigFile = storage_fixture(20)
+	newer.set_value("workshop","spent",5)
+	newer.set_value("input","touch_mode",1)
+	expect(Store.save_config(path,newer)==OK,"Transactional save failed")
+	expect(Store.equal_config(Store.read_valid(path),newer),"Primary save round trip")
+	expect(Store.equal_config(Store.read_valid(path+Store.BACKUP),legacy),"Previous committed save missing")
+	var previous: PackedByteArray = FileAccess.get_file_as_bytes(path+Store.BACKUP)
+	# Schema-valid parser input but invalid campaign payload.
+	var invalid := ConfigFile.new()
+	invalid.set_value("progress","records","invalid")
+	expect(invalid.save(path)==OK,"Could not simulate corrupted primary")
+	var recovered: Dictionary = Store.load_best(path)
+	expect(recovered["source"]=="backup" and Store.equal_config(recovered["config"],legacy),"Corrupted primary did not recover backup")
+	var replacement: ConfigFile = storage_fixture(25)
+	expect(Store.save_config(path,replacement)==OK,"Save after recovery failed")
+	expect(FileAccess.get_file_as_bytes(path+Store.BACKUP)==previous,"Corrupt primary overwrote good backup")
+	expect(FileAccess.file_exists(path+Store.CORRUPT),"Corrupt primary not preserved")
+	# Simulate process interruption after moving the old primary to backup.
+	expect(storage_fixture(99).save(path+Store.PENDING)==OK,"Pending fixture write")
+	expect(Store.equal_config(Store.load_best(path)["config"],replacement),"Pending file overrode committed primary")
+	Store.remove_if_file(path)
+	recovered = Store.load_best(path)
+	expect(recovered["source"]=="backup" and Store.equal_config(recovered["config"],legacy),"Interrupted commit lost previous backup")
+	expect(Store.save_config(path,storage_fixture(30))==OK,"Commit after interruption failed")
+	expect(not FileAccess.file_exists(path+Store.PENDING),"Successful commit left pending file")
+	var primary_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	expect(DirAccess.make_dir_absolute(Store.absolute(path+Store.PENDING))==OK,"Could not simulate blocked pending path")
+	expect(Store.save_config(path,storage_fixture(40))!=OK,"Blocked save reported success")
+	expect(FileAccess.get_file_as_bytes(path)==primary_bytes,"Failed save changed committed primary")
+	expect(FileAccess.get_file_as_bytes(path+Store.BACKUP)==previous,"Failed save changed backup")
+	DirAccess.remove_absolute(Store.absolute(path+Store.PENDING))
+	expect(Store.save_config(path,invalid)==ERR_INVALID_DATA,"Invalid data was committed")
+	expect(FileAccess.get_file_as_bytes(path)==primary_bytes,"Invalid config changed committed data")
+	Store.cleanup_test_files(path)
+	expect(Store.load_best(path)["source"]=="missing","Storage fixture cleanup")
+	print("PASS: campaign legacy save, verified commit, backup recovery, pending isolation and write failure")
+
 func test_performance_probe() -> void:
 	var Probe = preload("res://scripts/performance_probe.gd")
 	var p = Probe.new()
@@ -1281,6 +1330,7 @@ func test_alpha_sandbox(game) -> void:
 	var old_probe: bool = game.probe.enabled
 	var old_notice: String = game.shop_notice
 	var original_save: PackedByteArray = FileAccess.get_file_as_bytes(game.save_path)
+	var original_backup: PackedByteArray = FileAccess.get_file_as_bytes(game.save_path+game.CampaignSave.BACKUP)
 	game.begin_test_session()
 	expect(game.test_session and game.records.is_empty() and game.spent_coins==0,"Sandbox did not isolate campaign")
 	for index in range(game.LEVELS):
@@ -1309,6 +1359,8 @@ func test_alpha_sandbox(game) -> void:
 	expect(game.current==old_current and game.touch_mode==old_touch and game.sound_enabled==old_sound and game.shake_enabled==old_shake,"Sandbox contaminated settings")
 	expect(game.probe.enabled==old_probe and game.shop_notice==old_notice,"Sandbox contaminated diagnostics/shop")
 	expect(FileAccess.get_file_as_bytes(game.save_path)==original_save,"Sandbox changed normal save on exit")
+	expect(FileAccess.get_file_as_bytes(game.save_path+game.CampaignSave.BACKUP)==original_backup,"Sandbox changed campaign backup")
+	expect(not FileAccess.file_exists(game.save_path+game.CampaignSave.PENDING),"Sandbox created pending save")
 	expect(not game.map_available(29),"Campaign finale stayed unlocked after sandbox")
 	print("PASS: debug test sandbox, all 30 stage gates, normal campaign and save isolation")
 
@@ -2081,6 +2133,7 @@ func test_mechanism_art(w) -> void:
 		expect(collider.shape.size==deck.size and collider.one_way_collision,"Suspended deck art changed collision")
 
 func run() -> void:
+	test_campaign_storage()
 	test_performance_probe()
 	var game = load("res://Main.tscn").instantiate()
 	# Never modify the player's real campaign save.
@@ -2181,7 +2234,7 @@ func run() -> void:
 		print("Instantiated stage %02d" % (i+1))
 	game.show_menu()
 	await process_frame
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
+	game.CampaignSave.cleanup_test_files(game.save_path)
 	expect(interaction_after<interaction_before,"Pickup spatial index did not reduce candidates")
 	print("Pickup query audit: %d samples; %d -> %d candidates" % [interaction_samples,interaction_before,interaction_after])
 	print("Smoke test failures: %d" % failures)

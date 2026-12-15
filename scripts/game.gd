@@ -6,6 +6,7 @@ const HUD = preload("res://scripts/hud.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const PerformanceProbe = preload("res://scripts/performance_probe.gd")
+const CampaignSave = preload("res://scripts/campaign_save.gd")
 # Separate campaign save: the six-stage prototype remains intact.
 const SAVE: String = "user://rocky_campaign.cfg"
 # Modules are optional, paid only when activated during a stage.
@@ -16,6 +17,7 @@ const MODULES: Dictionary = {
 	"overclock": {"name":"Turbo da corrente","price":6,"description":"Recarga da corrente e gancho 2x por 12 s."}
 }
 var save_path: String = SAVE
+var save_notice: String = ""
 var spent_coins: int = 0
 var selected_module: String = "none"
 var shop_notice: String = ""
@@ -132,14 +134,22 @@ func install_input() -> void:
 		InputMap.action_add_event(a,e)
 
 func load_progress() -> void:
-	var config := ConfigFile.new()
+	if test_session:
+		return
+	var loaded: Dictionary = CampaignSave.load_best(save_path)
+	var config: ConfigFile = loaded["config"]
+	save_notice = ""
+	if loaded["source"]=="backup":
+		save_notice = "Backup recuperado"
+	elif loaded["source"]=="invalid":
+		save_notice = "Save ilegível · cópia preservada"
 	records.clear()
 	spent_coins = 0
 	selected_module = "none"
 	sound_enabled = true
 	shake_enabled = true
 	touch_mode = 0
-	if config.load(save_path) == OK:
+	if config!=null:
 		touch_mode = clampi(int(config.get_value("input","touch_mode",0)),0,2)
 		sound_enabled = bool(config.get_value("feedback","sound",true))
 		shake_enabled = bool(config.get_value("feedback","shake",true))
@@ -163,9 +173,12 @@ func save_progress() -> bool:
 	config.set_value("feedback","sound",sound_enabled)
 	config.set_value("feedback","shake",shake_enabled)
 	config.set_value("input","touch_mode",touch_mode)
-	var result: Error = config.save(save_path)
+	var result: Error = CampaignSave.save_config(save_path,config)
 	if result != OK:
+		save_notice = "Falha ao salvar · tente novamente"
 		push_warning("Não foi possível salvar o progresso: %s" % error_string(result))
+	else:
+		save_notice = ""
 	return result == OK
 
 func earned_coins() -> int:

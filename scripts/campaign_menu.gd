@@ -172,6 +172,9 @@ func refresh() -> void:
 		summary.add_theme_color_override("font_color",GOLD)
 	else:
 		summary.text = "Campanha %02d/%d   |   Baús %02d/12   |   Moedas %d" % [game.records.size(),game.LEVELS,game.treasures_found(),game.wallet()]
+		if not game.save_notice.is_empty():
+			summary.text = "%s · Campanha %02d/%d" % [game.save_notice,game.records.size(),game.LEVELS]
+			summary.add_theme_color_override("font_color",GOLD)
 	previous_button.disabled = region==0
 	next_button.disabled = region==game.REGIONS.size()-1
 	var index: int = stage_index(selected)
