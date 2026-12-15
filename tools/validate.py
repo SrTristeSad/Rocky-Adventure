@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.54.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.54.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1194,10 +1194,16 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=54' in preset and 'version/name=""' in preset
+assert 'version/code=55' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest
-suite=unittest.defaultTestLoader.discover(str(ROOT/"tools"),pattern="test_android_test.py")
+suite=unittest.defaultTestLoader.discover(str(ROOT/"tools"),pattern="test_android*.py")
 assert unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
 print("PASS: Android export preset and APK/report fixture tests (not a real APK).")
+
+android_runner=(ROOT/"tools"/"android_test.py").read_text(encoding="utf-8")
+assert "verify_package(apk, tools, step)" in android_runner
+assert "parse_badging(output, PACKAGE, code, version, ABIS)" in android_runner
+assert "launch_smoke(step, command, apk, report" in android_runner
+print("PASS: APK manifest contract and simulated non-destructive ADB launch smoke.")

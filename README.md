@@ -382,3 +382,7 @@ Enquanto o GitHub Actions não fornece os logs de falha, a branch experimental i
 ## Pacote Android experimental — v0.54
 
 A branch experimental recebeu o preset Android Teste e o comando `android-teste.bat build`, que exige validação completa, exportação debug, conferência dos 30 mapas e assinatura. O comando `android-teste.bat report` recupera o diagnóstico local do APK debug via ADB. Veja `docs/android-test-v054.md` para requisitos, logs e checklist. O pacote usa identificador provisório separado da futura publicação, sem chaves no repositório. Ainda não foi gerado ou instalado um APK real; o GitHub Actions continua sem logs e a main permanece intacta.
+
+## Revisão Android experimental — v0.54.1
+
+O comando `android-teste.bat verify --apk <arquivo>` confere o APK existente, incluindo assinatura e manifesto. O comando `android-teste.bat device --apk <arquivo>` verifica, instala/atualiza e abre apenas o pacote de teste no dispositivo autorizado, sem apagar dados. Confere a permanência do processo e o acesso ao relatório privado. Cinco novos testes unitários de verificação e sequência de instalação simulada passaram; não houve teste em telefone real. Consulte `docs/android-test-v054.md` para instruções. A main não foi modificada.

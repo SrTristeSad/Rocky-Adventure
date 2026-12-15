@@ -42,3 +42,18 @@ O script usa adb exec-out run-as para copiar apenas o JSON do próprio pacote de
 - Testar campanha completa e distribuição de licenças antes da publicação.
 
 O pacote real não foi gerado: o ambiente desta sessão não possui Godot nem Android SDK. O preset e os scripts precisam de validação em execução real. Nenhum FPS em telefone foi medido.
+
+## Revisão 0.54.1: verificação do manifesto e abertura em aparelho
+
+A verificação agora usa também aapt dump badging, além de apksigner e inspeção do ZIP. Exige o identificador de teste, a versão do projeto, code 55, aplicativo debuggable, atividade de abertura e ambas as arquiteturas ARM; rejeita permissões de Internet e acesso externo a arquivos/mídia. O formato de recursos assets/ foi conferido no exportador oficial do Godot 4.3-stable. A verificação de um APK existente não demonstra que seu código-fonte passou no smoke test.
+
+Use Python 3.9 ou superior. Os comandos abaixo verificam um APK existente (substitua o caminho pelo arquivo real):
+
+```bat
+android-teste.bat verify --apk "C:\Rocky\rocky-test.apk" --sdk "%LOCALAPPDATA%\Android\Sdk"
+android-teste.bat device --apk "C:\Rocky\rocky-test.apk" --sdk "%LOCALAPPDATA%\Android\Sdk"
+```
+
+O segundo comando instala/atualiza somente o pacote de teste verificado, fecha a instância anterior desse aplicativo e abre a atividade validada. Confere conexão, ABI, retorno da instalação, Status: ok, persistência do PID em dois pontos separados por cinco segundos e acesso run-as. Não desinstala aplicativos, não limpa dados, não permite downgrade, não concede permissões e não altera a campanha. Use --serial com vários dispositivos. Exige um aparelho autorizado por USB; o comando é uma ação explícita do usuário. Os logs ficam em .validation/android/data-hora, com verification-summary.json. Uma aprovação indica apenas que o pacote abriu e que seu processo permaneceu ativo, não que a interface ou a campanha funcionam integralmente.
+
+Cinco novos testes Python do parser e da sequência de ADB foram executados neste ambiente Linux com entradas fictícias e passaram. Cobrem contrato correto, versões/pacotes inválidos, permissões/ABIs, sequência correta e interrupção diante de falhas. Não houve execução real do APK, aapt, apksigner ou ADB; Godot e Android SDK permanecem indisponíveis. O run 49600868057 continua com falha e logs inacessíveis. A main permanece inalterada.
