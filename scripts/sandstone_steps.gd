@@ -39,20 +39,28 @@ func press(index: int, delta: float, feet: Vector2, grounded: bool) -> void:
 		world.cue("mechanism",plate,0.5,GOLD)
 		world.announce("Contrapeso liberado! As pedras estão subindo.")
 
+func settle_time(index: int) -> float:
+	return RISE_TIME+STAGGER*index
+
 func rise_fraction(group: Dictionary, index: int) -> float:
-	return clampf((float(group["age"])-index*STAGGER)/RISE_TIME,0.0,1.0)
+	var age: float = float(group["age"])
+	# Compare against the same endpoint used by advance/restore. Normalized
+	# subtraction and division can otherwise return 0.9999999999999999.
+	if age>=settle_time(index):
+		return 1.0
+	return clampf((age-index*STAGGER)/RISE_TIME,0.0,1.0)
 
 func advance(index: int, delta: float) -> void:
 	var group: Dictionary = groups[index]
 	if group["state"]!="rising":
 		return
 	var steps: Array = group["steps"]
-	var duration: float = RISE_TIME+STAGGER*maxi(0,steps.size()-1)
+	var duration: float = settle_time(maxi(0,steps.size()-1))
 	group["age"] = minf(duration,float(group["age"])+maxf(0.0,delta))
 	var complete: bool = true
 	for j in range(steps.size()):
 		var step: Dictionary = steps[j]
-		if not bool(step["ready"]) and rise_fraction(group,j)>=1.0:
+		if not bool(step["ready"]) and float(group["age"])>=settle_time(j):
 			step["ready"] = true
 			var collider: CollisionShape2D = step["collider"]
 			collider.set_deferred("disabled",false)
@@ -86,7 +94,7 @@ func restore(saved: Array) -> void:
 		var ready: bool = i<saved.size() and bool(saved[i])
 		group["state"] = "ready" if ready else "buried"
 		group["charge"] = PRESS_TIME if ready else 0.0
-		group["age"] = RISE_TIME+STAGGER*maxi(0,group["steps"].size()-1) if ready else 0.0
+		group["age"] = settle_time(maxi(0,group["steps"].size()-1)) if ready else 0.0
 		for step_data in group["steps"]:
 			step_data["ready"] = ready
 			var collider: CollisionShape2D = step_data["collider"]

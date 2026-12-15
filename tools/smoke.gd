@@ -284,9 +284,19 @@ func test_sandstone_steps(w) -> void:
 		expect(not steps[0]["collider"].disabled,"First settled stone remained disabled")
 		if steps.size()>1:
 			expect(steps[1]["collider"].disabled and group["state"]=="rising","Staggered rise failed")
+		# Exercise the exact terminal time, including the staggered second stone.
+		var finish: float = system.settle_time(steps.size()-1)
+		if steps.size()>1:
+			system.advance(i,finish-float(group["age"])-0.0001)
+			expect(group["state"]=="rising" and steps[-1]["collider"].disabled and not steps[-1]["ready"],"Last stone settled before its deadline")
 		system.advance(i,2.0)
 		await process_frame
+		expect(float(group["age"])==finish,"Stone timer did not clamp to deadline")
 		expect(group["state"]=="ready" and bool(system.snapshot()[i]),"Stone crossing failed to finish")
+		for j in range(steps.size()):
+			expect(system.rise_fraction(group,j)==1.0,"Completed stone not at exact visual endpoint")
+		system.advance(i,10.0)
+		expect(float(group["age"])==finish,"Completed stone timer advanced again")
 		for step in steps:
 			expect(not step["collider"].disabled and step["ready"],"Settled stone did not gain collision")
 	w.capture_checkpoint()
@@ -295,6 +305,8 @@ func test_sandstone_steps(w) -> void:
 	await process_frame
 	for group in system.groups:
 		expect(group["state"]=="ready","Checkpoint lost crossing")
+		for j in range(group["steps"].size()):
+			expect(system.rise_fraction(group,j)==1.0,"Restored stone not at visual endpoint")
 		for step in group["steps"]:
 			expect(not step["collider"].disabled,"Checkpoint lost stone collision")
 	w.snapshot = original

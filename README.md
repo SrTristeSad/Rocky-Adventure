@@ -322,3 +322,7 @@ Copas Suspensas recebeu duas pequenas passagens alternativas e Vale dos Espinhos
 ## Passagens de arenito — v0.43
 
 Deserto dos Ventos e Dunas Instáveis receberam três placas de pressão opcionais que elevam cinco plataformas de arenito acima da areia movediça. É preciso permanecer com os pés no chão sobre a placa por 0,60 s. As pedras emergem em sequência e cada uma ganha colisão unidirecional apenas quando está estável. As travessias concluídas ficam registradas no checkpoint; uma ativação incompleta é reiniciada. Os terrenos, objetivos, inimigos e rotas anteriores continuam intactos. Novo atlas editável de 64×48 e testes de geometria, ativação, colisão e checkpoint. O tempo e a dificuldade das novas travessias precisam de partida real.
+
+## Correção v0.43.1
+
+A validação da v0.43 detectou dez falhas encadeadas no mecanismo de duas pedras da fase Dunas Instáveis. A normalização do tempo de subida podia ficar ligeiramente abaixo de 1 mesmo com o relógio já no limite. O término agora compara o relógio diretamente com o mesmo prazo calculado para limitar e restaurar a animação. Os testes verificam o instante imediatamente anterior, o prazo final, a colisão e a restauração. Nenhum mapa foi alterado.

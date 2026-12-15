@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.43.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.43.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -945,3 +945,10 @@ assert 'await test_sandstone_steps(w)' in smoke
 root=ET.parse(ROOT/"assets"/"medieval"/"sandstone_steps.svg").getroot()
 assert (int(root.attrib["width"]),int(root.attrib["height"]))==(64,48)
 print("PASS: three grounded pressure plates, five optional sandstone steps, clearance and checkpoint integration.")
+
+# Shared end time avoids a final normalized fraction below one.
+assert "float(group[\"age\"])>=settle_time(j)" in stone_src
+assert "var duration: float = settle_time(maxi(0,steps.size()-1))" in stone_src
+assert "if age>=settle_time(index):" in stone_src
+assert "Completed stone not at exact visual endpoint" in smoke
+print("PASS: shared stone deadlines and exact endpoint regression checks.")
