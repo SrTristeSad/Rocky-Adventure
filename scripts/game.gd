@@ -680,7 +680,8 @@ func _notification(what: int) -> void:
 		diagnostic_focused = false
 		probe.suspend()
 		release_touch()
-		if state=="play":
+		# Headless validation has no interactive window to lose focus.
+		if state=="play" and (OS.has_feature("mobile") or desktop_display_available()):
 			pause_game.call_deferred()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_IN or what==NOTIFICATION_APPLICATION_RESUMED:
 		diagnostic_focused = true
