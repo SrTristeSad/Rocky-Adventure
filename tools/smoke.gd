@@ -1596,14 +1596,10 @@ func test_hero_motion(w) -> void:
 
 func test_fantasy(game) -> void:
 	var art = preload("res://scripts/fantasy_art.gd")
-	# CI uses synthetic sheets to exercise the licensed-art branch without sharing the source files.
-	var sizes := {"knight":Vector2i(1000,770),"forest_tiles":Vector2i(80,64),"forest_sky":Vector2i(480,272),"forest_props":Vector2i(672,128),"forest_mobs":Vector2i(512,512)}
-	for key in sizes:
-		if not art.valid(key,Vector2(sizes[key])):
-			var sz: Vector2i = sizes[key]
-			var img := Image.create(sz.x,sz.y,false,Image.FORMAT_RGBA8)
-			img.fill(Color("688c73"))
-			art.fixtures[key] = ImageTexture.create_from_image(img)
+	# Exercise the actual integrated sheets, not synthetic substitutes.
+	expect(art.knight_ready() and art.forest_ready(),"Required medieval atlases missing")
+	if not art.knight_ready() or not art.forest_ready():
+		return
 	game.start_level(0)
 	var w = game.world
 	var bot = w.hero

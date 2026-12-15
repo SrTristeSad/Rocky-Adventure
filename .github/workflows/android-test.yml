@@ -2,12 +2,19 @@ name: Build Rocky Android test APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, development/android-diagnostics]
     paths:
       - '.github/workflows/android-test.yml'
       - 'export_presets.cfg'
       - 'tools/android_test.py'
       - 'tools/android_verify.py'
+      - 'assets/**'
+      - 'scripts/**'
+      - 'levels/**'
+      - 'project.godot'
+      - 'Main.tscn'
+      - 'tools/validate.py'
+      - 'tools/smoke.gd'
   workflow_dispatch:
 
 permissions:

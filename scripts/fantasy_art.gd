@@ -1,6 +1,6 @@
 extends RefCounted
-# User-owned licensed art stays in the local, git-ignored assets/fantasy folder.
-# A fresh checkout retains the old graphics until the complete pack is imported.
+# The five integrated medieval game atlases are tracked in assets/fantasy.
+# Game startup and package validation require all five textures.
 const KNIGHT_ANIMS: Array[String] = ["idle","run","attack1","attack2","attack3","block","block_idle","jump","fall","roll","hit","death","ledge","wall_slide"]
 const KNIGHT_COUNTS: Array[int] = [8,10,6,6,8,5,8,3,4,9,3,10,5,5]
 const KNIGHT_FPS: Array[float] = [8.0,12.0,10.0,10.0,10.0,14.0,8.0,8.0,8.0,26.0,15.0,20.0,10.0,10.0]

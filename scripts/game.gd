@@ -1,6 +1,7 @@
 extends Node2D
 
 const World = preload("res://scripts/world.gd")
+const FantasyArt = preload("res://scripts/fantasy_art.gd")
 const CampaignMenu = preload("res://scripts/campaign_menu.gd")
 const HUD = preload("res://scripts/hud.gd")
 const TouchInput = preload("res://scripts/touch_input.gd")
@@ -87,6 +88,11 @@ func save_diagnostics() -> void:
 		push_warning("Relatório de desempenho não salvo: "+error_string(result))
 
 func _ready() -> void:
+	# Medieval art is mandatory in the official game; never launch the robot fallback.
+	if not FantasyArt.knight_ready() or not FantasyArt.forest_ready():
+		push_error("Rocky Adventure: required medieval atlases missing or invalid.")
+		get_tree().quit(1)
+		return
 	install_input()
 	var package_test: bool = OS.is_debug_build() and OS.has_feature("rocky_test") and OS.get_cmdline_user_args().has("--rocky-package-smoke")
 	if not package_test:
@@ -119,6 +125,10 @@ func run_package_smoke() -> void:
 		start_level(index)
 		if not is_instance_valid(world) or not is_instance_valid(world.hero):
 			push_error("Packaged stage creation failed: %d" % (index+1))
+			ok = false
+			break
+		if not world.hero.knight or (index<REGION_SIZE and not world.fantasy_forest):
+			push_error("Packaged medieval art missing: %d" % (index+1))
 			ok = false
 			break
 		world.hero.frozen = true

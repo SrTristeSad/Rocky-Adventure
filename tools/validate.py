@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.57.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.57.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -666,7 +666,7 @@ assert 'game.records.size()>=game.LEVELS' in map_src
 assert 'test_campaign_menu(game)' in smoke
 print("PASS: native campaign menu, locked-stage guards, direct progression, workshop and original campaign save.")
 
-# Optional private-art migration; headless synthetic atlases cover the same code.
+# Mandatory integrated medieval art; validate all five real atlases.
 fantasy_src=(ROOT/'scripts'/'fantasy_art.gd').read_text(encoding='utf-8')
 assert 'KNIGHT_COUNTS: Array[int] = [8,10,6,6,8,5,8,3,4,9,3,10,5,5]' in fantasy_src
 assert 'knight = Fantasy.knight_ready()' in hero and 'setup_legacy_frames()' in hero
@@ -676,9 +676,13 @@ assert 'fantasy_forest' in world_src and 'Fantasy.tile(' in world_src
 assert 'forest_skin = "snail"' in enemy_src and 'behavior = "guard"' in enemy_src
 assert 'test_fantasy(game)' in smoke
 assert 'assets/fantasy/' in (ROOT/'.gitignore').read_text(encoding='utf-8')
-if (ROOT/'assets'/'fantasy'/'knight.png').exists():
-    assert png_size(ROOT/'assets'/'fantasy'/'knight.png')==(1000,770)
-print("PASS: optional knight/forest art migration, original geometry, shield, three-step combo, dodge, mob skins and asset-safe test fixture.")
+for name, size in {'knight':(1000,770),'forest_tiles':(80,64),'forest_sky':(480,272),'forest_props':(672,128),'forest_mobs':(512,512)}.items():
+    atlas = ROOT/'assets'/'fantasy'/(name+'.png')
+    assert atlas.is_file(), f'Missing required medieval atlas: {atlas}'
+    assert png_size(atlas)==size, f'Invalid atlas dimensions: {atlas}'
+assert 'not FantasyArt.knight_ready() or not FantasyArt.forest_ready()' in workshop
+assert 'not world.hero.knight or (index<REGION_SIZE and not world.fantasy_forest)' in workshop
+print("PASS: required real knight/forest atlases, startup/package guard, original geometry, shield, combo, dodge and mob skins.")
 
 # Authored consumables, safe standing points, bounded effects, checkpoint semantics.
 potion_levels=[(i,d) for i,d in enumerate(levels,1) if d.get("potions")]
@@ -1194,7 +1198,7 @@ assert 'include_filter="levels/*.json,assets/scenery/stages.json"' in preset
 assert 'architectures/armeabi-v7a=true' in preset and 'architectures/arm64-v8a=true' in preset
 assert 'package/unique_name="com.srtristesad.rockyadventure.test"' in preset
 assert 'package/signed=true' in preset and 'gradle_build/use_gradle_build=false' in preset
-assert 'version/code=61' in preset and 'version/name=""' in preset
+assert 'version/code=62' in preset and 'version/name=""' in preset
 assert 'permissions/internet=false' in preset and 'permissions/write_external_storage=false' in preset
 assert 'keystore/' not in preset
 import unittest

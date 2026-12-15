@@ -1,6 +1,6 @@
-# Rocky Adventure — protótipo 0.29
+# Rocky Adventure — v0.57.1
 
-Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, Hero Knight e High Forest são a nova direção artística, quando o pacote local de arte está instalado. O protótipo antigo continua como fallback em uma cópia limpa do GitHub.
+Projeto Godot 4.3+ (GDScript, renderizador Compatibility). Hero Knight e High Forest são a base visual medieval oficial. Os cinco atlas preparados na v0.24 estão integrados em `assets/fantasy/` e são obrigatórios para iniciar e validar o jogo. Não é necessário instalar um ZIP de arte à parte.
 
 ## Executar
 1. Extraia o ZIP em uma pasta.
@@ -18,7 +18,7 @@ Projeto Godot 4.3+ (GDScript, renderizador Compatibility). A partir da v0.24, He
 
 ## Campanha — 30 fases, um objetivo
 
-Ball and Chain Bot precisa atravessar seis regiões e recuperar o Núcleo de Energia, protegido pelo guardião da fortaleza vulcânica. Cada região tem cinco fases: a primeira libera dois caminhos; ambos precisam ser concluídos para liberar a quarta, que leva ao portão regional (ou ao guardião final). O portão da região anterior libera a primeira fase da próxima. Não é possível acessar a fase 30 antes de concluir o restante da campanha.
+Hero Knight precisa atravessar seis regiões e recuperar o Núcleo de Energia, protegido pelo guardião da fortaleza vulcânica. Cada região tem cinco fases: a primeira libera dois caminhos; ambos precisam ser concluídos para liberar a quarta, que leva ao portão regional (ou ao guardião final). O portão da região anterior libera a primeira fase da próxima. Não é possível acessar a fase 30 antes de concluir o restante da campanha.
 
 ### Região 1 — Floresta
 - 1-1: **Bosque dos Saltos** — Use a corrente, procure o caminho alto e cuidado com os saltos.
@@ -428,3 +428,7 @@ O analógico esquerdo usa as quatro direções assinadas, com zona morta 0.25, l
 A regressão automatizada verifica vínculos de direção, sinais opostos, zona morta, teclado, D-pad, instalação repetida e a transição real de pausa/retomada por evento Start. A abertura dos 30 mapas no pacote Windows continua obrigatória. O redimensionamento real em GPU e o funcionamento de um controle físico ainda precisam de teste manual.
 
 A v0.56.2, commit 523f31c3e842ca28aa6411d00dda6a4a361bab4c, foi aprovada nas três execuções: validação 49616785763, Windows 49616785901 (30 fases no executável nativo headless), Android 49616785951 (APK assinado e manifesto verificado). Artefatos privados: Windows 16917475301 (30.450.473 bytes) e Android 16917965208 (48.331.140 bytes). A v0.57 permanece experimental até aprovação dos testes.
+
+## v0.57.1 — integração definitiva da arte medieval
+
+Os cinco PNGs preparados para a v0.24 foram incorporados ao Git, sem incluir os pacotes-fonte completos. Créditos em `assets/fantasy/CREDITOS.md`. O checkout passa a carregar o cavaleiro e a floresta reais; falta ou dimensão incorreta de qualquer atlas interrompe a inicialização e a validação, impedindo a publicação de um novo executável com o robô. O teste Windows verifica o cavaleiro em todas as fases e a floresta nas cinco primeiras. O teste de combate usa as texturas reais. O workflow Android passa a responder a alterações de assets na branch de desenvolvimento. As 30 fases, saves, colisões, regras de combate e demais recursos existentes permanecem intactos; o código histórico de fallback não foi removido nesta etapa. As notas anteriores sobre ZIP local descrevem versões antigas. A nova validação e os pacotes aguardam os resultados do CI.
