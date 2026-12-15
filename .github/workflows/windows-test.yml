@@ -1,0 +1,141 @@
+name: Build Rocky Windows test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-test.yml'
+      - 'export_presets.cfg'
+      - 'scripts/**'
+      - 'levels/**'
+      - 'assets/**'
+      - 'project.godot'
+      - 'Main.tscn'
+      - 'tools/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rocky-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.3 and Windows templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/4.3-stable"
+          curl --fail --location --retry 2 --max-time 180 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          godot="$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$godot"
+          curl --fail --location --retry 2 --max-time 360 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          data="$RUNNER_TEMP/rocky-godot-data"
+          templates="$data/godot/export_templates/4.3.stable"
+          mkdir -p "$templates"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" templates/windows_debug_x86_64.exe templates/windows_release_x86_64.exe templates/windows_debug_x86_64_console.exe templates/windows_release_x86_64_console.exe templates/version.txt -d "$templates"
+          test -s "$templates/windows_debug_x86_64.exe"
+          test "$(tr -d '\r\n' < "$templates/version.txt")" = "4.3.stable"
+          echo "XDG_DATA_HOME=$data" >> "$GITHUB_ENV"
+          echo "GODOT_BIN=$godot" >> "$GITHUB_ENV"
+      - name: Validate all stages and export Windows package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rocky-windows"
+          python3 tools/validate.py 2>&1 | tee "$RUNNER_TEMP/windows-static.log"
+          "$GODOT_BIN" --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/windows-import.log"
+          ! grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/windows-import.log"
+          "$GODOT_BIN" --headless --path . --script res://tools/smoke.gd 2>&1 | tee "$RUNNER_TEMP/windows-smoke.log"
+          ! grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/windows-smoke.log"
+          grep -q '^Smoke test failures: 0' "$RUNNER_TEMP/windows-smoke.log"
+          test "$(grep -c '^Instantiated stage ' "$RUNNER_TEMP/windows-smoke.log")" -eq 30
+          "$GODOT_BIN" --headless --path . --export-debug "Windows Teste" "$RUNNER_TEMP/rocky-windows/Rocky Adventure.exe" 2>&1 | tee "$RUNNER_TEMP/windows-export.log"
+          ! grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/windows-export.log"
+          test -s "$RUNNER_TEMP/rocky-windows/Rocky Adventure.exe"
+          test -s "$RUNNER_TEMP/rocky-windows/Rocky Adventure.pck"
+          python3 - "$RUNNER_TEMP/rocky-windows" <<'PY'
+          import hashlib, json, pathlib, sys
+          folder = pathlib.Path(sys.argv[1])
+          files = sorted(p for p in folder.iterdir() if p.is_file())
+          report = {"platform":"windows-x86_64","debug":True,"authenticode_signed":False,
+                    "files":{p.name:{"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()} for p in files}}
+          (folder / "build-summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          PY
+          printf 'Rocky Adventure - teste Windows x64\nExtraia todos os arquivos na mesma pasta. Abra Rocky Adventure.exe.\nNao requer o editor Godot. Pacote de depuracao sem assinatura Authenticode.\n' > "$RUNNER_TEMP/rocky-windows/LEIA-ME.txt"
+      - name: Upload candidate for native Windows smoke
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-windows-candidate
+          path: ${{ runner.temp }}/rocky-windows/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Preserve export logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-windows-export-logs
+          path: ${{ runner.temp }}/windows-*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  native-smoke:
+    needs: export
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rocky-windows-candidate
+          path: rocky-windows
+      - name: Verify executable and load all stages on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = (Resolve-Path 'rocky-windows').Path
+          $report = Get-Content (Join-Path $folder 'build-summary.json') -Raw | ConvertFrom-Json
+          foreach ($entry in $report.files.PSObject.Properties) {
+            $p = Join-Path $folder $entry.Name
+            if ((Get-Item $p).Length -ne $entry.Value.bytes) { throw "Wrong size: $p" }
+            if ((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value.sha256) { throw "Wrong checksum: $p" }
+          }
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'rocky-isolated-appdata'
+          New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+          $log = Join-Path $folder 'windows-native-smoke.log'
+          $exe = Join-Path $folder 'Rocky Adventure.exe'
+          $p = Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList @('--headless','--log-file',('"' + $log + '"'),'--','--rocky-package-smoke') -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Windows package smoke timed out' }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Windows exit code: $($p.ExitCode)" }
+          $raw = Get-Content $log -Raw
+          if ($raw -match 'SCRIPT ERROR:|(?m)^ERROR:') { throw 'Windows runtime reported an error' }
+          if ($raw -notmatch 'ROCKY_PACKAGE_SMOKE_OK') { throw 'Missing package completion marker' }
+          if ([regex]::Matches($raw,'(?m)^Packaged stage \d{2} OK\r?$').Count -ne 30) { throw 'Not all packaged stages opened' }
+          $report | Add-Member -NotePropertyName windows_headless_smoke -NotePropertyValue $true
+          $report | Add-Member -NotePropertyName packaged_stages -NotePropertyValue 30
+          $report | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $folder 'build-summary.json') -Encoding utf8
+      - name: Publish verified portable Windows test
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-windows-x64-test
+          path: rocky-windows/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve native smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-windows-native-log
+          path: rocky-windows/windows-native-smoke.log
+          if-no-files-found: warn
+          retention-days: 14

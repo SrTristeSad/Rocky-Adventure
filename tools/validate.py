@@ -1262,3 +1262,12 @@ assert "equal_config(config,read_valid(pending))" not in save_src
 assert "Fractional frame clock rejected by save" in smoke
 assert "Different valid payload accepted" in smoke and "Invalid schema passed byte verification" in smoke
 print("PASS: serialized-byte verification and fractional-time regression wiring.")
+
+# Portable Windows debug export; package launch must never load the actual save.
+assert 'name="Windows Teste"' in preset and 'platform="Windows Desktop"' in preset
+assert 'binary_format/architecture="x86_64"' in preset and 'binary_format/embed_pck=false' in preset
+assert 'OS.get_cmdline_user_args().has("--rocky-package-smoke")' in game_src
+assert 'if not package_test:\n\t\tload_progress()' in game_src
+assert "Packaged stage %02d OK" in game_src and "ROCKY_PACKAGE_SMOKE_OK" in game_src
+assert "textures/vram_compression/import_etc2_astc=true" in (ROOT/"project.godot").read_text(encoding="utf-8")
+print("PASS: Windows portable preset, isolated package smoke and Android texture import.")

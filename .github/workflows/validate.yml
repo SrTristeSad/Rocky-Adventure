@@ -9,6 +9,7 @@ on:
       - 'assets/**'
       - 'tools/**'
       - 'project.godot'
+      - 'export_presets.cfg'
       - 'Main.tscn'
       - '.github/workflows/validate.yml'
   workflow_dispatch:

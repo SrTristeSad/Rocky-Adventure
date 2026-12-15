@@ -414,3 +414,7 @@ A execução 49613035008 (segunda tentativa, job 152794163021) passou em 15/12/2
 ### Primeira exportação automatizada Android
 
 O workflow `Build Rocky Android test APK` usa o SDK 34 e OpenJDK 17, templates oficiais do Godot 4.3-stable e o executor `tools/android_test.py build`. A geração é condicionada aos testes, conferência dos arquivos, assinatura e manifesto do APK. O pacote aprovado será publicado como artefato privado `rocky-android-test` por 14 dias; os logs ficam separados. A assinatura é uma chave de debug descartável por execução, não uma chave de publicação. APKs de execuções diferentes podem não permitir atualização entre si; não desinstale uma versão com progresso importante. Nenhuma chave é publicada nos artefatos. O pacote é apenas para teste, sem upload à Play Store. A validação em aparelho físico continua pendente. O workflow usa apenas os assets presentes no checkout; não inclui os pacotes licenciados instalados localmente e ignorados pelo Git. A versão do jogo permanece 0.56.2 (code 60).
+
+## Windows de teste
+
+Adicionado preset Windows Teste e workflow `Build Rocky Windows test`: exportação portátil x64, dados PCK separados e verificação no Windows das 30 fases empacotadas. O artefato final `rocky-windows-x64-test` somente é disponibilizado após a aprovação. Veja `docs/windows-test.md`. A importação ETC2/ASTC foi habilitada para corrigir uma exigência do exportador Android 4.3; ainda depende da nova validação. O gameplay permanece na v0.56.2.

@@ -85,7 +85,12 @@ func save_diagnostics() -> void:
 
 func _ready() -> void:
 	install_input()
-	load_progress()
+	var package_test: bool = OS.is_debug_build() and OS.has_feature("rocky_test") and OS.get_cmdline_user_args().has("--rocky-package-smoke")
+	if not package_test:
+		load_progress()
+	else:
+		# Exported-package smoke never opens or modifies the user's save.
+		test_session = true
 	current = next_unfinished()
 	layer = CanvasLayer.new()
 	add_child(layer)
@@ -94,6 +99,42 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	show_menu()
+	if package_test:
+		call_deferred("run_package_smoke")
+
+func run_package_smoke() -> void:
+	if not OS.is_debug_build() or not OS.has_feature("rocky_test") or not test_session:
+		get_tree().quit(1)
+		return
+	var ok: bool = is_instance_valid(campaign_menu)
+	for index in range(LEVELS):
+		var level: Dictionary = level_data(index)
+		if level.is_empty():
+			push_error("Packaged stage missing: %d" % (index+1))
+			ok = false
+			break
+		start_level(index)
+		if not is_instance_valid(world) or not is_instance_valid(world.hero):
+			push_error("Packaged stage creation failed: %d" % (index+1))
+			ok = false
+			break
+		world.hero.frozen = true
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		if world.scenery.far_atlas==null or world.scenery.near_atlas==null or world.scenery.landmarks==null:
+			push_error("Packaged stage scenery missing: %d" % (index+1))
+			ok = false
+			break
+		if not FileAccess.file_exists("res://assets/scenery/stages.json"):
+			push_error("Packaged scenery JSON missing")
+			ok = false
+			break
+		print("Packaged stage %02d OK" % (index+1))
+		await get_tree().process_frame
+	show_menu()
+	ok = ok and is_instance_valid(campaign_menu)
+	if ok:
+		print("ROCKY_PACKAGE_SMOKE_OK")
+	get_tree().quit(0 if ok else 1)
 
 func bind_key(action: String, keys: Array) -> void:
 	if not InputMap.has_action(action):
