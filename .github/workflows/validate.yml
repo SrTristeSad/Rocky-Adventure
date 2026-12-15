@@ -29,7 +29,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Static validation
-        run: python3 tools/validate.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/validate.py 2>&1 | tee "$RUNNER_TEMP/static.log"
       - name: Install Godot 4.3
         shell: bash
         run: |
@@ -77,4 +80,17 @@ jobs:
           name: rocky-visual-review
           path: ${{ runner.temp }}/rocky-visual/
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Preserve validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rocky-validation-logs
+          path: |
+            ${{ runner.temp }}/static.log
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/smoke.log
+            ${{ runner.temp }}/visual.log
+          if-no-files-found: warn
           retention-days: 14

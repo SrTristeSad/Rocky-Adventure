@@ -1850,7 +1850,17 @@ func test_interaction_grid(w) -> void:
 	var values: Array = [{"p":Vector2(64,64)},{"p":Vector2(-0.5,0)},{"p":Vector2(63.9,64)},{"p":Vector2(-64,0)},{"p":Vector2(0,0)}]
 	fixture.build(values)
 	expect(fixture.query(Vector2(0,0),Vector2(64,64))==[0,1,2,3,4],"Spatial grid boundary or order")
-	expect(fixture.query(Vector2(-64,0),Vector2.ZERO)==[3],"Negative spatial bucket")
+	# Broad phase returns the entire bucket, not exact point matches.
+	# -64 and -0.5 share the half-open interval [-64,0).
+	expect(fixture.query(Vector2(-64,0),Vector2.ZERO)==[1,3],"Negative spatial bucket")
+	expect(fixture.query(Vector2(-64.01,0),Vector2.ZERO).is_empty(),"Previous negative bucket")
+	expect(fixture.query(Vector2.ZERO,Vector2.ZERO)==[4],"Zero bucket boundary")
+	expect(fixture.query(Vector2(64,64),Vector2.ZERO)==[0],"Positive bucket boundary")
+	var exact: Array[int] = []
+	for i in fixture.query(Vector2(-64,0),Vector2.ZERO):
+		if values[i]["p"]==Vector2(-64,0):
+			exact.append(i)
+	expect(exact==[3],"Exact filter after negative broad phase")
 	expect(fixture.query(Vector2(500,500),Vector2(1,1)).is_empty(),"Empty spatial query")
 	fixture.build([])
 	expect(fixture.query(Vector2.ZERO,Vector2(64,64)).is_empty(),"Spatial rebuild retained entries")

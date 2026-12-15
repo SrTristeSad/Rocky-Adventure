@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.52.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.52.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1166,3 +1166,9 @@ assert "key==last_deck_visual" in terrain_cache_src
 assert "func refresh_overlay()" in enemy_src and "p.swing_id!=last_swing and p.can_hit(position)" in enemy_src
 assert "test_interaction_grid(w)" in smoke and "Pickup query audit:" in smoke
 print("PASS: deterministic pickup/crate broad phase, narrow-phase preservation and state-driven redraw.")
+
+# The broad phase returns every member of a cell, including negative positions.
+assert 'fixture.query(Vector2(-64,0),Vector2.ZERO)==[1,3]' in smoke
+assert 'Exact filter after negative broad phase' in smoke
+from audit_interactions import main as audit_interactions_main
+audit_interactions_main()
