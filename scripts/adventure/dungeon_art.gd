@@ -2,10 +2,11 @@ extends RefCounted
 const TILES = preload("res://assets/adventure/dungeon/dungeon_cells.png")
 const ITEMS = preload("res://assets/adventure/dungeon/dungeon_items.png")
 const SkeletonAtlas = preload("res://assets/adventure/dungeon/skeleton1.png")
+const GuardAtlas = preload("res://assets/adventure/dungeon/skeleton2.png")
 const CELL: float = 16.0
 
 static func ready() -> bool:
-	return TILES.get_size()==Vector2(128,32) and ITEMS.get_size()==Vector2(64,48) and SkeletonAtlas.get_size()==Vector2(544,160)
+	return TILES.get_size()==Vector2(128,32) and ITEMS.get_size()==Vector2(64,48) and SkeletonAtlas.get_size()==Vector2(544,160) and GuardAtlas.get_size()==Vector2(480,160)
 
 static func tile(canvas: CanvasItem, at: Vector2, index: int, tint: Color = Color.WHITE) -> void:
 	var source := Rect2((index%8)*CELL,floori(float(index)/8.0)*CELL,CELL,CELL)
@@ -53,17 +54,43 @@ static func draw_world(world, view: Rect2) -> void:
 		if view.grow(32.0).has_point(at):
 			world.draw_circle(at+Vector2(8,8),29.0,Color(1.0,0.59,0.20,0.06))
 			item(world,at,2,int(world.clock*8.0))
-	var chest: Vector2 = world.point(world.data["chest"])
-	if view.grow(24.0).has_point(chest):
-		item(world,chest-Vector2(12,24),1 if world.has_key else 0,3 if world.has_key else 0,1.5)
-	var gate: Rect2 = world.area(world.data["gate"])
-	for y in range(7):
-		var at: Vector2 = gate.position+Vector2(0,y*CELL)
-		if view.grow(16.0).has_point(at):
-			if not world.gate_open:
-				tile(world,at,14)
-			elif y==0:
-				tile(world,at,13)
+	# Gallery supports join the actual deck to the lower floor, rather than
+	# leaving disconnected floating platforms in the room.
+	for support in world.data.get("supports",[]):
+		var at: Vector2 = world.point(support)
+		if not view.grow(96.0).has_point(at):
+			continue
+		for y in range(int(support[1]),18):
+			var index: int = 10 if y==int(support[1]) else (12 if y==17 else 11)
+			tile(world,Vector2(at.x,y*CELL),index,Color(0.79,0.77,0.84))
+	for lamp in world.data.get("wall_torches",[]):
+		var at: Vector2 = world.point(lamp)
+		if view.grow(32.0).has_point(at):
+			world.draw_circle(at+Vector2(8,8),29.0,Color(1.0,0.59,0.20,0.06))
+			item(world,at,2,int(world.clock*8.0))
+	if bool(world.data.get("rest_enabled",false)):
+		var rest: Vector2 = world.point(world.data["rest"])
+		if view.grow(48.0).has_point(rest):
+			for y in range(3):
+				tile(world,rest+Vector2(-24,(y-3)*CELL),10 if y==0 else 11)
+				tile(world,rest+Vector2(24,(y-3)*CELL),10 if y==0 else 11)
+			for x in range(3):
+				tile(world,rest+Vector2(-24+x*CELL,-64),x%2)
+	if world.data.has("chest"):
+		var chest: Vector2 = world.point(world.data["chest"])
+		if view.grow(24.0).has_point(chest):
+			item(world,chest-Vector2(12,24),1 if world.has_key else 0,3 if world.has_key else 0,1.5)
+	if world.data.has("gate"):
+		var gate: Rect2 = world.area(world.data["gate"])
+		for y in range(int(gate.size.y/CELL)):
+			var at: Vector2 = gate.position+Vector2(0,y*CELL)
+			if view.grow(16.0).has_point(at):
+				if not world.gate_open:
+					tile(world,at,14)
+				elif y==0:
+					tile(world,at,13)
+	if bool(world.data.get("lower_exit",false)):
+		entrance(world,world.point(world.data["goal"]))
 	var blocks: Array[Rect2] = []
 	blocks.assign(world.ground_rects)
 	blocks.append(world.area(world.data["ceiling"]))

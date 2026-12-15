@@ -28,7 +28,7 @@ func run() -> void:
 		check(w.enemy_nodes.size()==w.data["enemies"].size(),"Wrong enemy count")
 		for enemy in w.enemy_nodes:
 			if w.is_dungeon():
-				check(enemy.kind=="skeleton" and enemy.reward==0 and enemy.sprite.sprite_frames.get_frame_count("attack")==9,"Invalid original skeleton")
+				check(enemy.kind in ["skeleton","skeleton_guard"] and enemy.reward==0 and enemy.sprite.sprite_frames.get_frame_count("attack")== (15 if enemy.kind=="skeleton_guard" else 9),"Invalid original skeleton")
 			else:
 				check(enemy.kind in ["boar","snail","bee"] and enemy.forest_role==enemy.kind and enemy.reward==0,"Legacy enemy or reward")
 		var end_x: float = 0.0
@@ -40,7 +40,7 @@ func run() -> void:
 			check(w.enemy_nodes.is_empty() and w.data["shelters"].size()==2,"Village must be safe")
 			w.hero.position = w.point(w.data["rest"])
 			check(w.interaction_available(),"Shelter interaction missing")
-		if i<Route.AREAS.size()-1:
+		if i<3:
 			w.hero.hp = 2
 			w.hero.position = w.point(w.data["goal"])
 			await physics_frame
@@ -74,6 +74,49 @@ func run() -> void:
 	check(enemy.try_strike(dungeon.hero) and dungeon.hero.hp==2,"Skeleton active swing failed")
 	dungeon.hero.invulnerable = 0.0
 	check(not enemy.try_strike(dungeon.hero) and dungeon.hero.hp==2,"Skeleton struck twice")
+	# The open passage leads into the next area without a campaign score.
+	dungeon.hero.hp = 2
+	dungeon.hero.position = dungeon.point(dungeon.data["goal"])
+	await physics_frame
+	await physics_frame
+	await process_frame
+	check(game.current==4 and game.world.hero.hp==2,"Gallery entrance failed")
+	game.start_level(4)
+	await physics_frame
+	var gallery = game.world
+	check(gallery.data["gallery"].size()==5 and not gallery.data.has("gate"),"Gallery route must be optional")
+	check(gallery.ground_rects.size()==6,"Missing gallery collision")
+	var guard = gallery.enemy_nodes[1]
+	check(guard.elite and guard.hp==4 and guard.sprite.sprite_frames.get_frame_count("attack")==15,"Guard atlas or profile missing")
+	gallery.hero.position = guard.position+Vector2(20,0)
+	gallery.hero.hp = 3
+	gallery.hero.invulnerable = 0.0
+	guard.begin_attack(gallery.hero)
+	guard.elapsed = 4.0/12.0
+	check(not guard.try_strike(gallery.hero),"Guard hit before first swing")
+	guard.elapsed = 5.0/12.0
+	check(guard.try_strike(gallery.hero) and gallery.hero.hp==2,"First guard sweep missing")
+	gallery.hero.invulnerable = 0.0
+	check(not guard.try_strike(gallery.hero),"First sweep repeated")
+	guard.elapsed = 10.0/12.0
+	check(guard.try_strike(gallery.hero) and gallery.hero.hp==1,"Second guard sweep missing")
+	gallery.hero.invulnerable = 0.0
+	check(not guard.try_strike(gallery.hero),"Second sweep repeated")
+	# Rest is placed on the upper deck, not on the lower path.
+	gallery.hero.position = gallery.point(gallery.data["rest"])+Vector2(0,96)
+	check(not gallery.interaction_available(),"Rest reachable from lower floor")
+	gallery.hero.position = gallery.point(gallery.data["rest"])
+	check(gallery.try_interact() and gallery.hero.hp==3 and gallery.checkpoint==gallery.point(gallery.data["rest"]),"Gallery rest failed")
+	# Land on the gallery and on the floor beneath it using real physics.
+	gallery.hero.reset_at(Vector2(47*16,12*16-12))
+	for n in range(30):
+		await physics_frame
+	check(gallery.hero.is_on_floor() and absf(gallery.hero.position.y-12*16)<2.0,"Upper deck is not walkable")
+	gallery.hero.reset_at(Vector2(47*16,18*16-12))
+	gallery.hero.invulnerable = 5.0
+	for n in range(30):
+		await physics_frame
+	check(gallery.hero.is_on_floor() and absf(gallery.hero.position.y-18*16)<2.0,"Lower corridor is not walkable")
 	game.start_level(2)
 	await physics_frame
 	game.on_back()

@@ -145,9 +145,9 @@ func _process(delta: float) -> void:
 		hint_label.text = world.interaction_hint()
 	elif world.status_time>0.0:
 		hint_label.text = world.status
-	elif world.is_dungeon() and world.has_key and not world.gate_open:
+	elif world.is_dungeon() and world.data.has("gate") and world.has_key and not world.gate_open:
 		hint_label.text = "Leve a chave ao portão."
-	elif world.is_dungeon() and world.gate_open:
+	elif world.is_dungeon() and world.data.has("gate") and world.gate_open:
 		hint_label.text = "Siga pela passagem aberta."
 	else:
 		hint_label.text = str(world.data["hint"])
@@ -184,7 +184,7 @@ func on_finish() -> void:
 	state = "win"
 	save_progress()
 	sync_touch_controls()
-	var box: VBoxContainer = panel("PASSAGEM DESCOBERTA","Você atravessou as antigas celas. O caminho segue para as profundezas.")
+	var box: VBoxContainer = panel("GALERIA ATRAVESSADA","Você chegou ao limite explorável da masmorra.")
 	button(box,"Voltar ao início",new_journey)
 	button(box,"Menu",show_menu)
 

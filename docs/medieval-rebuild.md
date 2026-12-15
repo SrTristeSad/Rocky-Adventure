@@ -27,3 +27,7 @@ O teste de desktop e Android não foi executado nesta etapa.
 ## 0.58.1 — Antigas celas
 
 A quarta área tem piso e teto de pedra, colunas, celas, tochas e dois esqueletos do primeiro conjunto original de animações. O baú na sala de guarda contém a chave que abre o portão por interação. A chave descoberta e a passagem aberta são persistidas no save de jornada; não há moedas ou obrigação de derrotar inimigos. O segundo esqueleto e o vampiro continuam reservados para outros encontros. A passagem final ainda termina em uma tela provisória; o castelo e o restante da masmorra não estão implementados.
+
+## 0.58.2 — Galeria subterrânea
+
+A quinta área conecta as celas ao fundo da masmorra. Corredor inferior contínuo com dois guardas; galeria elevada opcional, acessível por degraus de 32 px, apoiada visualmente em colunas de pedra. Ambas as rotas chegam à mesma saída; não há chaves nem contagem de mortes adicionais. Um nicho iluminado na galeria funciona como descanso e checkpoint local. O segundo esqueleto original usa 51 quadros (6+10+15+5+15) e quatro pontos de vida; os dois golpes ativos ocorrem nos quadros 5 e 10 da tira de ataque, respeitando a invulnerabilidade e a defesa do cavaleiro. O vampiro e a continuação depois da galeria ainda não foram integrados. As escolhas de layout e balanceamento são provisórias até teste jogável.

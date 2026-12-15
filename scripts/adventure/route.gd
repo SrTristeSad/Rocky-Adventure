@@ -37,6 +37,21 @@ const AREAS: Array[Dictionary] = [
 		"torches":[7,24,39,53,69],
 		"chest":[41,15],
 		"gate":[59,8,1,7]
+	},
+	{
+		"name":"Galeria subterrânea","hint":"Atravesse o corredor ou suba pela galeria.",
+		"theme":"dungeon","width":92,"height":25,"spawn":[3,18],"goal":[89,18],
+		"ground":[[0,18,92,7]],
+		"ceiling":[0,4,92,4],
+		"gallery":[[9,16,5,1],[14,14,5,1],[19,12,50,1],[69,14,5,1],[74,16,5,1]],
+		"supports":[[10,17],[16,15],[23,13],[35,13],[48,13],[61,13],[71,15],[76,17]],
+		"decor":[],"shelters":[],"hives":[],"rest":[47,12],"rest_enabled":true,
+		"enemies":[[28,18,25,36,"skeleton"],[54,18,43,64,"skeleton_guard"]],
+		"columns":[5,84],
+		"cells":[],
+		"torches":[6,83],
+		"wall_torches":[[15,12],[29,10],[47,10],[62,10],[25,15],[48,15],[67,15]],
+		"lower_exit":true
 	}
 ]
 

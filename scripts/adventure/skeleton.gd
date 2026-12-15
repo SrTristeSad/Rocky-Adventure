@@ -10,6 +10,7 @@ const ATTACK_TIME: float = 9.0/12.0
 const RANGE: float = 30.0
 var world
 var kind: String = "skeleton"
+var elite: bool = false
 var enemy_id: int = -1
 var hp: int = 3
 var reward: int = 0
@@ -20,6 +21,7 @@ var dir: float = 1.0
 var state: String = "patrol"
 var elapsed: float = 0.0
 var strike_spent: bool = false
+var strike_index: int = 0
 var last_swing: int = -1
 var sprite: AnimatedSprite2D
 
@@ -28,17 +30,22 @@ func setup(info: Array, owner) -> void:
 	position = world.point(info)
 	left = float(info[2])*16.0
 	right = float(info[3])*16.0
+	kind = str(info[4])
+	elite = kind=="skeleton_guard"
+	hp = 4 if elite else 3
 
 func _ready() -> void:
 	sprite = AnimatedSprite2D.new()
 	var frames := SpriteFrames.new()
+	var atlas: Texture2D = Art.GuardAtlas if elite else Art.SkeletonAtlas
+	var counts: Array[int] = [6,10,15,5,15] if elite else COUNTS
 	for row in range(NAMES.size()):
 		var anim: String = NAMES[row]
 		frames.add_animation(anim)
 		frames.set_animation_speed(anim,FPS[row])
 		frames.set_animation_loop(anim,row<2)
-		for col in range(COUNTS[row]):
-			frames.add_frame(anim,Fantasy.frame(Art.SkeletonAtlas,Rect2(col*32,row*32,32,32)))
+		for col in range(counts[row]):
+			frames.add_frame(anim,Fantasy.frame(atlas,Rect2(col*32,row*32,32,32)))
 	sprite.sprite_frames = frames
 	sprite.scale = Vector2(1.5,1.5)
 	sprite.position.y = -19.5
@@ -68,17 +75,30 @@ func move_toward_x(target: float, amount: float) -> void:
 func begin_attack(p) -> void:
 	face(p.position.x-position.x)
 	strike_spent = false
+	strike_index = 0
 	enter("attack","attack")
 
+func attack_duration() -> float:
+	return 15.0/12.0 if elite else ATTACK_TIME
+
 func try_strike(p) -> bool:
-	if strike_spent or state!="attack" or elapsed<ACTIVE_TIME:
+	if strike_spent or state!="attack":
 		return false
-	strike_spent = true
+	# Frames 5 and 10 of the second original attack contain the blade sweeps.
+	# Each sweep is consumed exactly once, whether it hits or misses.
+	var active: float = ACTIVE_TIME
+	if elite:
+		active = (5.0 if strike_index==0 else 10.0)/12.0
+	if elapsed<active:
+		return false
+	strike_index += 1
+	strike_spent = not elite or strike_index>=2
 	var forward: float = (p.position.x-position.x)*dir
 	if forward < -3.0 or forward > RANGE or not visible_hero(p,RANGE):
 		return false
 	var result: String = p.hurt(dir*125.0,true)
 	if result=="parry":
+		strike_spent = true
 		enter("recover","idle")
 		elapsed = -0.45
 	return true
@@ -126,10 +146,10 @@ func _physics_process(delta: float) -> void:
 			elif visible_hero(p,25.0):
 				begin_attack(p)
 			else:
-				move_toward_x(p.position.x,45.0*delta)
+				move_toward_x(p.position.x,(36.0 if elite else 45.0)*delta)
 		"attack":
 			try_strike(p)
-			if state=="attack" and elapsed>=ATTACK_TIME:
+			if state=="attack" and elapsed>=attack_duration():
 				enter("recover","idle")
 		"recover":
 			if elapsed>=0.65:

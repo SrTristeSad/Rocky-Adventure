@@ -19,11 +19,11 @@ func interaction_hint() -> String:
 	if not is_instance_valid(hero):
 		return ""
 	if is_dungeon():
-		if not has_key and hero.position.distance_to(point(data["chest"]))<30.0:
+		if data.has("chest") and not has_key and hero.position.distance_to(point(data["chest"]))<30.0:
 			return "Abrir baú: V / USAR"
-		if not gate_open and absf(hero.position.x-area(data["gate"]).get_center().x)<36.0:
+		if data.has("gate") and not gate_open and absf(hero.position.x-area(data["gate"]).get_center().x)<36.0:
 			return "Usar chave: V / USAR" if has_key else "Portão trancado: V / USAR"
-	elif not data.get("shelters",[]).is_empty() and hero.position.distance_to(point(data["rest"]))<32.0:
+	if (bool(data.get("rest_enabled",false)) or not data.get("shelters",[]).is_empty()) and hero.position.distance_to(point(data["rest"]))<32.0:
 		return "Descanse: V / USAR"
 	return ""
 
@@ -33,8 +33,8 @@ func interaction_available() -> bool:
 func try_interact() -> bool:
 	if not interaction_available() or won or respawning or hero.frozen or hero.dying:
 		return false
-	if is_dungeon():
-		if not has_key and hero.position.distance_to(point(data["chest"]))<30.0:
+	if is_dungeon() and data.has("gate"):
+		if data.has("chest") and not has_key and hero.position.distance_to(point(data["chest"]))<30.0:
 			has_key = true
 			capture_checkpoint()
 			announce("Você encontrou a chave no baú.")
@@ -52,7 +52,7 @@ func try_interact() -> bool:
 	hero.guard_energy = 1.0
 	checkpoint = point(data["rest"])
 	capture_checkpoint()
-	announce("Você descansou no abrigo.")
+	announce("Você descansou na galeria." if is_dungeon() else "Você descansou no abrigo.")
 	rested.emit()
 	return true
 
@@ -82,9 +82,14 @@ func _ready() -> void:
 	scenery.placements.clear()
 	if is_dungeon():
 		body_for(area(data["ceiling"]))
-		has_key = bool(data.get("saved_key",false))
-		door_requested = has_key and bool(data.get("saved_gate",false))
-		update_gate()
+		for deck in data.get("gallery",[]):
+			var rect: Rect2 = area(deck)
+			ground_rects.append(rect)
+			body_for(rect,true)
+		if data.has("gate"):
+			has_key = bool(data.get("saved_key",false))
+			door_requested = has_key and bool(data.get("saved_gate",false))
+			update_gate()
 		capture_checkpoint()
 
 func respawn() -> void:
