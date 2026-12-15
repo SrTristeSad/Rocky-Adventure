@@ -471,11 +471,16 @@ func test_mine_carts(w) -> void:
 		system.advance(i,10.0)
 		expect(int(cart["dock"])==1,"Minecart return to opposite station failed")
 	w.capture_checkpoint()
+	var before_restore: Array[RID] = []
+	for cart in system.carts:
+		before_restore.append(cart["body"].get_rid())
 	w.restore_checkpoint()
 	bot.frozen = true
 	await process_frame
-	for cart in system.carts:
+	for i in range(system.carts.size()):
+		var cart: Dictionary = system.carts[i]
 		expect(int(cart["dock"])==1 and not cart["moving"] and is_equal_approx(cart["body"].position.x,float(cart["right"].x)),"Checkpoint lost cart dock")
+		expect(cart["body"].get_rid()!=before_restore[i],"Checkpoint retained old cart physics body")
 	w.snapshot = original
 	w.restore_checkpoint()
 	bot.frozen = true
@@ -486,18 +491,35 @@ func test_mine_carts(w) -> void:
 	# a standing hero with no movement input or manual position updates.
 	if int(w.data["stage"])==3:
 		var first: Dictionary = system.carts[0]
+		# Allow the physics server to register the rebuilt collider. Check the
+		# real broadphase with a ray, not just the visual node position.
+		await physics_frame
+		await physics_frame
 		var start: Vector2 = first["left"]+Vector2(16,-4)
+		var query := PhysicsRayQueryParameters2D.create(start-Vector2(0,8),start+Vector2(0,16),1)
+		var contact: Dictionary = w.get_world_2d().direct_space_state.intersect_ray(query)
+		expect(contact.get("collider")==first["body"],"Restored cart missing at its physical station")
 		bot.reset_at(start)
 		bot.frozen = false
-		for tick in range(10):
+		for tick in range(30):
 			await physics_frame
-		expect(bot.is_on_floor(),"Hero did not land on cart")
-		var initial_x: float = bot.position.x
-		expect(system.request(bot.position,bot.is_on_floor()),"Physical boarding failed")
-		for tick in range(65):
-			await physics_frame
-		expect(int(first["dock"])==1 and not first["moving"],"Physical cart trip did not finish")
-		expect(bot.position.x>initial_x+36.0 and bot.is_on_floor(),"Moving cart did not carry grounded hero")
+			if bot.is_on_floor():
+				break
+		var landed: bool = bot.is_on_floor() and system.on_deck(first,bot.position,true)
+		expect(landed,"Hero did not land on cart: feet=%s cart=%s" % [bot.position,first["body"].position])
+		if landed:
+			var initial_x: float = bot.position.x
+			expect(system.request(bot.position,bot.is_on_floor()),"Physical boarding failed")
+			for tick in range(65):
+				await physics_frame
+			expect(int(first["dock"])==1 and not first["moving"],"Physical cart trip did not finish")
+			var carried: bool = bot.position.x>initial_x+36.0 and bot.is_on_floor() and system.on_deck(first,bot.position,true)
+			expect(carried,"Moving cart did not carry grounded hero: feet=%s cart=%s" % [bot.position,first["body"].position])
+			if carried:
+				expect(system.request(bot.position,bot.is_on_floor()),"Physical return boarding failed")
+				for tick in range(65):
+					await physics_frame
+				expect(int(first["dock"])==0 and not first["moving"] and absf(bot.position.x-initial_x)<8.0 and bot.is_on_floor() and system.on_deck(first,bot.position,true),"Physical return trip failed")
 		bot.frozen = true
 		w.snapshot = original
 		w.restore_checkpoint()

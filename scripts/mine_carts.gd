@@ -13,27 +13,33 @@ const DARK := Color("313542")
 var world
 var carts: Array[Dictionary] = []
 
+func create_body(at: Vector2) -> AnimatableBody2D:
+	var body := AnimatableBody2D.new()
+	# The world already advances carts in _physics_process. Do not schedule a
+	# second transform through sync_to_physics or retain its previous target.
+	body.sync_to_physics = false
+	body.position = at
+	body.collision_layer = 1
+	body.collision_mask = 2
+	var collider := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(WIDTH,DECK_HEIGHT)
+	collider.shape = shape
+	collider.position = Vector2(WIDTH,DECK_HEIGHT)*0.5
+	collider.one_way_collision = true
+	collider.one_way_collision_margin = 2.0
+	body.add_child(collider)
+	world.add_child(body)
+	return body
+
 func setup(owner_world) -> void:
 	world = owner_world
 	for cfg in world.data.get("mine_carts",[]):
 		var left: Vector2 = world.point(cfg["left"])
 		var right: Vector2 = world.point(cfg["right"])
-		var body := AnimatableBody2D.new()
-		body.position = left
-		body.collision_layer = 1
-		body.collision_mask = 2
-		body.sync_to_physics = true
-		var collider := CollisionShape2D.new()
-		var shape := RectangleShape2D.new()
-		shape.size = Vector2(WIDTH,DECK_HEIGHT)
-		collider.shape = shape
-		collider.position = Vector2(WIDTH,DECK_HEIGHT)*0.5
-		collider.one_way_collision = true
-		collider.one_way_collision_margin = 2.0
-		body.add_child(collider)
-		world.add_child(body)
+		var body: AnimatableBody2D = create_body(left)
 		var stations: Array[Vector2] = [world.point(cfg["stations"][0]),world.point(cfg["stations"][1])]
-		carts.append({"body":body,"collider":collider,"left":left,"right":right,"stations":stations,
+		carts.append({"body":body,"collider":body.get_child(0),"left":left,"right":right,"stations":stations,
 			"dock":0,"target":0,"moving":false,"x":left.x})
 
 func dock_x(cart: Dictionary, dock: int) -> float:
@@ -122,12 +128,16 @@ func restore(saved: Array) -> void:
 		cart["target"] = dock
 		cart["moving"] = false
 		cart["x"] = dock_x(cart,dock)
-		var body: AnimatableBody2D = cart["body"]
+		var previous: AnimatableBody2D = cart["body"]
 		var left: Vector2 = cart["left"]
-		# Teleport only the empty cart on checkpoint restore.
-		body.sync_to_physics = false
-		body.position = Vector2(float(cart["x"]),left.y)
-		body.sync_to_physics = true
+		# A checkpoint is a discontinuity, not a trip along the rail. Replace the
+		# physics body so its previous transform and platform velocity cannot
+		# survive the rewind. restore_checkpoint runs outside the physics flush.
+		world.remove_child(previous)
+		previous.queue_free()
+		var body: AnimatableBody2D = create_body(Vector2(float(cart["x"]),left.y))
+		cart["body"] = body
+		cart["collider"] = body.get_child(0)
 
 func hint() -> String:
 	if world.in_bonus or not is_instance_valid(world.hero):

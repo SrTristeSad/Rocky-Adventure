@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.46.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.46.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1036,3 +1036,10 @@ assert 'await test_mine_carts(w)' in smoke
 root=ET.parse(ROOT/"assets"/"medieval"/"mine_carts.svg").getroot()
 assert (int(root.attrib["width"]),int(root.attrib["height"]))==(56,24)
 print("PASS: three optional bidirectional minecart tracks, clear rider volume, station support and checkpoint wiring.")
+
+# Cart transforms have one owner and a checkpoint invalidates old physics state.
+assert "body.sync_to_physics = false" in cart_src and "body.sync_to_physics = true" not in cart_src
+assert "world.remove_child(previous)" in cart_src and "previous.queue_free()" in cart_src
+assert 'cart["body"] = body' in cart_src
+assert "Restored cart missing at its physical station" in smoke and "Physical return trip failed" in smoke
+print("PASS: minecart checkpoint body recreation and bidirectional physical transport regression.")
