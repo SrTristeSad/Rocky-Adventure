@@ -6,13 +6,15 @@ const ADVENTURE_SAVE: String = "user://rocky_medieval_rebuild.cfg"
 var saved_area: int = 0
 var saved_hp: int = 3
 var completed: bool = false
+var dungeon_key: bool = false
+var dungeon_gate: bool = false
 var arrival_from_right: bool = false
 var life_label: Label
 var area_label: Label
 var hint_label: Label
 
 func _ready() -> void:
-	if not FantasyArt.knight_ready() or not FantasyArt.forest_ready():
+	if not FantasyArt.knight_ready() or not FantasyArt.forest_ready() or not AdventureWorld.DungeonArt.ready():
 		push_error("Adventure: missing required forest/knight atlases")
 		get_tree().quit(1)
 		return
@@ -38,7 +40,9 @@ func load_progress() -> void:
 		return
 	saved_area = clampi(int(cfg.get_value("journey","area",0)),0,Route.AREAS.size()-1)
 	saved_hp = clampi(int(cfg.get_value("journey","hp",3)),1,3)
-	completed = bool(cfg.get_value("journey","completed",false))
+	completed = bool(cfg.get_value("journey","completed",false)) and saved_area==Route.AREAS.size()-1
+	dungeon_key = bool(cfg.get_value("journey","dungeon_key",false))
+	dungeon_gate = dungeon_key and bool(cfg.get_value("journey","dungeon_gate",false))
 	touch_mode = clampi(int(cfg.get_value("settings","touch",0)),0,2)
 	sound_enabled = bool(cfg.get_value("settings","sound",true))
 	shake_enabled = bool(cfg.get_value("settings","shake",true))
@@ -50,6 +54,8 @@ func save_progress() -> bool:
 	cfg.set_value("journey","area",saved_area)
 	cfg.set_value("journey","hp",saved_hp)
 	cfg.set_value("journey","completed",completed)
+	cfg.set_value("journey","dungeon_key",dungeon_key)
+	cfg.set_value("journey","dungeon_gate",dungeon_gate)
 	cfg.set_value("settings","touch",touch_mode)
 	cfg.set_value("settings","sound",sound_enabled)
 	cfg.set_value("settings","shake",shake_enabled)
@@ -77,6 +83,8 @@ func new_journey() -> void:
 	saved_area = 0
 	saved_hp = 3
 	completed = false
+	dungeon_key = false
+	dungeon_gate = false
 	arrival_from_right = false
 	save_progress()
 	start_level(0)
@@ -88,6 +96,8 @@ func start_level(index: int) -> void:
 	clear_ui()
 	current = index
 	var d: Dictionary = Route.area_data(index)
+	d["saved_key"] = dungeon_key
+	d["saved_gate"] = dungeon_gate
 	if arrival_from_right:
 		var exit_point: Array = d["goal"]
 		d["spawn"] = [float(exit_point[0])-3.0,exit_point[1]]
@@ -101,6 +111,7 @@ func start_level(index: int) -> void:
 	world.finished.connect(on_finish)
 	world.back_requested.connect(on_back)
 	world.rested.connect(on_rest)
+	world.dungeon_progress_changed.connect(on_dungeon_progress)
 	world.reset_controls.connect(release_touch)
 	add_child(world)
 	world.hero.hp = saved_hp
@@ -131,14 +142,24 @@ func _process(delta: float) -> void:
 		return
 	life_label.text = "Vida %d/3" % world.hero.hp
 	if world.interaction_available():
-		hint_label.text = "Descanse: V / USAR"
+		hint_label.text = world.interaction_hint()
 	elif world.status_time>0.0:
 		hint_label.text = world.status
+	elif world.is_dungeon() and world.has_key and not world.gate_open:
+		hint_label.text = "Leve a chave ao portão."
+	elif world.is_dungeon() and world.gate_open:
+		hint_label.text = "Siga pela passagem aberta."
 	else:
 		hint_label.text = str(world.data["hint"])
 
 func on_rest() -> void:
 	saved_hp = 3
+	save_progress()
+
+func on_dungeon_progress() -> void:
+	dungeon_key = world.has_key
+	dungeon_gate = world.gate_open
+	saved_hp = maxi(1,world.hero.hp)
 	save_progress()
 
 func on_back() -> void:
@@ -163,7 +184,7 @@ func on_finish() -> void:
 	state = "win"
 	save_progress()
 	sync_touch_controls()
-	var box: VBoxContainer = panel("ENTRADA ENCONTRADA","A primeira região termina na entrada da masmorra.")
+	var box: VBoxContainer = panel("PASSAGEM DESCOBERTA","Você atravessou as antigas celas. O caminho segue para as profundezas.")
 	button(box,"Voltar ao início",new_journey)
 	button(box,"Menu",show_menu)
 
@@ -196,7 +217,7 @@ func on_failed() -> void:
 func run_package_smoke() -> void:
 	for index in range(Route.AREAS.size()):
 		start_level(index)
-		if not is_instance_valid(world) or not world.hero.knight or not world.fantasy_forest:
+		if not is_instance_valid(world) or not world.hero.knight or not world.art_ready():
 			get_tree().quit(1)
 			return
 		world.hero.frozen = true

@@ -2,18 +2,90 @@ extends "res://scripts/world.gd"
 
 signal back_requested
 signal rested
+signal dungeon_progress_changed
+const DungeonArt = preload("res://scripts/adventure/dungeon_art.gd")
+const Skeleton = preload("res://scripts/adventure/skeleton.gd")
 const HABITAT = preload("res://assets/fantasy/forest_habitat.png")
 var back_enabled: bool = false
+var door_requested: bool = false
+
+func is_dungeon() -> bool:
+	return str(data.get("theme",""))=="dungeon"
+
+func art_ready() -> bool:
+	return DungeonArt.ready() if is_dungeon() else fantasy_forest
+
+func interaction_hint() -> String:
+	if not is_instance_valid(hero):
+		return ""
+	if is_dungeon():
+		if not has_key and hero.position.distance_to(point(data["chest"]))<30.0:
+			return "Abrir baú: V / USAR"
+		if not gate_open and absf(hero.position.x-area(data["gate"]).get_center().x)<36.0:
+			return "Usar chave: V / USAR" if has_key else "Portão trancado: V / USAR"
+	elif not data.get("shelters",[]).is_empty() and hero.position.distance_to(point(data["rest"]))<32.0:
+		return "Descanse: V / USAR"
+	return ""
 
 func interaction_available() -> bool:
-	if not is_instance_valid(hero) or data.get("shelters",[]).is_empty():
+	return not interaction_hint().is_empty()
+
+func try_interact() -> bool:
+	if not interaction_available() or won or respawning or hero.frozen or hero.dying:
 		return false
-	return hero.position.distance_to(point(data["rest"])) < 32.0
+	if is_dungeon():
+		if not has_key and hero.position.distance_to(point(data["chest"]))<30.0:
+			has_key = true
+			capture_checkpoint()
+			announce("Você encontrou a chave no baú.")
+			cue("confirm",point(data["chest"]))
+			dungeon_progress_changed.emit()
+		elif has_key:
+			door_requested = true
+			update_gate()
+			capture_checkpoint()
+			dungeon_progress_changed.emit()
+		else:
+			announce("A fechadura precisa de uma chave.")
+		return true
+	hero.hp = 3
+	hero.guard_energy = 1.0
+	checkpoint = point(data["rest"])
+	capture_checkpoint()
+	announce("Você descansou no abrigo.")
+	rested.emit()
+	return true
+
+func spawn_enemies() -> void:
+	if not is_dungeon():
+		super.spawn_enemies()
+		return
+	var list: Array = data.get("enemies",[])
+	for i in range(list.size()):
+		if defeated.has(i):
+			continue
+		var enemy = Skeleton.new()
+		enemy.setup(list[i],self)
+		enemy.enemy_id = i
+		enemy.z_index = 2
+		add_child(enemy)
+		enemy_nodes.append(enemy)
+
+func update_gate() -> void:
+	if is_dungeon() and (not has_key or not door_requested):
+		return
+	super.update_gate()
 
 func _ready() -> void:
 	super._ready()
 	# No legacy scenery landmarks, even though the old renderer is still archived.
 	scenery.placements.clear()
+	if is_dungeon():
+		body_for(area(data["ceiling"]))
+		has_key = bool(data.get("saved_key",false))
+		door_requested = has_key and bool(data.get("saved_gate",false))
+		update_gate()
+		capture_checkpoint()
 
 func respawn() -> void:
 	# Exploration does not consume a finite stock of lives.
@@ -28,23 +100,21 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if won or respawning or not is_instance_valid(hero) or hero.frozen or hero.dying:
 		return
-	if interaction_available() and TouchInput.just_pressed("interact"):
-		hero.hp = 3
-		hero.guard_energy = 1.0
-		checkpoint = point(data["rest"])
-		capture_checkpoint()
-		announce("Você descansou no abrigo.")
-		rested.emit()
+	if TouchInput.just_pressed("interact"):
+		try_interact()
 	if back_enabled and hero.position.x < 20.0 and hero.is_on_floor():
 		won = true
 		hero.frozen = true
 		back_requested.emit()
 
 func _draw() -> void:
-	if data.is_empty() or not fantasy_forest:
+	if data.is_empty() or not art_ready():
 		return
 	var center: Vector2 = hero.camera.get_screen_center_position() if is_instance_valid(hero) else Vector2(240,135)
 	var view := Rect2(center-Vector2(264,159),Vector2(528,318))
+	if is_dungeon():
+		DungeonArt.draw_world(self,view)
+		return
 	draw_rect(view,Color("a6dbd9"))
 	Fantasy.background(self,center)
 	# A sparse background tree line is tied to the authored forest placements.
@@ -65,6 +135,8 @@ func _draw() -> void:
 		var at: Vector2 = point(item)
 		if view.grow(48.0).has_point(at):
 			draw_texture_rect_region(HABITAT,Rect2(at-Vector2(16,24),Vector2(32,48)),Rect2(128,32,32,48))
+	if bool(data.get("dungeon_entrance",false)):
+		DungeonArt.entrance(self,point(data["goal"]))
 	var tiles: Texture2D = Fantasy.texture("forest_tiles")
 	for r in ground_rects:
 		if not r.intersects(view):

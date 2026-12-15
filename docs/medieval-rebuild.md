@@ -23,3 +23,7 @@ etapas posteriores. Não substituir arte por inimigos da campanha antiga.
 Controles: A/D ou setas, espaço/Z, X/J ataque, K/Ctrl defesa, L/Shift esquiva,
 V interação, Esc pausa, F11 tela cheia, ou controle/touch existentes.
 O teste de desktop e Android não foi executado nesta etapa.
+
+## 0.58.1 — Antigas celas
+
+A quarta área tem piso e teto de pedra, colunas, celas, tochas e dois esqueletos do primeiro conjunto original de animações. O baú na sala de guarda contém a chave que abre o portão por interação. A chave descoberta e a passagem aberta são persistidas no save de jornada; não há moedas ou obrigação de derrotar inimigos. O segundo esqueleto e o vampiro continuam reservados para outros encontros. A passagem final ainda termina em uma tela provisória; o castelo e o restante da masmorra não estão implementados.

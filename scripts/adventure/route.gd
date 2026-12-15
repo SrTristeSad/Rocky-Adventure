@@ -23,7 +23,20 @@ const AREAS: Array[Dictionary] = [
 		"ground":[[0,15,14,8],[14,14,12,9],[26,15,13,8],[39,16,15,7],[54,15,26,8]],
 		"decor":[[6,15,0,155],[12,15,3,48],[19,14,2,160],[25,14,0,145],[32,15,2,160],[37,15,4,36],[44,16,0,152],[50,16,3,48],[58,15,2,155],[64,15,0,150],[69,15,3,52],[77,15,5,112]],
 		"enemies":[[19,11,15,24,"bee"],[46,16,41,52,"snail"],[62,15,57,68,"boar"]],
-		"shelters":[],"hives":[[19,10]],"rest":[3,15]
+		"shelters":[],"hives":[[19,10]],"rest":[3,15],"dungeon_entrance":true
+	},
+	{
+		"name":"Masmorra — antigas celas","hint":"Procure a chave da passagem de pedra.",
+		"theme":"dungeon","width":76,"height":23,"spawn":[3,15],"goal":[73,15],
+		"ground":[[0,15,20,8],[20,16,16,7],[36,15,40,8]],
+		"ceiling":[0,4,76,4],
+		"decor":[],"shelters":[],"hives":[],"rest":[3,15],
+		"enemies":[[26,16,22,33,"skeleton"],[48,15,43,53,"skeleton"]],
+		"columns":[10,20,36,55,66],
+		"cells":[14,17,29,32],
+		"torches":[7,24,39,53,69],
+		"chest":[41,15],
+		"gate":[59,8,1,7]
 	}
 ]
 
