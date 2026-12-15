@@ -670,7 +670,7 @@ func _notification(what: int) -> void:
 		diagnostic_focused = false
 		probe.suspend()
 		release_touch()
-		if OS.has_feature("mobile") and state=="play":
+		if state=="play":
 			pause_game.call_deferred()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_IN or what==NOTIFICATION_APPLICATION_RESUMED:
 		diagnostic_focused = true
