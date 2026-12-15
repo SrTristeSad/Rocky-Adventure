@@ -71,6 +71,19 @@ func add_anim(frames: SpriteFrames, path: String, name: String, cell: Vector2i, 
 		frames.add_frame(name,Art.atlas(path,Rect2(Vector2(float(i*cell.x),float(row*cell.y)),Vector2(cell))))
 
 func _ready() -> void:
+	# The rebuilt adventure uses real creature IDs and never loads the old enemy sheets.
+	if kind in ["boar","snail","bee"]:
+		sprite = AnimatedSprite2D.new()
+		speed = {"boar":50.0,"snail":35.0,"bee":48.0}[kind]
+		hp = 1 if kind=="bee" else 2
+		max_hp = hp
+		apply_forest_skin()
+		configure_forest_combat()
+		reward = 0
+		add_child(sprite)
+		sprite.play("move")
+		update_facing()
+		return
 	var cfg: Array = PROFILES.get(kind, PROFILES["slime_red"])
 	var cell := Vector2i(cfg[0],cfg[1])
 	faces_right = bool(cfg[2])
@@ -125,18 +138,18 @@ func _ready() -> void:
 
 func apply_forest_skin() -> void:
 	var frames := SpriteFrames.new()
-	if kind=="snake":
+	if kind in ["snake","boar"]:
 		forest_skin = "boar"
 		Fantasy.add_mob(frames,"move",0,9.0)
 		Fantasy.add_mob(frames,"charge",1,13.0)
 		Fantasy.add_mob(frames,"death",2,12.0,false)
-	elif kind.begins_with("slime"):
+	elif kind=="snail" or kind.begins_with("slime"):
 		forest_skin = "snail"
 		behavior = "guard"
 		Fantasy.add_mob(frames,"move",3,9.0)
 		Fantasy.add_mob(frames,"hide",4,12.0,false)
 		Fantasy.add_mob(frames,"death",5,16.0,false)
-	elif kind in ["bat","bird"]:
+	elif kind in ["bat","bird","bee"]:
 		forest_skin = "bee"
 		Fantasy.add_mob(frames,"move",6,10.0)
 		Fantasy.add_mob(frames,"sting",7,12.0)
@@ -157,16 +170,16 @@ func configure_forest_combat() -> void:
 	# Game rules depend on the region, not on whether the local licensed PNGs exist.
 	if str(world.data.get("theme",""))!="forest":
 		return
-	if kind=="snake":
+	if kind in ["snake","boar"]:
 		forest_role = "boar"
 		reward = 2
-	elif kind.begins_with("slime"):
+	elif kind=="snail" or kind.begins_with("slime"):
 		forest_role = "snail"
 		reward = 2
 		hp = 2
 		max_hp = 2
 		behavior = "guard"
-	elif kind in ["bat","bird"]:
+	elif kind in ["bat","bird","bee"]:
 		forest_role = "bee"
 		behavior = "forest_bee"
 	if not forest_role.is_empty():
@@ -334,6 +347,8 @@ func _draw() -> void:
 	if forest_role.is_empty():
 		return
 	if dead:
+		if reward<=0:
+			return
 		var tint := Color("f6d58b")
 		tint.a = clampf(timer/death_duration,0.0,1.0)
 		draw_string(ThemeDB.fallback_font,Vector2(-10,-body_height-9)-(Vector2(0,12)*(1.0-tint.a)),"+%d" % reward,HORIZONTAL_ALIGNMENT_LEFT,-1,11,tint)

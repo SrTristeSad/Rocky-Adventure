@@ -1,0 +1,36 @@
+name: Validate Medieval Rebuild
+on:
+  push:
+    branches: [development/medieval-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adventure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.3
+        run: |
+          curl --fail --location --retry 2 --max-time 120 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64"
+      - name: Import and check adventure
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot="$RUNNER_TEMP/Godot_v4.3-stable_linux.x86_64"
+          timeout 120 "$godot" --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/adventure-import.log"
+          if grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/adventure-import.log"; then exit 1; fi
+          timeout 90 "$godot" --headless --path . --script res://tools/adventure_smoke.gd 2>&1 | tee "$RUNNER_TEMP/adventure-smoke.log"
+          if grep -q 'SCRIPT ERROR:' "$RUNNER_TEMP/adventure-smoke.log"; then exit 1; fi
+          grep -q 'Adventure smoke failures: 0' "$RUNNER_TEMP/adventure-smoke.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: medieval-rebuild-logs
+          path: ${{ runner.temp }}/adventure-*.log
+          if-no-files-found: warn

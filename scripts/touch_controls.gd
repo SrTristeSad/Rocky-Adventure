@@ -51,7 +51,7 @@ func available(action: String) -> bool:
 	match action:
 		"defend","roll": return w.hero.knight
 		"grapple": return not w.in_bonus and not w.anchors.is_empty()
-		"interact": return not w.bonus.is_empty() or (not w.in_bonus and (not w.mine_carts.carts.is_empty() or not w.steam_vents.vents.is_empty()))
+		"interact": return w.interaction_available() if bool(w.data.get("adventure",false)) else (not w.bonus.is_empty() or (not w.in_bonus and (not w.mine_carts.carts.is_empty() or not w.steam_vents.vents.is_empty())))
 		"module": return w.module_id!="none" and not w.module_used
 	return true
 
