@@ -319,6 +319,62 @@ func test_sandstone_steps(w) -> void:
 			expect(step["collider"].disabled,"Retry left stone collision active")
 	w.hero.frozen = false
 
+func test_frozen_springs(w) -> void:
+	var system = w.frozen_springs
+	expect(system.pads.size()==w.data.get("frozen_springs",[]).size(),"Frozen spring manifest")
+	if system.pads.is_empty():
+		return
+	var original: Dictionary = w.snapshot.duplicate(true)
+	var bot = w.hero
+	var tex: Texture2D = preload("res://scripts/art.gd").tex(system.ATLAS)
+	expect(is_instance_valid(tex) and tex.get_size()==Vector2(72,24),"Frozen spring atlas")
+	if is_instance_valid(tex):
+		for i in range(3):
+			expect(tex.get_image().get_region(Rect2i(i*24,0,24,24)).get_used_rect().has_area(),"Empty frozen spring frame")
+	for i in range(system.pads.size()):
+		var pad: Dictionary = system.pads[i]
+		var at: Vector2 = pad["p"]
+		bot.reset_at(at-Vector2(16,0))
+		w.spring_cooldown = 0.0
+		expect(int(pad["layers"])==2 and not system.launch_near(at,true),"Frozen spring launched")
+		system.step()
+		expect(int(pad["layers"])==2,"Idle hero broke ice")
+		bot.begin_attack(-1.0)
+		bot.present_animation(bot.ATTACK_NAMES[bot.combo_step] if bot.knight else "attack",1.0,2 if bot.knight else 0)
+		system.step()
+		expect(int(pad["layers"])==2,"Wrong-facing swing broke ice")
+		bot.reset_at(at-Vector2(16,0))
+		bot.begin_attack(1.0)
+		bot.present_animation(bot.ATTACK_NAMES[bot.combo_step] if bot.knight else "attack",1.0,2 if bot.knight else 0)
+		expect(bot.can_hit(at),"Frozen spring approach not hittable")
+		system.step()
+		expect(int(pad["layers"])==1,"First valid attack did not crack ice")
+		system.step()
+		expect(int(pad["layers"])==1 and not system.launch_near(at,true),"Repeated frame broke both ice layers")
+		var partial: Array = system.snapshot()
+		system.restore(partial)
+		expect(int(pad["layers"])==1,"Cracked ice checkpoint state lost")
+		bot.reset_at(at-Vector2(16,0))
+		bot.begin_attack(1.0)
+		bot.present_animation(bot.ATTACK_NAMES[bot.combo_step] if bot.knight else "attack",1.0,2 if bot.knight else 0)
+		system.step()
+		expect(int(pad["layers"])==0,"Second attack did not free spring")
+		expect(not system.launch_near(at,false),"Airborne spring triggered")
+		expect(not system.launch_near(at+Vector2(20,0),true),"Distant spring triggered")
+		bot.position = at
+		expect(system.launch_near(at,true) and bot.velocity.y==-370.0 and bot.spring_launch_timer>0.0,"Released spring impulse")
+		expect(not system.launch_near(at,true) and w.spring_cooldown>0.0,"Spring cooldown failed")
+		expect(not system.hit(i,bot.swing_id+1),"Released spring broke again")
+	w.capture_checkpoint()
+	w.restore_checkpoint()
+	for pad in system.pads:
+		expect(int(pad["layers"])==0,"Checkpoint lost released spring")
+	w.snapshot = original
+	w.restore_checkpoint()
+	for pad in system.pads:
+		expect(int(pad["layers"])==2 and int(pad["last_swing"])==-1,"Retry retained broken ice")
+	expect(w.spring_cooldown==0.0,"Retry retained spring cooldown")
+
 func test_hazard_signals(w) -> void:
 	var signals = preload("res://scripts/hazard_signals.gd")
 	expect(signals.pulse_state(-1.0)=="disabled" and not signals.pulse_dangerous(-1.0),"Disabled circuit danger")
@@ -1482,6 +1538,7 @@ func run() -> void:
 		test_breaches(w)
 		await test_vine_lifts(w)
 		await test_sandstone_steps(w)
+		test_frozen_springs(w)
 		test_hazard_signals(w)
 		test_stage_events(w)
 		if not w.bonus.is_empty():

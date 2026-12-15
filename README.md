@@ -326,3 +326,7 @@ Deserto dos Ventos e Dunas Instáveis receberam três placas de pressão opciona
 ## Correção v0.43.1
 
 A validação da v0.43 detectou dez falhas encadeadas no mecanismo de duas pedras da fase Dunas Instáveis. A normalização do tempo de subida podia ficar ligeiramente abaixo de 1 mesmo com o relógio já no limite. O término agora compara o relógio diretamente com o mesmo prazo calculado para limitar e restaurar a animação. Os testes verificam o instante imediatamente anterior, o prazo final, a colisão e a restauração. Nenhum mapa foi alterado.
+
+## Molas congeladas — v0.44
+
+Lago Congelado recebeu duas molas presas no gelo; Descida da Geada recebeu uma terceira. Dois golpes distintos, com alcance e linha de visão normais, liberam cada dispositivo. O gelo é uma camada interativa não sólida, de modo que nenhum caminho original é bloqueado. As molas liberadas reutilizam o impulso e o intervalo das molas normais, com sinalização própria. Rachaduras e dispositivos liberados são restaurados pelo checkpoint. Novo atlas original editável de 72×24 e testes de posição, ataques, impulso e restauração. As rotas antigas e os inimigos permanecem intactos. Ainda é necessário conferir a experiência das travessias em jogo.

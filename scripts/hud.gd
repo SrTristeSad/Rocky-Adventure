@@ -177,6 +177,8 @@ func _draw() -> void:
 	if puzzle_message.is_empty():
 		puzzle_message = w.sandstone_steps.hint()
 	if puzzle_message.is_empty():
+		puzzle_message = w.frozen_springs.hint()
+	if puzzle_message.is_empty():
 		puzzle_message = w.waterworks.hint()
 	if puzzle_message.is_empty():
 		puzzle_message = w.suspension.hint()

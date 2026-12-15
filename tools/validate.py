@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.43.1"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.44.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -952,3 +952,27 @@ assert "var duration: float = settle_time(maxi(0,steps.size()-1))" in stone_src
 assert "if age>=settle_time(index):" in stone_src
 assert "Completed stone not at exact visual endpoint" in smoke
 print("PASS: shared stone deadlines and exact endpoint regression checks.")
+
+# Optional vertical routes using the same spring impulse as the existing pads.
+frozen_stages=[(i,d) for i,d in enumerate(levels,1) if d.get("frozen_springs")]
+assert [i for i,d in frozen_stages]==[12,14]
+assert sum(len(d["frozen_springs"]) for i,d in frozen_stages)==3
+for i,d in frozen_stages:
+    assert d["theme"]=="snow"
+    for x,y in d["frozen_springs"]:
+        assert any(g[1]==y and g[0]+.75<=x<=g[0]+g[2]-.75 for g in d["ground"])
+        obstacles=d["ground"]+d.get("hazards",[])+d.get("pulse",[])+d.get("fragile",[])
+        assert not any(rect_overlap([x-.75,y-1.5,1.5,1.5],g) or rect_overlap([x-1.44,y-1.5,.88,1.5],g) for g in obstacles)
+        assert any(g[3]==1 and 2<=y-g[1]<=5 and max(0,g[0]-x,x-(g[0]+g[2]))<=2 for g in d["ground"])
+        assert [x,y] not in d.get("springs",[])
+frozen_src=(ROOT/"scripts"/"frozen_springs.gd").read_text(encoding="utf-8")
+assert 'world.hero.can_hit(pad["p"])' in frozen_src and 'int(pad["last_swing"])==swing' in frozen_src
+assert 'world.try_spring_at(pad["p"],feet,grounded,ICE)' in frozen_src
+assert 'if try_spring_at(point(a),p,hero.is_on_floor()):' in world_src
+assert 'frozen_springs.setup(self)' in world_src and 'frozen_springs.step()' in world_src
+assert 'frozen_springs.snapshot()' in world_src and 'frozen_springs.restore(snapshot.get("frozen_springs",[]))' in world_src
+assert 'frozen_springs.draw(camera_pos)' in world_src and 'w.frozen_springs.hint()' in hud_src
+assert 'test_frozen_springs(w)' in smoke
+root=ET.parse(ROOT/"assets"/"medieval"/"frozen_springs.svg").getroot()
+assert (int(root.attrib["width"]),int(root.attrib["height"]))==(72,24)
+print("PASS: three frozen springs, supported approaches, reachable elevated platforms and shared jump impulse.")

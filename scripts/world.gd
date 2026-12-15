@@ -33,6 +33,7 @@ const Machines = preload("res://scripts/machines.gd")
 const TreeBridges = preload("res://scripts/tree_bridges.gd")
 const VineLifts = preload("res://scripts/vine_lifts.gd")
 const SandstoneSteps = preload("res://scripts/sandstone_steps.gd")
+const FrozenSprings = preload("res://scripts/frozen_springs.gd")
 const Waterworks = preload("res://scripts/waterworks.gd")
 const Suspension = preload("res://scripts/suspension.gd")
 const Breaches = preload("res://scripts/breaches.gd")
@@ -45,6 +46,7 @@ var machines = Machines.new()
 var tree_bridges = TreeBridges.new()
 var vine_lifts = VineLifts.new()
 var sandstone_steps = SandstoneSteps.new()
+var frozen_springs = FrozenSprings.new()
 var waterworks = Waterworks.new()
 var suspension = Suspension.new()
 var breaches = Breaches.new()
@@ -206,6 +208,7 @@ func _ready() -> void:
 	tree_bridges.setup(self)
 	vine_lifts.setup(self)
 	sandstone_steps.setup(self)
+	frozen_springs.setup(self)
 	waterworks.setup(self)
 	suspension.setup(self)
 	breaches.setup(self)
@@ -339,7 +342,7 @@ func capture_checkpoint() -> void:
 		taken.append(item["taken"])
 	for crate in crates:
 		broken.append(crate["broken"])
-	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"vine_lifts":vine_lifts.snapshot(),"sandstone_steps":sandstone_steps.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
+	snapshot = {"coins":coins,"gems":gems,"key":has_key,"boss":boss_beaten,"switches":switch_states.duplicate(),"taken":taken,"broken":broken,"defeated":defeated.duplicate(),"bonus_unlocked":bonus_unlocked,"treasure_claimed":treasure_claimed,"puzzles":puzzles.snapshot(),"machines":machines.snapshot(),"trees":tree_bridges.snapshot(),"vine_lifts":vine_lifts.snapshot(),"sandstone_steps":sandstone_steps.snapshot(),"frozen_springs":frozen_springs.snapshot(),"waterworks":waterworks.snapshot(),"suspension":suspension.snapshot(),"breaches":breaches.snapshot(),"secrets":secrets.snapshot(),"potions":potions.snapshot()}
 
 func fire_enemy_shot(at: Vector2, movement: Vector2, kind: String, guardian: bool = false, source_id: int = -1) -> void:
 	shots.append({"p":at,"v":movement,"life":2.0,"kind":kind,"guardian":guardian,"source_id":source_id})
@@ -561,6 +564,7 @@ func restore_checkpoint() -> void:
 	tree_bridges.restore(snapshot.get("trees",[]))
 	vine_lifts.restore(snapshot.get("vine_lifts",[]))
 	sandstone_steps.restore(snapshot.get("sandstone_steps",[]))
+	frozen_springs.restore(snapshot.get("frozen_springs",[]))
 	waterworks.restore(snapshot.get("waterworks",[]))
 	suspension.restore(snapshot.get("suspension",[]))
 	breaches.restore(snapshot.get("breaches",[]))
@@ -583,6 +587,15 @@ func restore_checkpoint() -> void:
 	announce("Checkpoint: %d tentativas restantes" % attempts)
 	queue_redraw()
 
+func try_spring_at(pad: Vector2, feet: Vector2, grounded: bool, tint: Color = Color("ffe184")) -> bool:
+	if spring_cooldown>0.0 or not grounded or absf(feet.x-pad.x)>=9.0 or absf(feet.y-pad.y)>=3.0:
+		return false
+	hero.launch()
+	spring_cooldown = 0.35
+	burst(pad-Vector2(0,4),tint)
+	cue("mechanism",pad,0.5,tint)
+	return true
+
 func _physics_process(delta: float) -> void:
 	if won or not is_instance_valid(hero) or hero.frozen:
 		return
@@ -599,6 +612,7 @@ func _physics_process(delta: float) -> void:
 	tree_bridges.step(delta)
 	vine_lifts.step(delta)
 	sandstone_steps.step(delta)
+	frozen_springs.step()
 	waterworks.step(delta)
 	suspension.step(delta)
 	collapse_chain.step(delta)
@@ -613,13 +627,10 @@ func _physics_process(delta: float) -> void:
 			return
 	spring_cooldown = maxf(0.0,spring_cooldown-delta)
 	for a in data.get("springs",[]):
-		var pad: Vector2 = point(a)
-		if spring_cooldown <= 0.0 and hero.is_on_floor() and absf(p.x-pad.x) < 9.0 and absf(p.y-pad.y) < 3.0:
-			hero.launch()
-			spring_cooldown = 0.35
-			burst(pad-Vector2(0,4),Color("ffe184"))
-			cue("mechanism",pad,0.5,Color("ffe184"))
+		if try_spring_at(point(a),p,hero.is_on_floor()):
 			break
+	if spring_cooldown<=0.0:
+		frozen_springs.launch_near(p,hero.is_on_floor())
 	for i in range(data.get("pulse",[]).size()):
 		var a: Array = data["pulse"][i]
 		if HazardSignals.pulse_dangerous(pulse_phase(i)) and area(a).grow(-2.0).has_point(p-Vector2(0,5)):
@@ -997,6 +1008,7 @@ func _draw() -> void:
 	tree_bridges.draw()
 	vine_lifts.draw(camera_pos)
 	sandstone_steps.draw(camera_pos)
+	frozen_springs.draw(camera_pos)
 	waterworks.draw()
 	suspension.draw()
 	breaches.draw()
