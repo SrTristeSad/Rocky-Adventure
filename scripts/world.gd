@@ -432,9 +432,11 @@ func add_fx(kind: String, at: Vector2) -> void:
 		fx_events.append({"kind":kind,"p":at,"age":0.0})
 
 func has_air(p: Vector2) -> bool:
-	for r in bonus_air:
-		if r.has_point(p):
-			return true
+	if in_bonus:
+		for r in bonus_air:
+			if r.has_point(p):
+				return true
+		return false
 	for a in data.get("air_pockets",[]):
 		if area(a).has_point(p):
 			return true
@@ -809,13 +811,22 @@ func draw_bonus_door(at: Vector2, opened: bool) -> void:
 		draw_line(at+Vector2(-4,-19),at+Vector2(2,-12),Color("4d343f"),1.0)
 		draw_line(at+Vector2(2,-12),at+Vector2(-1,-7),Color("4d343f"),1.0)
 
+func draw_air_pocket(r: Rect2, count: int) -> void:
+	if not r.has_area():
+		return
+	var center: Vector2 = r.get_center()
+	draw_rect(r,Color(0.30,0.95,0.77,0.13))
+	draw_rect(r.grow(-1.0),Color(0.62,1.0,0.87,0.35),false,1.0)
+	for j in range(count):
+		var at: Vector2 = r.position+Vector2(fposmod(j*13.0+clock*4.0,r.size.x),fposmod(j*17.0-clock*18.0,r.size.y))
+		draw_circle(at,3.0,Color(0.62,1.0,0.87,0.85),false,1.0)
+	draw_rect(Rect2(center-Vector2(10,7),Vector2(20,13)),Color(0.10,0.23,0.25,0.90))
+	draw_string(ThemeDB.fallback_font,center-Vector2(6,-3),"AR",HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("aff1de"))
+
 func draw_bonus() -> void:
 	if in_bonus:
 		for r in bonus_air:
-			draw_rect(r,Color(0.3,0.95,0.77,0.13))
-			for j in range(6):
-				var at: Vector2 = r.position+Vector2(fposmod(j*13.0+clock*4.0,r.size.x),fposmod(j*17.0-clock*18.0,r.size.y))
-				draw_circle(at,3.0,Color(0.62,1.0,0.87,0.8),false,1.0)
+			draw_air_pocket(r,6)
 		draw_bonus_door(bonus_point(bonus["spawn"]),true)
 		var chest: Vector2 = bonus_point(bonus["chest"])
 		if not treasure_claimed:
@@ -980,12 +991,11 @@ func _draw() -> void:
 		if not r.grow(16.0).intersects(Rect2(camera_pos-Vector2(260,155),Vector2(520,310))):
 			continue
 		HazardSignals.draw_pulse(self,r,pulse_phase(i))
-	for a in data.get("air_pockets",[]):
-		var r: Rect2 = area(a)
-		draw_rect(r,Color(0.3,0.95,0.77,0.13))
-		for j in range(7):
-			var at: Vector2 = r.position+Vector2(fposmod(j*13.0+clock*4.0,r.size.x),fposmod(j*17.0-clock*18.0,r.size.y))
-			draw_circle(at,3,Color(0.62,1.0,0.87,0.85),false,1.0)
+	if not in_bonus:
+		for a in data.get("air_pockets",[]):
+			var r: Rect2 = area(a)
+			if r.intersects(Rect2(camera_pos-Vector2(260,155),Vector2(520,310))):
+				draw_air_pocket(r,7)
 	for a in data.get("wind",[]):
 		var r: Rect2 = area(a)
 		var direction: float = signf(wind_at(r.get_center()))

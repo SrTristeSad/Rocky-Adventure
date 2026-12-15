@@ -221,6 +221,34 @@ func step_attack_intent(delta: float, requested: bool, aim: float) -> bool:
 		return true
 	return false
 
+func oxygen_state() -> String:
+	if not world.is_water(position+Vector2(0,-1)):
+		return "land"
+	var breathing_point: Vector2 = position-Vector2(0,12)
+	if not world.is_water(breathing_point):
+		return "surface"
+	if world.has_air(breathing_point):
+		return "pocket"
+	return "submerged"
+
+func step_air(delta: float, submerged: bool) -> void:
+	if not submerged:
+		air = minf(12.0,air+delta*6.0)
+		return
+	var can_breathe: bool = oxygen_state()!="submerged"
+	air = minf(12.0,air+delta*9.0) if can_breathe else maxf(0.0,air-delta)
+
+func oxygen_hint() -> String:
+	var state: String = oxygen_state()
+	if state=="submerged":
+		if air<=3.0:
+			return "SEM AR EM BREVE · procure uma bolsa!" if air>0.0 else "SEM OXIGÊNIO · procure ar!"
+		if air<=6.0:
+			return "OXIGÊNIO BAIXO · procure ar."
+	elif state in ["pocket","surface"] and air<11.95:
+		return "RECUPERANDO OXIGÊNIO"
+	return ""
+
 func swim_target(horizontal: float, vertical: float) -> Vector2:
 	# Current assists the swim target rather than applying an unbounded impulse.
 	return Vector2(horizontal*92.0,vertical*93.0+8.0)+world.water_current_at(position+Vector2(0,-1))
@@ -299,9 +327,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		coyote = maxf(0.0, coyote - delta)
 	if submerged:
-		var breathing_point: Vector2 = position-Vector2(0,12)
-		var can_breathe: bool = not world.is_water(breathing_point) or world.has_air(breathing_point)
-		air = minf(12.0,air+delta*9.0) if can_breathe else maxf(0.0, air - delta)
+		step_air(delta,true)
 		var vertical: float = TouchInput.axis("up", "down")
 		if TouchInput.pressed("jump"):
 			vertical = -1.0
@@ -314,7 +340,7 @@ func _physics_process(delta: float) -> void:
 			if invulnerable <= 0.0:
 				hurt(0.0)
 	else:
-		air = minf(12.0, air + 6.0 * delta)
+		step_air(delta,false)
 		var target: float = move * ground_speed() + world.wind_at(position)
 		if attack_timer > 0.0 and is_on_floor():
 			target *= 0.42

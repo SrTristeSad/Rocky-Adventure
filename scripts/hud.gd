@@ -85,11 +85,23 @@ func _draw() -> void:
 		extra = "AR %02d" % ceili(p.air)
 		if not w.waterworks.basins.is_empty():
 			extra += "  ÁGUA %d/%d" % [w.waterworks.done_count(),w.waterworks.basins.size()]
+		elif w.data.has("key"):
+			extra += "  CHAVE OK" if w.has_key else "  CHAVE ?"
 	elif w.data.has("key"):
 		extra = "CHAVE OK" if w.has_key else "CHAVE ?"
 	elif w.data.has("boss"):
 		extra = "GUARDIÃO OK" if w.boss_beaten else "GUARDIÃO"
-	text_at(extra,Vector2(247,18),11,Color("b1d9db"))
+	var oxygen_visible: bool = w.data["theme"]=="water"
+	var oxygen_tint: Color = Color("83dcd7")
+	if oxygen_visible:
+		if p.air<=3.0:
+			oxygen_tint = Color("f4a18a")
+		elif p.air<=6.0:
+			oxygen_tint = Color("f6ce83")
+	text_at(extra,Vector2(247,15 if oxygen_visible else 18),11,oxygen_tint if oxygen_visible else Color("b1d9db"))
+	if oxygen_visible:
+		draw_rect(Rect2(247,20,124,4),Color("394852"))
+		draw_rect(Rect2(248,21,122*clampf(p.air/12.0,0.0,1.0),2),oxygen_tint)
 	text_at("ESPADA" if p.knight else "CORRENTE",Vector2(381,12),9,Color("c5d9d8"))
 	draw_rect(Rect2(381,15,89,6),Color("394852"))
 	var recovery: float = p.attack_timer+p.recovery_timer
@@ -152,6 +164,8 @@ func _draw() -> void:
 		event_message = w.collapse_chain.hint()
 	if event_message.is_empty():
 		event_message = w.nearby_pulse_hint()
+	if event_message.is_empty() and oxygen_visible:
+		event_message = p.oxygen_hint()
 	if not touch and game.state == "play" and p.hook_candidate >= 0 and age >= 2.8 and event_message.is_empty():
 		var caption: String = "C / Y  ·  PUXAR CORRENTE"
 		var tw: float = ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x

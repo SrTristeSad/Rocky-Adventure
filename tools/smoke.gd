@@ -375,6 +375,61 @@ func test_frozen_springs(w) -> void:
 		expect(int(pad["layers"])==2 and int(pad["last_swing"])==-1,"Retry retained broken ice")
 	expect(w.spring_cooldown==0.0,"Retry retained spring cooldown")
 
+func test_oxygen_balance(w) -> void:
+	if str(w.data["theme"])!="water":
+		return
+	var bot = w.hero
+	var original: Dictionary = w.snapshot.duplicate(true)
+	bot.reset_at(w.checkpoint)
+	bot.air = 2.0
+	expect(bot.oxygen_state()=="land","Dry checkpoint classified as underwater")
+	bot.step_air(0.5,false)
+	expect(is_equal_approx(bot.air,5.0),"Land oxygen refill changed")
+	bot.step_air(10.0,false)
+	expect(bot.air==12.0,"Oxygen exceeds capacity")
+	var deep: Vector2 = Vector2.ZERO
+	for r in w.water_rects:
+		if r.size.y<64.0:
+			continue
+		var probe: Vector2 = r.position+Vector2(8,32)
+		bot.position = probe
+		if bot.oxygen_state()=="submerged":
+			deep = probe
+			break
+	expect(deep!=Vector2.ZERO,"No submerged oxygen probe")
+	if deep!=Vector2.ZERO:
+		bot.position = deep
+		bot.air = 12.0
+		bot.step_air(6.0,true)
+		expect(is_equal_approx(bot.air,6.0) and bot.oxygen_hint().begins_with("OXIGÊNIO BAIXO"),"Low oxygen warning")
+		bot.step_air(3.0,true)
+		expect(is_equal_approx(bot.air,3.0) and bot.oxygen_hint().begins_with("SEM AR"),"Critical oxygen warning")
+		bot.step_air(9.0,true)
+		expect(bot.air==0.0 and bot.oxygen_hint().begins_with("SEM OXIGÊNIO"),"Oxygen depletion clamp")
+	for a in w.data.get("air_pockets",[]):
+		var r: Rect2 = w.area(a)
+		bot.position = r.get_center()+Vector2(0,12)
+		expect(bot.oxygen_state()=="pocket","Breathing region mismatch")
+		bot.air = 3.0
+		expect(bot.oxygen_hint()=="RECUPERANDO OXIGÊNIO","Air refill indicator missing")
+		bot.step_air(0.5,true)
+		expect(is_equal_approx(bot.air,7.5),"Air pocket refill changed")
+		bot.step_air(2.0,true)
+		expect(bot.air==12.0 and bot.oxygen_hint().is_empty(),"Refilled oxygen warning remained")
+	if not w.data.get("air_pockets",[]).is_empty():
+		var p: Vector2 = w.area(w.data["air_pockets"][0]).get_center()
+		w.in_bonus = true
+		expect(not w.has_air(p),"Main air pocket leaked into annex")
+		w.in_bonus = false
+	for r in w.bonus_air:
+		expect(not w.has_air(r.get_center()),"Annex air pocket leaked into main stage")
+		w.in_bonus = true
+		expect(w.has_air(r.get_center()),"Annex air pocket inaccessible")
+		w.in_bonus = false
+	w.snapshot = original
+	w.restore_checkpoint()
+	expect(bot.air==12.0,"Checkpoint did not restore oxygen")
+
 func test_water_currents(w) -> void:
 	var system = w.water_currents
 	expect(system.currents.size()==w.data.get("water_currents",[]).size(),"Current manifest")
@@ -1810,6 +1865,7 @@ func run() -> void:
 		await test_vine_lifts(w)
 		await test_sandstone_steps(w)
 		test_frozen_springs(w)
+		test_oxygen_balance(w)
 		test_water_currents(w)
 		await test_mine_carts(w)
 		await test_steam_vents(w)

@@ -350,3 +350,7 @@ Rios de Lava recebeu um jato e Torres da Fortaleza recebeu dois. Aproxime-se da 
 ## Auditoria inicial de dificuldade — v0.48
 
 Sete checkpoints adicionais em fases com trechos de pelo menos 50 blocos (incluindo Gruta do Mergulho, antes sem checkpoint). Nenhum checkpoint anterior foi removido. Canais do Relógio mantém 45 s e nenhuma interrupção. A distância máxima horizontal entre pontos de controle fica abaixo de 50 blocos nas outras 29 fases. O botão USAR dos controles virtuais também aparece em fases com vagonetes ou válvulas de vapor, mesmo sem salas secretas. Consulte `docs/campaign-audit-v048.md` para os 30 mapas e a metodologia. São indicadores geométricos, não resultados de partidas completas. Permanecem as três tentativas, regras de combate, objetivos e física. Novos testes cobrem ativação, restauração e botão virtual.
+
+## Balanceamento aquático — v0.49
+
+Três novas bolsas de ar em Ruínas Submersas e duas em Gruta do Mergulho. A reserva permanece em 12 segundos, com as taxas anteriores de consumo e recuperação. As bolsas são identificadas por AR e a interface mostra uma barra de reserva, aviso de oxigênio baixo, aviso crítico, recuperação e a chave quando aplicável. Mantidos os 45 segundos de Canais do Relógio e todos os objetivos, inimigos e volumes de água. A auditoria aproximada das cinco fases pode ser reproduzida com `python tools/audit_oxygen.py`; detalhes em `docs/aquatic-audit-v049.md`. O teste geométrico não substitui uma partida completa.

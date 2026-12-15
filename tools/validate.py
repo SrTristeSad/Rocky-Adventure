@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.48.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.49.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1102,3 +1102,22 @@ assert "not w.mine_carts.carts.is_empty()" in touch_src and "not w.steam_vents.v
 assert "test_stage_interact_touch(game)" in smoke
 assert "test_pacing_checkpoints(w)" in smoke
 print("PASS: 30-stage checkpoint spacing audit, seven supported safe additions, timed canal exception and mobile mechanism controls.")
+
+# Aquatic pacing: five added pockets, clear from solids and hazards.
+new_air={16:[[13.5,16.5,4.5,2.5],[40.5,16.5,3,3],[62.5,16,3.5,3]],18:[[13.5,17.5,5,3],[76,18,5,3]]}
+for i,added in new_air.items():
+    d=levels[i-1]
+    for a in added:
+        assert a in d["air_pockets"]
+        assert not any(rect_overlap(a,g) for g in d["ground"]+d.get("hazards",[]))
+assert len(levels[15]["air_pockets"])==3 and len(levels[17]["air_pockets"])==5
+assert levels[18]["time_limit"]==45 and not levels[18]["checkpoints"]
+assert "func step_air(" in hero and "func oxygen_state()" in hero and "func oxygen_hint()" in hero
+assert "step_air(delta,true)" in hero and "step_air(delta,false)" in hero
+assert 'minf(12.0,air+delta*9.0)' in hero and 'minf(12.0,air+delta*6.0)' in hero
+assert "p.oxygen_hint()" in hud_src and "p.air/12.0" in hud_src
+assert 'extra += "  CHAVE OK" if w.has_key else "  CHAVE ?"' in hud_src
+assert "draw_air_pocket(r,7)" in world_src and "draw_air_pocket(r,6)" in world_src
+assert "test_oxygen_balance(w)" in smoke
+from audit_oxygen import main as audit_oxygen_main
+audit_oxygen_main()

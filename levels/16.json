@@ -1,7 +1,7 @@
 {
   "name": "Ruínas Submersas",
   "theme": "water",
-  "hint": "A chave está no fundo. Desvie dos tubarões e volte à superfície para respirar.",
+  "hint": "Encontre a chave no fundo. Use as bolsas de ar verdes para respirar.",
   "width": 86,
   "height": 24,
   "spawn": [
@@ -372,5 +372,25 @@
         -55
       ]
     }
+  ],
+  "air_pockets": [
+    [
+      13.5,
+      16.5,
+      4.5,
+      2.5
+    ],
+    [
+      40.5,
+      16.5,
+      3,
+      3
+    ],
+    [
+      62.5,
+      16,
+      3.5,
+      3
+    ]
   ]
 }
