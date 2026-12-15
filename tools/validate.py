@@ -236,7 +236,7 @@ assert 'boss_beaten = true' in boss_src and 'world.update_gate()' in boss_src
 assert 'should_open = should_open and boss_beaten' in world_src
 assert 'clear_guardian_shots' in world_src and 'snapshot["boss"]' in world_src
 assert 'func test_guardian(' in (ROOT/'tools'/'smoke.gd').read_text(encoding='utf-8')
-assert 'config/version="0.51.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
+assert 'config/version="0.52.0"' in (ROOT/'project.godot').read_text(encoding='utf-8')
 print('PASS: six distinct guardian profiles and arena bounds, solid floors/underwater pool, separate checkpoints, preserved gate conditions, original sprite dimensions, guardian projectile cleanup and expanded smoke-test structure.')
 
 
@@ -1151,3 +1151,18 @@ assert "render-work.json" in capture_src and "RENDER_INFO_DRAW_CALLS_IN_FRAME" i
 assert "test_render_window(w)" in smoke and "Render tile selection differs from brute force" in smoke
 assert "render-summary.json" in (ROOT/"tools"/"visual_gallery.py").read_text(encoding="utf-8")
 print("PASS: bounded terrain/liquid render loops, camera-edge regression and 90-view work-counter instrumentation.")
+
+# Immutable spatial broad phase preserves order and exact collection radius.
+grid_src=(ROOT/"scripts"/"interaction_grid.gd").read_text(encoding="utf-8")
+assert "const CELL: float = 64.0" in grid_src and "candidates.sort()" in grid_src
+assert "pickup_grid.build(pickups)" in world_src and "crate_grid.build(crates)" in world_src
+assert "pickup_grid.query(pickup_center,Vector2(15,15))" in world_src
+assert "pickup_center.distance_squared_to(item[\"p\"]) < 225.0" in world_src
+assert "crate_grid.query(hero.position,Vector2(hero.ATTACK_RANGE,22.0))" in world_src
+assert "hero.can_hit(crate[\"p\"])" in world_src and "hero.can_hit(s)" in world_src
+terrain_cache_src=(ROOT/"scripts"/"terrain.gd").read_text(encoding="utf-8")
+assert "func deck_visual()" in terrain_cache_src and "func refresh_deck()" in terrain_cache_src
+assert "key==last_deck_visual" in terrain_cache_src
+assert "func refresh_overlay()" in enemy_src and "p.swing_id!=last_swing and p.can_hit(position)" in enemy_src
+assert "test_interaction_grid(w)" in smoke and "Pickup query audit:" in smoke
+print("PASS: deterministic pickup/crate broad phase, narrow-phase preservation and state-driven redraw.")

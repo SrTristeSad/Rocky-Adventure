@@ -35,6 +35,7 @@ var crack: float = 0.0
 var down: float = 0.0
 var player
 var collider: CollisionShape2D
+var last_deck_visual: int = -1
 
 func setup(rect: Rect2, biome: String, hero, weak: bool = false, shift: Vector2 = Vector2.ZERO, seconds: float = 3.0) -> void:
 	position = rect.position
@@ -81,7 +82,33 @@ func _physics_process(delta: float) -> void:
 			crack += delta
 			if crack >= (COLLAPSE_LOAD if permanent_collapse else 0.32):
 				break_platform()
+	refresh_deck()
+
+func deck_visual() -> int:
+	# Local geometry is unchanged by movement. Only these thresholds affect
+	# the cached CanvasItem commands; moving the node updates its transform.
+	var key: int = 1 if broken else 0
+	if fragile:
+		key |= 2
+		if permanent_collapse:
+			key |= 4
+		if crack>0.05:
+			key |= 8
+		if permanent_collapse and crack>0.2:
+			key |= 16
+			if crack>0.4:
+				key |= 32
+	elif powered:
+		key |= 64
+	return key
+
+func refresh_deck() -> bool:
+	var key: int = deck_visual()
+	if key==last_deck_visual and not (broken and permanent_collapse and visible):
+		return false
+	last_deck_visual = key
 	queue_redraw()
+	return true
 
 func is_loaded() -> bool:
 	if not is_instance_valid(player) or not player.is_on_floor():
@@ -101,6 +128,7 @@ func break_platform() -> void:
 	down = 0.0
 	visible = permanent_collapse
 	collider.set_deferred("disabled",true)
+	refresh_deck()
 	if permanent_collapse and is_instance_valid(player):
 		var at: Vector2 = position+Vector2(bounds.x*0.5,4)
 		var tint: Color = Color("e7aa71") if theme=="lava" else Color("b8e6f1")
@@ -158,4 +186,5 @@ func reset_platform() -> void:
 	down = 0.0
 	visible = true
 	collider.set_deferred("disabled",false)
-	queue_redraw()
+	last_deck_visual = -1
+	refresh_deck()

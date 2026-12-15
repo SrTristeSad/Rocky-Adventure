@@ -53,6 +53,7 @@ var body_radius: float = 10.0
 var body_height: float = 16.0
 var alert: float = 0.0
 var dash_blocked: bool = false
+var last_overlay: String = ""
 
 func setup(info: Array, owner_world) -> void:
 	world = owner_world
@@ -458,9 +459,21 @@ func puzzle_cannon_step(p) -> void:
 	if absf(dx)<body_radius+6.0 and dy>-body_height-8.0 and dy<9.0:
 		p.hurt((1.0 if dx>=0.0 else -1.0)*135.0,true)
 
-func _physics_process(delta: float) -> void:
+func refresh_overlay() -> bool:
+	# Regional non-forest enemies have no custom draw commands at all.
+	if forest_role.is_empty():
+		return false
+	# The death reward fades each tick; the bee warning line can move with
+	# the enemy. Other overlays depend only on their state.
+	if not dead and last_overlay==state and not (forest_role=="bee" and state in ["aim","counter_aim"]):
+		return false
+	last_overlay = state
 	queue_redraw()
+	return true
+
+func _physics_process(delta: float) -> void:
 	if dead:
+		refresh_overlay()
 		timer -= delta
 		sprite.modulate.a = clampf(timer/death_duration,0.0,1.0)
 		if timer <= 0.0:
@@ -547,10 +560,12 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = Color("b7d8f0")
 	if hurt_timer > 0.0:
 		sprite.modulate.a = 0.45 if int(hurt_timer*30.0)%2 == 0 else 1.0
-	if p.can_hit(position):
+	if p.swing_id!=last_swing and p.can_hit(position):
 		receive_swing(p)
 		if dead:
+			refresh_overlay()
 			return
+	refresh_overlay()
 	# Forest creatures deal damage only through their committed attack windows.
 	# Legacy non-forest opponents and turret contact retain their earlier rules.
 	if not forest_role.is_empty():

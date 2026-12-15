@@ -362,3 +362,7 @@ Cada um dos seis guardiões recebe tempos próprios de aviso e recuperação. Os
 ## Otimização gráfica — v0.51
 
 Os laços de terreno, água e espinhos passam a selecionar apenas células próximas à câmera, com margem de 32 px. Elementos gráficos distantes deixam de enviar comandos de desenho, sem modificar a simulação, o conteúdo ou a resolução. As 90 capturas do GitHub agora incluem contadores comparáveis de trabalho de renderização e um resumo JSON. Consulte `docs/render-audit-v051.md`. As contagens não equivalem a ganho de FPS e o desempenho em Android precisa ser medido em um aparelho real.
+
+## Otimização de processamento — v0.52
+
+Moedas, cristais, chaves e caixas passam a usar uma grade espacial de 64 px para consultas de proximidade; a sequência de coleta, o raio real, o alcance, colisões e checkpoints foram preservados. Plataformas móveis reaproveitam comandos de desenho até uma mudança visual; inimigos sem desenho próprio não pedem redesenho vazio. As patrulhas e demais estados continuam sendo atualizados a cada passo físico. A nova regressão compara a consulta com a busca exaustiva em todas as fases e registra os contadores. Veja `docs/processing-audit-v052.md` para os resultados gráficos da v0.51 e a metodologia da nova auditoria. O desempenho em telefone real permanece a medir.

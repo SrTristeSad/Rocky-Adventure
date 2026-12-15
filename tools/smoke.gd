@@ -1840,6 +1840,90 @@ func test_ground_art(w) -> void:
 		if visible.has_area():
 			expect(r.encloses(visible) and visible.position.y>=r.position.y+16.0,"Ground art outside collider")
 
+var interaction_before: int = 0
+var interaction_after: int = 0
+var interaction_samples: int = 0
+
+func test_interaction_grid(w) -> void:
+	var Grid = preload("res://scripts/interaction_grid.gd")
+	var fixture = Grid.new()
+	var values: Array = [{"p":Vector2(64,64)},{"p":Vector2(-0.5,0)},{"p":Vector2(63.9,64)},{"p":Vector2(-64,0)},{"p":Vector2(0,0)}]
+	fixture.build(values)
+	expect(fixture.query(Vector2(0,0),Vector2(64,64))==[0,1,2,3,4],"Spatial grid boundary or order")
+	expect(fixture.query(Vector2(-64,0),Vector2.ZERO)==[3],"Negative spatial bucket")
+	expect(fixture.query(Vector2(500,500),Vector2(1,1)).is_empty(),"Empty spatial query")
+	fixture.build([])
+	expect(fixture.query(Vector2.ZERO,Vector2(64,64)).is_empty(),"Spatial rebuild retained entries")
+	# Samples include every authored item, both sides of tile boundaries and
+	# ground midpoints. Exact narrow-phase results must match a full scan.
+	var probes: Array[Vector2] = [w.point(w.data["spawn"]),w.point(w.data["goal"])]
+	for item in w.pickups:
+		probes.append(item["p"])
+		probes.append(item["p"]+Vector2(15,0))
+		probes.append(item["p"]-Vector2(0,15))
+	for crate in w.crates:
+		probes.append(crate["p"])
+	for r in w.ground_rects:
+		probes.append(Vector2(r.get_center().x,r.position.y-8.0))
+	for p in probes:
+		var actual: Array[int] = []
+		var brute: Array[int] = []
+		var candidates: Array[int] = w.pickup_grid.query(p,Vector2(15,15))
+		interaction_before += w.pickups.size()
+		interaction_after += candidates.size()
+		interaction_samples += 1
+		for i in candidates:
+			if p.distance_squared_to(w.pickups[i]["p"])<225.0:
+				actual.append(i)
+		for i in range(w.pickups.size()):
+			if p.distance_to(w.pickups[i]["p"])<15.0:
+				brute.append(i)
+		expect(actual==brute,"Grid changed exact pickup candidates or order")
+		actual.clear()
+		brute.clear()
+		var half := Vector2(w.hero.ATTACK_RANGE,22.0)
+		candidates = w.crate_grid.query(p,half)
+		for i in candidates:
+			var d: Vector2 = w.crates[i]["p"]-p
+			if absf(d.x)<=half.x and absf(d.y)<=half.y:
+				actual.append(i)
+		for i in range(w.crates.size()):
+			var d: Vector2 = w.crates[i]["p"]-p
+			if absf(d.x)<=half.x and absf(d.y)<=half.y:
+				brute.append(i)
+		expect(actual==brute,"Grid lost a possible crate strike")
+	# Restore does not rebuild buckets: flags change, coordinates do not.
+	var original: Dictionary = w.snapshot.duplicate(true)
+	if not w.pickups.is_empty():
+		var item: Dictionary = w.pickups[0]
+		var at: Vector2 = item["p"]
+		var before: Array[int] = w.pickup_grid.query(at,Vector2(15,15))
+		item["taken"] = true
+		w.snapshot = original
+		w.restore_checkpoint()
+		expect(not item["taken"] and w.pickup_grid.query(at,Vector2(15,15))==before,"Checkpoint changed pickup grid")
+	# Exercise cached platform geometry independently of transform updates.
+	for platform in w.platforms:
+		platform.refresh_deck()
+		expect(not platform.refresh_deck(),"Unchanged deck redrawn")
+		if not platform.fragile:
+			var powered: bool = platform.powered
+			platform.powered = not powered
+			expect(platform.refresh_deck(),"Lift lamp change missed")
+			expect(not platform.refresh_deck(),"Unchanged lift lamp redrawn")
+			platform.powered = powered
+			platform.refresh_deck()
+		else:
+			var crack: float = platform.crack
+			platform.crack = 0.0
+			platform.refresh_deck()
+			platform.crack = 0.04
+			expect(not platform.refresh_deck(),"Invisible crack change redrawn")
+			platform.crack = 0.06
+			expect(platform.refresh_deck(),"Visible crack threshold missed")
+			platform.crack = crack
+			platform.refresh_deck()
+
 func test_render_window(w) -> void:
 	var window = preload("res://scripts/render_window.gd")
 	# Exact cell boundaries, fractional world positions, outside and empty clips.
@@ -1961,6 +2045,7 @@ func run() -> void:
 		test_backdrop(w)
 		test_ground_art(w)
 		test_render_window(w)
+		test_interaction_grid(w)
 		test_mechanism_art(w)
 		test_enemy_patrol(w)
 		test_puzzles(w)
@@ -2000,5 +2085,7 @@ func run() -> void:
 	game.show_menu()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
+	expect(interaction_after<interaction_before,"Pickup spatial index did not reduce candidates")
+	print("Pickup query audit: %d samples; %d -> %d candidates" % [interaction_samples,interaction_before,interaction_after])
 	print("Smoke test failures: %d" % failures)
 	quit(1 if failures > 0 else 0)

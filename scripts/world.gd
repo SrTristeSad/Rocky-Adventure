@@ -7,6 +7,7 @@ const Art = preload("res://scripts/art.gd")
 const HazardSignals = preload("res://scripts/hazard_signals.gd")
 const Ground = preload("res://scripts/ground_art.gd")
 const RenderWindow = preload("res://scripts/render_window.gd")
+const InteractionGrid = preload("res://scripts/interaction_grid.gd")
 const Volcano = preload("res://scripts/volcano_art.gd")
 const Mine = preload("res://scripts/mine_art.gd")
 const Reef = preload("res://scripts/reef_art.gd")
@@ -80,6 +81,8 @@ var checkpoint: Vector2
 var active_checkpoint: int = -1
 var pickups: Array = []
 var crates: Array = []
+var pickup_grid = InteractionGrid.new()
+var crate_grid = InteractionGrid.new()
 var switch_states: Array[bool] = []
 var has_key: bool = false
 var boss_beaten: bool = false
@@ -206,6 +209,8 @@ func _ready() -> void:
 		pickups.append({"kind":"key","p":point(data["key"]),"taken":false})
 	for a in data.get("crates",[]):
 		crates.append({"p":point(a),"reward":str(a[2]),"broken":false})
+	pickup_grid.build(pickups)
+	crate_grid.build(crates)
 	for a in data.get("switches",[]):
 		switch_states.append(false)
 	if data.has("gate"):
@@ -677,8 +682,10 @@ func _physics_process(delta: float) -> void:
 		if r.grow(-2.0).has_point(p-Vector2(0,5)):
 			hero.hurt(-signf(hero.velocity.x)*110.0)
 			break
-	for item in pickups:
-		if not item["taken"] and (p-Vector2(0,8)).distance_to(item["p"]) < 15.0:
+	var pickup_center: Vector2 = p-Vector2(0,8)
+	for index in pickup_grid.query(pickup_center,Vector2(15,15)):
+		var item: Dictionary = pickups[index]
+		if not item["taken"] and pickup_center.distance_squared_to(item["p"]) < 225.0:
 			item["taken"] = true
 			match item["kind"]:
 				"coin": coins += 1
@@ -704,7 +711,11 @@ func _physics_process(delta: float) -> void:
 			capture_checkpoint()
 			announce("Ponto de controle!")
 			cue("confirm",c)
-	for crate in crates:
+	var nearby_crates: Array[int] = []
+	if hero.active_swing():
+		nearby_crates = crate_grid.query(hero.position,Vector2(hero.ATTACK_RANGE,22.0))
+	for index in nearby_crates:
+		var crate: Dictionary = crates[index]
 		if not crate["broken"] and hero.can_hit(crate["p"]):
 			crate["broken"] = true
 			burst(crate["p"] - Vector2(0,10),Color("d8a66b"))
@@ -718,7 +729,7 @@ func _physics_process(delta: float) -> void:
 	var switches: Array = data.get("switches",[])
 	for i in range(switches.size()):
 		var s: Vector2 = point(switches[i])
-		if not switch_states[i] and hero.can_hit(s):
+		if not switch_states[i] and hero.active_swing() and hero.can_hit(s):
 			switch_states[i] = true
 			burst(s-Vector2(0,12),Color("81f0b7"))
 			announce("Interruptor %d/%d" % [switch_states.count(true),switch_states.size()])

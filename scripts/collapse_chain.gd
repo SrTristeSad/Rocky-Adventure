@@ -62,7 +62,7 @@ func advance(index: int, delta: float) -> void:
 	if remaining<=WARNING_TIME:
 		var platform = spans[next]
 		platform.crack = maxf(platform.crack,0.08+0.44*clampf(1.0-remaining/WARNING_TIME,0.0,1.0))
-		platform.queue_redraw()
+		platform.refresh_deck()
 
 func step(delta: float) -> void:
 	if world.in_bonus or not is_instance_valid(world.hero) or world.hero.frozen or world.hero.dying:
